@@ -1,8 +1,9 @@
 import {
   Avatar,
   Card,
+  colorsTuple,
   createTheme,
-  type MantineColorsTuple,
+  type MantineThemeOverride,
   Modal,
   Notification,
   Paper,
@@ -19,59 +20,20 @@ import { Notifications } from "@mantine/notifications"
 
 import { parse as ms } from "@lukeed/ms"
 
-const navy: MantineColorsTuple = [
-  "oklch(0.956 0.023 290.4)",
-  "oklch(0.862 0.056 245.9)",
-  "oklch(0.769 0.101 234.2)",
-  "oklch(0.677 0.154 227.1)",
-  "oklch(0.589 0.217 221.2)",
-  "oklch(0.501 0.242 217.7)",
-  "oklch(0.422 0.204 217.7)",
-  "oklch(0.340 0.163 217.8)",
-  "oklch(0.252 0.117 218.3)",
-  "oklch(0.195 0.098 216.8)"
-] as const
-
-const blue: MantineColorsTuple = [
-  "oklch(0.959 0.021 287.4)",
-  "oklch(0.891 0.058 242.5)",
-  "oklch(0.823 0.107 232.2)",
-  "oklch(0.758 0.161 226.6)",
-  "oklch(0.696 0.222 222.2)",
-  "oklch(0.624 0.308 217.4)",
-  "oklch(0.537 0.265 217.4)",
-  "oklch(0.450 0.222 217.5)",
-  "oklch(0.358 0.175 217.7)",
-  "oklch(0.258 0.126 217.7)"
-] as const
-
-const green: MantineColorsTuple = [
-  "oklch(0.982 0.007 40.1)",
-  "oklch(0.953 0.026 157.4)",
-  "oklch(0.929 0.051 160.3)",
-  "oklch(0.911 0.071 159.9)",
-  "oklch(0.837 0.079 153.1)",
-  "oklch(0.769 0.079 152.1)",
-  "oklch(0.695 0.073 149.5)",
-  "oklch(0.586 0.061 153.0)",
-  "oklch(0.471 0.049 154.2)",
-  "oklch(0.349 0.036 156.5)"
-] as const
-
-export const theme = createTheme({
+export const theme: MantineThemeOverride = createTheme({
   cursorType: "pointer",
 
   defaultRadius: "xl",
 
   fontFamily: "Inter, system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
 
-  primaryColor: "blue",
-  primaryShade: 5,
-
   colors: {
-    navy,
-    blue,
-    green
+    "accent-blue": colorsTuple("var(--accent-blue)"),
+    "accent-cyan": colorsTuple("var(--accent-cyan)"),
+    "accent-green": colorsTuple("var(--accent-green)"),
+    "accent-orange": colorsTuple("var(--accent-orange)"),
+    "accent-purple": colorsTuple("var(--accent-purple)"),
+    "accent-red": colorsTuple("var(--accent-red)")
   },
 
   components: {

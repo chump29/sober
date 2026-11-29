@@ -160,6 +160,8 @@ export const Home = ({
         field = "time"
       }
 
+      hideNotification("setDate") // from Substances
+
       hideNotification("update")
       showNotification({
         color: "var(--accent-green)",

@@ -1,18 +1,32 @@
-import { type JSX } from "react"
+import { type JSX, useMemo } from "react"
 
 import { Paper, Stack, Text, Title } from "@mantine/core"
+
+import { default as GeoPattern } from "@fnet/geopattern"
+import { colord, extend } from "colord"
+import { default as oklch } from "colord/plugins/oklch"
 
 import { Page } from "../utils/index.ts"
 import { type IBannerProps } from "../utils/interfaces/IBannerProps.ts"
 
-// * NOTE: from https://unsplash.com/
-const banners = Array.from(
-  {
-    length: 10 // ! TODO: increase
-  },
-  (_, i): string => `banner${i + 1}`
-)
-const banner: string = banners[Math.floor(Math.random() * banners.length)] ?? "banner1"
+extend([oklch])
+
+// * NOTE: uses (new Date()).toString() by default
+const pattern = (oklchColor: string): string =>
+  GeoPattern.generate(undefined, { color: colord(oklchColor).toHex() }).toDataUrl()
+
+// * NOTE: from theme.css
+const palette = [
+  "--accent-blue",
+  "--accent-cyan",
+  "--accent-green",
+  "--accent-orange",
+  "--accent-purple",
+  "--accent-red"
+] as const
+
+// biome-ignore lint/style/noNonNullAssertion: always exists
+const randomColor: string = palette[Math.floor(Math.random() * palette.length)]! // widen
 
 const quotes: Record<Page, [string, string]> = {
   home: ["Progress, Not Perfection", "One second, one minute, one hour, one day at a time."],
@@ -22,6 +36,11 @@ const quotes: Record<Page, [string, string]> = {
 }
 
 export const Banner = ({ page }: IBannerProps): JSX.Element => {
+  const bannerPattern = useMemo(
+    (): string => pattern(getComputedStyle(document.documentElement).getPropertyValue(randomColor)),
+    []
+  )
+
   const [title, subtitle] = quotes[page] ?? quotes[Page.Home]
 
   return (
@@ -36,7 +55,8 @@ export const Banner = ({ page }: IBannerProps): JSX.Element => {
       }}
       pos="relative"
       style={{
-        backgroundImage: `var(--gradient-quote), url(/banners/${banner}.webp)`,
+        "--banner-pattern": bannerPattern,
+        backgroundImage: "var(--gradient-quote), var(--banner-pattern)",
         overflow: "hidden"
       }}>
       <Stack h="100%" justify="center">

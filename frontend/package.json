@@ -52,6 +52,7 @@
     "undici-types": "8.14.0"
   },
   "dependencies": {
+    "@fnet/geopattern": "^0.1.8",
     "@jarrodek/pluralize": "1.0.2",
     "@lukeed/ms": "2.0.2",
     "@mantine/charts": "^9.8.3",
@@ -63,6 +64,7 @@
     "@mantine/notifications": "^9.8.3",
     "@postfmly/logger": "^1.2.12",
     "@tabler/icons-react": "^3.53.0",
+    "colord": "^2.14.1",
     "dayjs": "^1.11.23",
     "dequal": "^2.0.3",
     "envalid": "^9.0.0",
@@ -80,7 +82,7 @@
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
     "@happy-dom/global-registrator": "^21.0.4",
-    "@postfmly/config": "^1.6.47",
+    "@postfmly/config": "^1.6.48",
     "@postfmly/types": "^1.0.15",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
