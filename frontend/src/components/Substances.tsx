@@ -1,4 +1,4 @@
-import { type JSX, type KeyboardEvent, useEffect, useState } from "react"
+import { type JSX, type KeyboardEvent, useState } from "react"
 
 import {
   IconCheck,
@@ -140,6 +140,21 @@ export const Substances = ({
     return true
   }
 
+  const isDupe = (name: string): boolean => {
+    if (
+      allSubstances?.some(
+        (s: ISubstance): boolean =>
+          (!isRenaming || s.id !== selectedSubstance?.id) && s.name.toLowerCase() === name.toLowerCase()
+      )
+    ) {
+      substanceNameField.setError("Substance already added")
+
+      return true
+    }
+
+    return false
+  }
+
   const doRename = async (name: string): Promise<void> => {
     if (!(user && selectedSubstance)) {
       return
@@ -154,16 +169,6 @@ export const Substances = ({
     }
 
     const { id } = selectedSubstance
-
-    if (
-      allSubstances?.some(
-        (substance: ISubstance): boolean => substance.id !== id && substance.name.toLowerCase() === name.toLowerCase()
-      )
-    ) {
-      substanceNameField.setError("Substance already added")
-
-      return
-    }
 
     const updatedSubstance = { ...selectedSubstance, name }
 
@@ -219,6 +224,10 @@ export const Substances = ({
 
     const name = formatName(substanceNameField.getValue())
 
+    if (isDupe(name)) {
+      return
+    }
+
     setIsSubmitting(true)
 
     try {
@@ -234,12 +243,6 @@ export const Substances = ({
 
       if (!canAddSubstance()) {
         error(`Maximum of ${MAX_SUBSTANCES} substances reached`)
-
-        return
-      }
-
-      if (allSubstances.some((substance: ISubstance): boolean => substance.name.toLowerCase() === name.toLowerCase())) {
-        substanceNameField.setError("Substance already added")
 
         return
       }
@@ -309,17 +312,6 @@ export const Substances = ({
       })
 
       closeRemove()
-    } catch (e: unknown) {
-      const message = `Could not remove ${selectedSubstance.name}`
-
-      showNotification({
-        color: "var(--accent-red)",
-        icon: <IconCheck color="var(--text-primary)" size={20} />,
-        message,
-        title: "Remove Substance Failed"
-      })
-
-      error(message, e)
     } finally {
       setIsRemoving(false)
     }
@@ -347,9 +339,11 @@ export const Substances = ({
   }
 
   const handleOpen = (): void => {
-    resetSubstance()
+    resetSubstance() // clear errors
 
     openAdd()
+
+    substanceNameField.validate().catch(error)
   }
 
   const handleRename = (): void => {
@@ -367,12 +361,6 @@ export const Substances = ({
   }
 
   const buttonHandler = useLongPress(handleRename, { cancelOnMove: true })
-
-  useEffect((): void => {
-    if (openedAdd && !isRenaming) {
-      substanceNameField.validate().catch(error)
-    }
-  }, [openedAdd, isRenaming, substanceNameField.validate])
 
   return (
     <>

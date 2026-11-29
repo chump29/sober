@@ -404,4 +404,40 @@ describe("Substances", (): void => {
       )
     })
   })
+
+  test("shows error notifications when API requests fail", async (): Promise<void> => {
+    const user = userEvent.setup()
+
+    renderSubstances()
+
+    const InternalServerError = 500
+
+    fetch.mockResolvedValueOnce(new Response(null, { status: InternalServerError }))
+
+    await user.click(screen.getByRole("button", { name: "Add" }))
+
+    await user.type(screen.getByPlaceholderText("Enter substance name…"), `${fake.lorem.word()}{Enter}`)
+
+    await waitFor((): void => {
+      expect(showNotificationMock).toHaveBeenCalledWith(expect.objectContaining({ title: "Add Substance Failed" }))
+    })
+
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }))
+
+    fetch.mockResolvedValueOnce(new Response(null, { status: InternalServerError }))
+
+    fireEvent.doubleClick(screen.getByRole("radio", { name: substance1.name }))
+
+    const input = screen.getByPlaceholderText("Enter substance name…")
+
+    await user.clear(input)
+
+    await user.type(input, `${fake.lorem.word()}{Enter}`)
+
+    await waitFor((): void => {
+      expect(showNotificationMock).toHaveBeenCalledWith(expect.objectContaining({ title: "Rename Substance Failed" }))
+    })
+
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }))
+  })
 })
