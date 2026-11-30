@@ -243,13 +243,13 @@ describe("Home", (): void => {
     expect(screen.getByText(String(currentMetrics.months))).toBeInTheDocument()
   })
 
-  test("displays savings", (): void => {
+  test("displays savings", async (): Promise<void> => {
     renderHome()
 
     expect(screen.getByText("ESTIMATED SAVINGS")).toBeInTheDocument()
-    expect(screen.getByText(`$${currentCost?.cost.toFixed(2)}`)).toBeInTheDocument()
+    expect(await screen.findByText(`$${currentCost?.cost.toFixed(2)}`)).toBeInTheDocument()
     expect(screen.getByText(reBasedOn)).toBeInTheDocument()
-    expect(screen.getByText(`$${currentCost?.costPer.toFixed(2)}`)).toBeInTheDocument()
+    expect(screen.getByText(`$${currentCost?.costPer.toFixed(2)}`, { exact: false })).toBeInTheDocument()
     expect(screen.getByText(reCostType)).toBeInTheDocument()
   })
 

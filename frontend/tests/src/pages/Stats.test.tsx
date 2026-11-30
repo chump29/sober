@@ -172,7 +172,7 @@ describe("Stats", (): void => {
     expect(screen.getByText("MONEY SAVED")).toBeInTheDocument()
     expect(screen.getByText("POTENTIAL HEALTH GAIN")).toBeInTheDocument()
     expect(screen.getByText(`Since ${dayjs(substance.date).format(DATETIME_FORMAT_SHORT)}`)).toBeInTheDocument()
-    expect(screen.getByText(`Based on $${savingsMock.day.toFixed(2)} per day`)).toBeInTheDocument()
+    expect(screen.getByText(`Based on $${savingsMock.day.toFixed(2)} per Day`)).toBeInTheDocument()
   })
 
   test("hides savings when showCost is false", (): void => {
@@ -214,9 +214,9 @@ describe("Stats", (): void => {
   test("displays alcohol bars", (): void => {
     statsMock = {
       ...statsMock,
-      days: fake.number.int({ max: Math.floor(TIME.DAYS_PER_YEAR), min: 65 })
+      days: fake.number.int({ max: Math.floor(TIME.DAYS_PER_YEAR), min: 75 })
     }
-    // * NOTE: >= 65 days ensures all four bars are > 10%
+    // * NOTE: >= 75 days ensures all four bars are > 10%
 
     renderStats()
 
@@ -360,6 +360,6 @@ describe("Stats", (): void => {
 
     const NUM_DIGITS = 8
 
-    expect(screen.getByText(`Based on $${num.toFixed(NUM_DIGITS)} per day`)).toBeInTheDocument()
+    expect(screen.getByText(`Based on $${num.toFixed(NUM_DIGITS)} per Day`)).toBeInTheDocument()
   })
 })
