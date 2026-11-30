@@ -69,7 +69,15 @@
     oklch(58.5% 0.1025 186.19deg)
   );
   --gradient-sidebar: linear-gradient(180deg in oklch, oklch(20.39% 0.0499 255.4deg), oklch(17.95% 0.0578 254.37deg));
+  --gradient-stripes: repeating-linear-gradient(
+    -45deg in oklch,
+    oklch(1 0 0 / 15%) 0,
+    oklch(1 0 0 / 15%) 10px,
+    transparent 10px,
+    transparent 20px
+  );
 
+  --shadow-avatar: 0 1px 3px oklch(0 0 0 / 70%);
   --shadow-coin:
     0 0 0 3px oklch(41.13% 0.1265 74.32), 0 0 0 6px oklch(76.54% 0.134 82.52), 0 12px 35px oklch(0% 0 0 / 45%),
     0 0 35px oklch(79.79% 0.183 205.88 / 16%), inset 0 0 12px oklch(100% 0 0 / 70%);

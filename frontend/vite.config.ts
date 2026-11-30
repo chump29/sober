@@ -54,6 +54,11 @@ export default defineConfig({
               test: "@tabler/icons-react"
             },
             {
+              name: "dicebear",
+              priority: 20,
+              test: "@dicebear"
+            },
+            {
               name: "vendor",
               priority: 10,
               test: /node_modules/u

@@ -37,6 +37,8 @@ import { useDisclosure, useLocalStorage } from "@mantine/hooks"
 import { error, info } from "@postfmly/logger"
 import { type Nullable, type Optional } from "@postfmly/types"
 
+import { Avatar as DiceBear, Style } from "@dicebear/core"
+import { default as waves } from "@dicebear/styles/waves.json" with { type: "json" }
 import { default as pluralize } from "@jarrodek/pluralize"
 import { parse as ms } from "@lukeed/ms"
 import { dequal as equal } from "dequal/lite"
@@ -135,11 +137,32 @@ const StatePanel = ({ title, description }: IStatePanel): JSX.Element => (
 
 const INVALID_USER = "__INVALID_USER__" as const
 
-const UserAvatar = ({ name, ...others }: IUserAvatarProps): JSX.Element => (
-  <Avatar color="initials" name={name} size={32} {...others}>
-    {name.charAt(0).toUpperCase()}
-  </Avatar>
-)
+const style = new Style(waves)
+
+const UserAvatar = ({ name, ...others }: IUserAvatarProps): JSX.Element => {
+  const src = useMemo((): string => new DiceBear(style, { seed: name, size: 32 }).toDataUri(), [name])
+
+  return (
+    <Box h={32} pos="relative" style={{ display: "inline-block" }} w={32}>
+      <Avatar alt={name} size={32} src={src} {...others} />
+      <Text
+        c="var(--text-primary)"
+        fw="bold"
+        fz="sm"
+        inset={0}
+        pos="absolute"
+        style={{
+          alignItems: "center",
+          display: "flex",
+          justifyContent: "center",
+          pointerEvents: "none",
+          textShadow: "var(--shadow-avatar)"
+        }}>
+        {name.charAt(0).toUpperCase()}
+      </Text>
+    </Box>
+  )
+}
 
 export const App = (): JSX.Element => {
   const [page, setPage] = useState<Page>(Page.Home)

@@ -123,7 +123,7 @@ export const theme: MantineThemeOverride = createTheme({
     }),
     ProgressSection: ProgressSection.extend({
       defaultProps: {
-        bg: "var(--gradient-primary)"
+        bg: "var(--gradient-stripes), var(--gradient-primary)"
       }
     }),
     RollingNumber: RollingNumber.extend({

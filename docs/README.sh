@@ -24,6 +24,21 @@ for _env in frontend backend; do
     export _bun
     echo -e " • Bun: $_bun"
 
+    _dicebear=$(jq -r '.dependencies."@dicebear/core" // "❓"' package.json)
+    _dicebear=${_dicebear:1}
+    export _dicebear
+    echo -e " • @dicebear/core: $_dicebear"
+
+    _faker=$(jq -r '.devDependencies."@faker-js/faker" // "❓"' package.json)
+    _faker=${_faker:1}
+    export _faker
+    echo -e " • @faker-js/faker: $_faker"
+
+    _lefthook=$(jq -r '.devDependencies.lefthook // "❓"' package.json)
+    _lefthook=${_lefthook:1}
+    export _lefthook
+    echo -e " • lefthook: $_lefthook"
+
     _mantine=$(jq -r '.dependencies."@mantine/core" // "❓"' package.json)
     _mantine=${_mantine:1}
     export _mantine
@@ -33,6 +48,16 @@ for _env in frontend backend; do
     _react=${_react:1}
     export _react
     echo -e " • react: $_react"
+
+    _swr=$(jq -r '.dependencies.swr // "❓"' package.json)
+    _swr=${_swr:1}
+    export _swr
+    echo -e " • swr: $_swr"
+
+    _testinglibrary=$(jq -r '.devDependencies."@testing-library/react" // "❓"' package.json)
+    _testinglibrary=${_testinglibrary:1}
+    export _testinglibrary
+    echo -e " • @testing-library/react: $_testinglibrary"
 
     _valibot=$(jq -r '.dependencies.valibot // "❓"' package.json)
     _valibot=${_valibot:1}
@@ -94,6 +119,13 @@ for _env in frontend backend; do
     docker context use default > /dev/null 2>&1
     export _sqlite
     echo -e " • SQLite: $_sqlite"
+
+    _ty=$(yq '[.project.optional-dependencies.dev[] | select(test("^ty(\\[.*\\])?[>=<~!]"))] | .[0] // "❓"' pyproject.toml)
+    if [[ $_ty != "❓" ]]; then
+      _ty=$(getVersion "$_ty")
+    fi
+    export _ty
+    echo -e " • ty: $_ty"
 
     _uv=$(uv self version | grep -Po "[0-9]+\.[0-9]+\.[0-9]+")
     export _uv

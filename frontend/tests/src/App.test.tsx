@@ -361,7 +361,7 @@ describe("App", (): void => {
 
     await doLogin({ name, user })
 
-    await user.click(screen.getByText(name.charAt(0).toUpperCase()))
+    await user.click(screen.getByAltText(name))
 
     expect(screen.getByRole("button", { name: "Log Out" })).toBeInTheDocument()
 
@@ -378,7 +378,7 @@ describe("App", (): void => {
 
     await doLogin({ name, user })
 
-    await user.click(screen.getByText(name.charAt(0).toUpperCase()))
+    await user.click(screen.getByAltText(name))
 
     await user.click(screen.getByRole("button", { name: "Log Out" }))
 
@@ -478,7 +478,7 @@ describe("App", (): void => {
       new Error("API down")
     )
 
-    await user.click(screen.getByText(name.charAt(0).toUpperCase()))
+    await user.click(screen.getByAltText(name))
 
     await user.click(screen.getByRole("button", { name: "Log Out" }))
 
