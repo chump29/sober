@@ -15,19 +15,7 @@ import {
   IconStopwatch
 } from "@tabler/icons-react"
 
-import {
-  Box,
-  Checkbox,
-  Grid,
-  Group,
-  NumberFormatter,
-  Paper,
-  RollingNumber,
-  Stack,
-  Text,
-  Title,
-  Tooltip
-} from "@mantine/core"
+import { Box, Checkbox, Grid, Group, Paper, RollingNumber, Stack, Text, Title, Tooltip } from "@mantine/core"
 import { DateTimePicker } from "@mantine/dates"
 import { useDisclosure } from "@mantine/hooks"
 import { hideNotification, showNotification } from "@mantine/notifications"
@@ -52,7 +40,7 @@ import {
   useWeeks,
   useYears
 } from "../utils/displayStore.ts"
-import { Endpoint, HttpMethod, Metric, validate } from "../utils/index.ts"
+import { currencyFormatter, Endpoint, HttpMethod, Metric, validate } from "../utils/index.ts"
 import { type IDisplayStats } from "../utils/interfaces/IDisplay.ts"
 import { type IFetchClientSettings } from "../utils/interfaces/IFetchClientSettings.ts"
 import { type IMetric } from "../utils/interfaces/IMetric.ts"
@@ -384,15 +372,7 @@ export const Home = ({
                 />
               </Title>
               <Text c="var(--text-secondary)" fs="italic" size="xxs" ta="center">
-                Based on{" "}
-                <NumberFormatter
-                  decimalScale={2}
-                  fixedDecimalScale={true}
-                  prefix="$"
-                  thousandSeparator={true}
-                  value={cost.costPer}
-                />{" "}
-                per {cost.costType}
+                Based on {currencyFormatter.format(cost.costPer)} per {cost.costType}
               </Text>
             </Stack>
           </Group>

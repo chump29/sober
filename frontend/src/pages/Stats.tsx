@@ -272,7 +272,9 @@ const Stat = (stat: IStat): JSX.Element => {
       {stat.value === undefined ? null : (
         <Box pt={16}>
           <Group gap={8} pl={{ base: "md", md: "xl" }} wrap="nowrap">
-            <IconInfoCircleFilled color="var(--text-secondary)" size={16} />
+            <Tooltip disabled={stat.tooltip === undefined} label={stat.tooltip}>
+              <IconInfoCircleFilled color="var(--text-secondary)" size={16} />
+            </Tooltip>
             <Text c="var(--text-muted)" size="xxs">
               {stat.description}
             </Text>
@@ -376,10 +378,11 @@ export const Stats = ({
           <Stat
             bg="var(--bg-savings)"
             color="var(--text-savings)"
-            description={`Based on ${formattedDailyCost} per day`}
+            description={`Based on ${formattedDailyCost} per Day`}
             icon={IconPigMoney}
             isMoney={true}
             label="Money Saved"
+            tooltip="Calculated"
             value={total}
           />
         )}

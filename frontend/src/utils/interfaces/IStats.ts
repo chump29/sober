@@ -29,6 +29,7 @@ export interface IStat {
   icon: TablerIcon
   isMoney?: boolean
   label: string
+  tooltip?: string
   value?: number | IHealth
 }
 
