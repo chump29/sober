@@ -8,8 +8,8 @@
 ![Peewee](https://img.shields.io/badge/Peewee->=4.5.3-informational?style=plastic "Peewee") &nbsp;
 ![Pydantic](https://img.shields.io/badge/Pydantic->=2.14.4-informational?style=plastic&logo=pydantic "Pydantic") &nbsp;
 ![SQLite](https://img.shields.io/badge/SQLite-3.53.4-informational?style=plastic&logo=sqlite "SQLite") &nbsp;
-![ty](https://img.shields.io/badge/ty->=0.0.115-informational?style=plastic&logo=ty "ty") &nbsp;
-![uv](https://img.shields.io/badge/uv-0.13.10-informational?style=plastic&logo=uv "uv")
+![ty](https://img.shields.io/badge/ty->=1.0.0-informational?style=plastic&logo=ty "ty") &nbsp;
+![uv](https://img.shields.io/badge/uv-0.13.11-informational?style=plastic&logo=uv "uv")
 
 ![Coverage](https://img.shields.io/badge/Coverage-85.77%25-success?style=plastic "Coverage")
 

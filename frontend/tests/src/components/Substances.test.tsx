@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, mock, test } from "bun:test"
 import { createTheme, MantineProvider, Modal } from "@mantine/core"
 
 import { fakerEN_US as fake } from "@faker-js/faker"
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, type RenderResult, render, screen, waitFor, within } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event"
 import { default as fetchMock } from "jest-fetch-mock"
 import { type Cache, SWRConfig } from "swr"
@@ -73,7 +73,7 @@ if (substance1.name === substance2.name) {
   substance2.name += "2"
 }
 
-const renderSubstances = (overrides: Partial<ISubstancesProps> = {}): ReturnType<typeof render> => {
+const renderSubstances = (overrides: Partial<ISubstancesProps> = {}): RenderResult => {
   const props = {
     allSubstances: [substance1, substance2],
     isHome: true,

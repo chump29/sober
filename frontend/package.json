@@ -52,8 +52,8 @@
     "undici-types": "8.14.0"
   },
   "dependencies": {
-    "@dicebear/core": "^11.0.0",
-    "@dicebear/styles": "^11.0.0",
+    "@dicebear/core": "^11.1.0",
+    "@dicebear/styles": "^11.1.0",
     "@fnet/geopattern": "^0.1.8",
     "@jarrodek/pluralize": "1.0.2",
     "@lukeed/ms": "2.0.2",
@@ -65,7 +65,7 @@
     "@mantine/modals": "^9.8.3",
     "@mantine/notifications": "^9.8.3",
     "@postfmly/logger": "^1.2.12",
-    "@tabler/icons-react": "^3.54.0",
+    "@tabler/icons-react": "^3.55.0",
     "colord": "^2.14.1",
     "dayjs": "^1.11.23",
     "dequal": "^2.0.3",
