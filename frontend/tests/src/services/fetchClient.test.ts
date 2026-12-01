@@ -13,7 +13,7 @@ const ResponseSchema = object({
   message: string()
 })
 
-type ResponseMode = "created" | "empty" | "error" | "json" | "noContent"
+type ResponseMode = "created" | "empty" | "error" | "json" | "ok"
 
 let mode: ResponseMode = "empty"
 
@@ -24,7 +24,7 @@ const fetch = fetchMock.enableMocks().mockResponse(
       .with("empty", () => new Response(" "))
       .with("error", () => new Response(null, { status: HttpStatus.ImATeapot, statusText: "Teapot" }))
       .with("json", () => Response.json({ message: "ok" }))
-      .with("noContent", () => new Response(null, { status: HttpStatus.NoContent }))
+      .with("ok", () => new Response(null, { status: HttpStatus.OK }))
       .exhaustive()
 )
 
@@ -80,8 +80,20 @@ describe("fetchClient", (): void => {
     expect(result).toBeNull()
   })
 
-  test("returns null on NoContent response", async (): Promise<void> => {
-    mode = "noContent"
+  test("returns null when schema is omitted", async (): Promise<void> => {
+    mode = "ok"
+
+    const result = await fetchClient({
+      endpoint: Endpoint.Evict,
+      method: HttpMethod.GET,
+      user: fake.person.firstName()
+    })
+
+    expect(result).toBeNull()
+  })
+
+  test("returns true when delete substance succeeds", async (): Promise<void> => {
+    mode = "ok"
 
     const result = await fetchClient(
       {
@@ -90,10 +102,10 @@ describe("fetchClient", (): void => {
         method: HttpMethod.DELETE,
         user: fake.person.firstName()
       },
-      ResponseSchema
+      BooleanSchema
     )
 
-    expect(result).toBeNull()
+    expect(result).toBe(true)
     expect(fetch).toHaveBeenCalledWith(expect.stringMatching(deleteRegex), expect.anything())
   })
 

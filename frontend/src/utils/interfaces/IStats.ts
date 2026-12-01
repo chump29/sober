@@ -2,25 +2,16 @@ import { type TablerIcon } from "@tabler/icons-react"
 
 import { type StatsType } from "../schemas.ts"
 
-interface IShared {
-  longTerm: number
-  overall: number
-}
+type HealthStats<T extends StatsType, K extends string> = Record<K | "overall", number> & { type: T }
 
-export interface IAlcohol extends IShared {
-  bloodPressure: number
-  sleep: number
-  type: typeof StatsType.Alcohol
-}
-
-export interface ISmoking extends IShared {
-  lungFunction: number
-  oxygenation: number
-  type: typeof StatsType.Smoking
-}
-
-// * NOTE: leaving I prefix even though type
-export type IHealth = IAlcohol | ISmoking
+// * NOTE: leaving I prefix even though types
+export type IAlcohol = HealthStats<typeof StatsType.Alcohol, "bloodPressure" | "longTerm" | "sleep">
+export type ICannabis = HealthStats<typeof StatsType.Cannabis, "focus" | "sleep" | "thc">
+export type IOpioids = HealthStats<typeof StatsType.Opioids, "mood" | "physical" | "sleep">
+export type ISedatives = HealthStats<typeof StatsType.Sedatives, "anxiety" | "sleep" | "withdrawal">
+export type ISmoking = HealthStats<typeof StatsType.Smoking, "longTerm" | "lungFunction" | "oxygenation">
+export type IStimulants = HealthStats<typeof StatsType.Stimulants, "cardiovascular" | "dopamine" | "sleep">
+export type IHealth = IAlcohol | ICannabis | IOpioids | ISedatives | ISmoking | IStimulants
 
 export interface IStat {
   bg: string

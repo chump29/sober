@@ -2,17 +2,16 @@ import { beforeEach, describe, expect, mock, test } from "bun:test"
 
 import { createTheme, MantineProvider, Modal } from "@mantine/core"
 
-import { type Optional } from "@postfmly/types"
-
 import { fakerEN_US as fake } from "@faker-js/faker"
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event"
 import { default as fetchMock } from "jest-fetch-mock"
+import { type Cache, SWRConfig } from "swr"
 import { titleCase } from "title-case"
 import { match, P } from "ts-pattern"
 
 import { Substances } from "../../../src/components/Substances.tsx"
-import { Endpoint, HttpMethod, HttpStatus, MAX_SUBSTANCES, validate } from "../../../src/utils/index.ts"
+import { Endpoint, HttpMethod, MAX_SUBSTANCES, validate } from "../../../src/utils/index.ts"
 import { defaultSubstance, type ISubstance, SubstanceSchema } from "../../../src/utils/interfaces/ISubstance.ts"
 import { type ISubstanceDisplay } from "../../../src/utils/interfaces/ISubstanceDisplay.ts"
 import { type ISubstancesProps } from "../../../src/utils/interfaces/ISubstancesProps.ts"
@@ -25,7 +24,7 @@ const fetch = fetchMock.enableMocks().mockResponse(
       .with(P.string.endsWith(Endpoint.AddSubstance), P.string.includes(Endpoint.UpdateSubstance), () =>
         Response.json(substance)
       )
-      .with(P.string.includes(Endpoint.DeleteSubstance), () => new Response(null, { status: HttpStatus.NoContent }))
+      .with(P.string.includes(Endpoint.DeleteSubstance), () => new Response(null, { status: 200 }))
       .otherwise((s: string): never => {
         throw new Error(`Invalid API call: ${s}`)
       })
@@ -64,7 +63,6 @@ const theme = createTheme({
   }
 })
 
-const refreshSubstances = mock((): Promise<Optional<ISubstance[]>> => Promise.resolve(undefined))
 const setSelectedSubstance = mock((): void => undefined)
 
 const substance1 = getSubstance()
@@ -79,7 +77,6 @@ const renderSubstances = (overrides: Partial<ISubstancesProps> = {}): ReturnType
   const props = {
     allSubstances: [substance1, substance2],
     isHome: true,
-    refreshSubstances,
     selectedSubstance: substance1,
     setSelectedSubstance,
     substances: [toDisplay(substance1), toDisplay(substance2)],
@@ -88,9 +85,11 @@ const renderSubstances = (overrides: Partial<ISubstancesProps> = {}): ReturnType
   }
 
   return render(
-    <MantineProvider theme={theme}>
-      <Substances {...props} />
-    </MantineProvider>
+    <SWRConfig value={{ provider: (): Cache => new Map() }}>
+      <MantineProvider theme={theme}>
+        <Substances {...props} />
+      </MantineProvider>
+    </SWRConfig>
   )
 }
 
@@ -98,6 +97,9 @@ const reRename = /to rename/u
 
 beforeEach((): void => {
   isTouch = false
+  showNotificationMock.mockClear()
+  hideNotificationMock.mockClear()
+  setSelectedSubstance.mockClear()
 })
 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
@@ -187,10 +189,10 @@ describe("Substances", (): void => {
     })
 
     expect(setSelectedSubstance).toHaveBeenCalledWith(validate(substance, SubstanceSchema))
-    expect(refreshSubstances).toHaveBeenCalledTimes(1)
+    expect(hideNotificationMock).toHaveBeenCalledWith("update")
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        id: "added",
+        id: "update",
         message: `${titleCase(name)} added`,
         title: "Substance Added"
       })
@@ -272,15 +274,15 @@ describe("Substances", (): void => {
       )
     })
 
+    expect(hideNotificationMock).toHaveBeenCalledWith("update")
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        id: "renamed",
+        id: "update",
         message: `${substance1.name} renamed to ${title}`,
         title: "Rename Substance"
       })
     )
     expect(setSelectedSubstance).toHaveBeenCalledWith(validate(substance, SubstanceSchema))
-    expect(refreshSubstances).toHaveBeenCalledTimes(1)
     expect(screen.queryByText("Rename Substance")).toBeNull()
   })
 
@@ -316,18 +318,6 @@ describe("Substances", (): void => {
 
     await user.click(within(dialog).getByRole("button", { name: "Remove" }))
 
-    expect(hideNotificationMock).toHaveBeenCalledWith("added")
-    expect(hideNotificationMock).toHaveBeenCalledWith("setDate")
-    expect(hideNotificationMock).toHaveBeenCalledWith("renamed")
-    expect(hideNotificationMock).toHaveBeenCalledWith("removed")
-    expect(showNotificationMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: "removed",
-        message: `${substance1.name} removed`,
-        title: "Remove Substance"
-      })
-    )
-
     await waitFor((): void => {
       expect(fetch).toHaveBeenCalledWith(
         expect.stringContaining(`${Endpoint.DeleteSubstance}/${substance1.id}`),
@@ -335,10 +325,17 @@ describe("Substances", (): void => {
           method: HttpMethod.DELETE
         })
       )
+      expect(hideNotificationMock).toHaveBeenCalledWith("update")
+      expect(showNotificationMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "update",
+          message: `${substance1.name} removed`,
+          title: "Remove Substance"
+        })
+      )
     })
 
     expect(setSelectedSubstance).toHaveBeenCalledWith(substance2)
-    expect(refreshSubstances).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole("dialog")).toBeNull()
   })
 
@@ -386,10 +383,10 @@ describe("Substances", (): void => {
     expect(screen.queryByText("Rename Substance")).toBeNull()
   })
 
-  test("shows notification when refreshSubstances fails", async (): Promise<void> => {
+  test("shows error notification when remove fails", async (): Promise<void> => {
     const user = userEvent.setup()
 
-    refreshSubstances.mockRejectedValueOnce(new Error("Refresh error"))
+    fetch.mockResolvedValueOnce(new Response(null, { status: 404 }))
 
     renderSubstances()
 
@@ -399,10 +396,13 @@ describe("Substances", (): void => {
     await waitFor((): void => {
       expect(showNotificationMock).toHaveBeenCalledWith(
         expect.objectContaining({
-          title: "Refresh Failed"
+          title: "Remove Failed"
         })
       )
     })
+
+    expect(setSelectedSubstance).not.toHaveBeenCalled()
+    expect(screen.getByRole("dialog")).toBeInTheDocument()
   })
 
   test("shows error notifications when API requests fail", async (): Promise<void> => {

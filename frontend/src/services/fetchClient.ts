@@ -12,27 +12,17 @@ const slashRegex = /\/+$/u
 /**
  * Fetch data from URL
  * @param settings @see {@link IFetchClientSettings}
- * @returns null
- */
-export function fetchClient(settings: IFetchClientSettings): Promise<null>
-
-/**
- * Fetch data from URL
- * @param settings @see {@link IFetchClientSettings}
- * @param schema Validation schema (defines output type)
+ * @param schema Validation schema (defines output type) or undefined
  * @returns Validated data or null
  */
-export function fetchClient<S extends GenericSchema>(
-  settings: IFetchClientSettings,
-  schema: S
-): Promise<Nullable<InferOutput<S>>>
-
-export async function fetchClient<S extends GenericSchema>(
+export const fetchClient = async <S extends GenericSchema>(
   settings: IFetchClientSettings,
   schema?: S
-): Promise<Nullable<InferOutput<S>>> {
+): Promise<Nullable<InferOutput<S>>> => {
   const s = validate(settings, FetchClientSettingsSchema)
   if (!s) {
+    handleError("Invalid fetch settings")
+
     return null
   }
 
@@ -61,8 +51,13 @@ export async function fetchClient<S extends GenericSchema>(
       throw new FetchError(response)
     }
 
-    if (response.status === HttpStatus.NoContent || !schema) {
+    if (!schema) {
+      // fire-and-forget
       return null
+    }
+
+    if (s.endpoint === Endpoint.DeleteSubstance) {
+      return validate(true, schema)
     }
 
     if (s.endpoint === Endpoint.User) {

@@ -1,0 +1,340 @@
+// biome-ignore-all lint/style/useComponentExportOnlyModules: mocks
+
+import { beforeEach, describe, expect, test } from "bun:test"
+
+import { type JSX, type ReactNode } from "react"
+
+import { type Nullable } from "@postfmly/types"
+
+import { fakerEN_US as fake } from "@faker-js/faker"
+import { act, renderHook, waitFor } from "@testing-library/react"
+import { default as fetchMock } from "jest-fetch-mock"
+import { type Cache, SWRConfig, default as useSWR } from "swr"
+import { match, P } from "ts-pattern"
+import { array } from "valibot"
+
+import { useAddSubstance, useDeleteSubstance, useUpdateSubstance } from "../../../src/hooks/mutate.ts"
+import { fetchClient } from "../../../src/services/fetchClient.ts"
+import { Endpoint, HttpMethod, HttpStatus, validate } from "../../../src/utils/index.ts"
+import { type IFetchClientSettings } from "../../../src/utils/interfaces/IFetchClientSettings.ts"
+import { type ISubstance, SubstanceSchema } from "../../../src/utils/interfaces/ISubstance.ts"
+import { getSubstance } from "../utils/helpers.ts"
+
+const InternalServerError = 500
+const NotFound = 404
+
+let initialSubstances: ISubstance[] = []
+
+let apiResponse: Nullable<ISubstance> = null
+
+let deleteStatus: number = HttpStatus.OK
+
+let lastRequest: Nullable<Request> = null
+
+const fetch = fetchMock.enableMocks().mockResponse((req: Request): Response => {
+  lastRequest = req
+
+  return match<string, Response>(new URL(req.url).pathname)
+    .with(P.string.endsWith(Endpoint.Substances), () => Response.json(initialSubstances))
+    .with(P.string.endsWith(Endpoint.AddSubstance), () =>
+      apiResponse === null
+        ? new Response(null, { status: InternalServerError })
+        : Response.json(apiResponse, { status: HttpStatus.Created })
+    )
+    .with(P.string.includes(Endpoint.UpdateSubstance), () =>
+      apiResponse === null ? new Response(null, { status: NotFound }) : Response.json(apiResponse)
+    )
+    .with(P.string.includes(Endpoint.DeleteSubstance), () => new Response(null, { status: deleteStatus }))
+    .otherwise((s: string): never => {
+      throw new Error(`Invalid API call: ${s}`)
+    })
+})
+
+const Wrapper = ({ children }: { children: ReactNode }): JSX.Element => (
+  <SWRConfig value={{ provider: (): Cache => new Map() }}>{children}</SWRConfig>
+)
+
+const substancesFetcher = async ([, currentUser]: readonly [typeof Endpoint.Substances, string]): Promise<
+  ISubstance[]
+> =>
+  (await fetchClient(
+    {
+      endpoint: Endpoint.Substances,
+      method: HttpMethod.GET,
+      user: currentUser
+    } satisfies IFetchClientSettings,
+    array(SubstanceSchema)
+  )) ?? []
+
+const toValidated = (s: ISubstance): ISubstance => {
+  const validated = validate(s, SubstanceSchema)
+  if (!validated) {
+    throw new Error("Invalid test substance")
+  }
+
+  return validated
+}
+
+let user: string
+
+beforeEach((): void => {
+  user = fake.internet.username()
+
+  initialSubstances = []
+
+  apiResponse = null
+
+  deleteStatus = HttpStatus.OK
+
+  lastRequest = null
+
+  fetch.mockClear()
+})
+
+describe("mutate hooks", (): void => {
+  describe("useAddSubstance", (): void => {
+    test("adds substance and appends to existing SWR cache without re-fetching", async (): Promise<void> => {
+      const existing = toValidated(getSubstance())
+
+      const created = getSubstance()
+
+      const expectedCreated = toValidated(created)
+
+      initialSubstances = [existing]
+
+      apiResponse = created
+
+      const { result } = renderHook(
+        () => ({
+          mutation: useAddSubstance(user),
+          swr: useSWR([Endpoint.Substances, user], substancesFetcher)
+        }),
+        { wrapper: Wrapper }
+      )
+
+      await waitFor((): void => {
+        expect(result.current.swr.data).toStrictEqual([existing])
+      })
+
+      expect(fetch).toHaveBeenCalledTimes(1)
+
+      await act(async (): Promise<void> => {
+        const added = await result.current.mutation.trigger(created)
+
+        expect(added).toStrictEqual(expectedCreated)
+      })
+
+      expect(fetch).toHaveBeenCalledTimes(2)
+      expect(lastRequest?.url).toContain(`/api/${Endpoint.AddSubstance}`)
+      expect(lastRequest?.method).toBe(HttpMethod.POST)
+      expect(result.current.swr.data).toStrictEqual([existing, expectedCreated])
+    })
+
+    test("initializes cache array when current cache is empty", async (): Promise<void> => {
+      const created = getSubstance()
+
+      const expectedCreated = toValidated(created)
+
+      apiResponse = created
+
+      const { result } = renderHook(
+        () => ({
+          mutation: useAddSubstance(user),
+          swr: useSWR([Endpoint.Substances, user], substancesFetcher)
+        }),
+        { wrapper: Wrapper }
+      )
+
+      await waitFor((): void => {
+        expect(result.current.swr.data).toStrictEqual([])
+      })
+
+      await act(async (): Promise<void> => {
+        await result.current.mutation.trigger(created)
+      })
+
+      expect(result.current.swr.data).toStrictEqual([expectedCreated])
+    })
+
+    test("preserves existing cache when add fails", async (): Promise<void> => {
+      const existing = toValidated(getSubstance())
+
+      initialSubstances = [existing]
+
+      apiResponse = null
+
+      const { result } = renderHook(
+        () => ({
+          mutation: useAddSubstance(user),
+          swr: useSWR([Endpoint.Substances, user], substancesFetcher)
+        }),
+        { wrapper: Wrapper }
+      )
+
+      await waitFor((): void => {
+        expect(result.current.swr.data).toStrictEqual([existing])
+      })
+
+      await act(async (): Promise<void> => {
+        const added = await result.current.mutation.trigger(getSubstance())
+
+        expect(added).toBeNull()
+      })
+
+      expect(result.current.swr.data).toStrictEqual([existing])
+    })
+
+    test("does not fetch when user is null", (): void => {
+      const { result } = renderHook(() => useAddSubstance(null), { wrapper: Wrapper })
+
+      expect(result.current.trigger(getSubstance())).rejects.toThrow("Can’t trigger the mutation: missing key.")
+      expect(fetch).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("useUpdateSubstance", (): void => {
+    test("updates matching substance in SWR cache without re-fetching", async (): Promise<void> => {
+      const first = toValidated(getSubstance())
+
+      const second = toValidated(getSubstance())
+
+      const updated: ISubstance = { ...first, name: `${first.name} Updated` }
+
+      const expectedUpdated = toValidated(updated)
+
+      initialSubstances = [first, second]
+
+      apiResponse = updated
+
+      const { result } = renderHook(
+        () => ({
+          mutation: useUpdateSubstance(user),
+          swr: useSWR([Endpoint.Substances, user], substancesFetcher)
+        }),
+        { wrapper: Wrapper }
+      )
+
+      await waitFor((): void => {
+        expect(result.current.swr.data).toStrictEqual([first, second])
+      })
+
+      expect(fetch).toHaveBeenCalledTimes(1)
+
+      await act(async (): Promise<void> => {
+        const res = await result.current.mutation.trigger(updated)
+
+        expect(res).toStrictEqual(expectedUpdated)
+      })
+
+      expect(fetch).toHaveBeenCalledTimes(2)
+      expect(lastRequest?.url).toContain(`/api/${Endpoint.UpdateSubstance}/${first.id}`)
+      expect(lastRequest?.method).toBe(HttpMethod.PUT)
+      expect(result.current.swr.data).toStrictEqual([expectedUpdated, second])
+    })
+
+    test("preserves existing cache when update fails", async (): Promise<void> => {
+      const first = toValidated(getSubstance())
+
+      initialSubstances = [first]
+
+      apiResponse = null
+
+      const { result } = renderHook(
+        () => ({
+          mutation: useUpdateSubstance(user),
+          swr: useSWR([Endpoint.Substances, user], substancesFetcher)
+        }),
+        { wrapper: Wrapper }
+      )
+
+      await waitFor((): void => {
+        expect(result.current.swr.data).toStrictEqual([first])
+      })
+
+      await act(async (): Promise<void> => {
+        const res = await result.current.mutation.trigger(first)
+
+        expect(res).toBeNull()
+      })
+
+      expect(result.current.swr.data).toStrictEqual([first])
+    })
+
+    test("does not fetch when user is null", (): void => {
+      const { result } = renderHook(() => useUpdateSubstance(null), { wrapper: Wrapper })
+
+      expect(result.current.trigger(getSubstance())).rejects.toThrow("Can’t trigger the mutation: missing key.")
+      expect(fetch).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("useDeleteSubstance", (): void => {
+    test("deletes substance and removes it from SWR cache without re-fetching", async (): Promise<void> => {
+      const first = toValidated(getSubstance())
+
+      const second = toValidated(getSubstance())
+
+      initialSubstances = [first, second]
+
+      deleteStatus = HttpStatus.OK
+
+      const { result } = renderHook(
+        () => ({
+          mutation: useDeleteSubstance(user),
+          swr: useSWR([Endpoint.Substances, user], substancesFetcher)
+        }),
+        { wrapper: Wrapper }
+      )
+
+      await waitFor((): void => {
+        expect(result.current.swr.data).toStrictEqual([first, second])
+      })
+
+      expect(fetch).toHaveBeenCalledTimes(1)
+
+      await act(async (): Promise<void> => {
+        const deletedId = await result.current.mutation.trigger(first.id ?? 0)
+
+        expect(deletedId).toBe(first.id ?? 0)
+      })
+
+      expect(fetch).toHaveBeenCalledTimes(2)
+      expect(lastRequest?.url).toContain(`/api/${Endpoint.DeleteSubstance}/${first.id}`)
+      expect(lastRequest?.method).toBe(HttpMethod.DELETE)
+      expect(result.current.swr.data).toStrictEqual([second])
+    })
+
+    test("preserves existing cache when delete fails", async (): Promise<void> => {
+      const first = toValidated(getSubstance())
+
+      initialSubstances = [first]
+
+      deleteStatus = NotFound
+
+      const { result } = renderHook(
+        () => ({
+          mutation: useDeleteSubstance(user),
+          swr: useSWR([Endpoint.Substances, user], substancesFetcher)
+        }),
+        { wrapper: Wrapper }
+      )
+
+      await waitFor((): void => {
+        expect(result.current.swr.data).toStrictEqual([first])
+      })
+
+      await act(async (): Promise<void> => {
+        expect(await result.current.mutation.trigger(first.id ?? 0)).toBeNull()
+      })
+
+      expect(result.current.swr.data).toStrictEqual([first])
+    })
+
+    test("does not fetch when user is null", (): void => {
+      const { result } = renderHook(() => useDeleteSubstance(null), { wrapper: Wrapper })
+
+      expect(result.current.trigger(1)).rejects.toThrow("Can’t trigger the mutation: missing key.")
+      expect(fetch).not.toHaveBeenCalled()
+    })
+  })
+})

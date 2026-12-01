@@ -12,9 +12,10 @@ import { fakerEN_US as fake } from "@faker-js/faker"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { type UserEvent, userEvent } from "@testing-library/user-event"
 import { default as fetchMock } from "jest-fetch-mock"
+import { type Cache, SWRConfig } from "swr"
 import { match, P } from "ts-pattern"
 
-import { Endpoint, getKeyByValue, HttpMethod, HttpStatus, validate } from "../../../src/utils/index.ts"
+import { Endpoint, getKeyByValue, HttpMethod, validate } from "../../../src/utils/index.ts"
 import { type ISubstance, SubstanceSchema } from "../../../src/utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../../../src/utils/interfaces/ISubstancesProps.ts"
 import { CostType, StatsType } from "../../../src/utils/schemas.ts"
@@ -39,7 +40,6 @@ mock.module(
 )
 
 let substance: ISubstance
-let refreshSubstances: ReturnType<typeof mock>
 let setSelectedSubstance: ReturnType<typeof mock>
 let currentUser: Nullable<string>
 let fetchResponse: Nullable<ISubstance>
@@ -50,7 +50,7 @@ const fetch = fetchMock.enableMocks().mockResponse((req: Request): Response => {
 
   return match<string, Response>(new URL(req.url).pathname)
     .with(P.string.includes(Endpoint.UpdateSubstance), () =>
-      fetchResponse === null ? new Response(null, { status: HttpStatus.NoContent }) : Response.json(fetchResponse)
+      fetchResponse === null ? new Response(null, { status: 404 }) : Response.json(fetchResponse)
     )
     .otherwise((s: string): never => {
       throw new Error(`Invalid API call: ${s}`)
@@ -64,7 +64,6 @@ const { Settings }: { Settings: (props: ISubstancesProps) => JSX.Element } = awa
 const renderSettings = async (overrides: Partial<ISubstancesProps> = {}): Promise<void> => {
   const props = {
     allSubstances: [substance],
-    refreshSubstances,
     selectedSubstance: substance,
     setSelectedSubstance,
     substances: [toDisplay(substance)],
@@ -73,7 +72,12 @@ const renderSettings = async (overrides: Partial<ISubstancesProps> = {}): Promis
   }
 
   await act((): Promise<void> => {
-    render(<Settings {...props} />, { wrapper: MantineProvider })
+    render(
+      <SWRConfig value={{ provider: (): Cache => new Map() }}>
+        <Settings {...props} />
+      </SWRConfig>,
+      { wrapper: MantineProvider }
+    )
 
     return Promise.resolve()
   })
@@ -98,7 +102,6 @@ beforeEach((): void => {
   lastRequest = null
 
   currentUser = fake.person.firstName()
-  refreshSubstances = mock((): Promise<undefined> => Promise.resolve(undefined))
   setSelectedSubstance = mock((): undefined => undefined)
 })
 
@@ -140,13 +143,12 @@ describe("Settings", (): void => {
 
     await waitFor((): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
-      expect(refreshSubstances).toHaveBeenCalledTimes(1)
     })
 
-    expect(hideNotificationMock).toHaveBeenCalledWith("updated")
+    expect(hideNotificationMock).toHaveBeenCalledWith("update")
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        id: "updated",
+        id: "update",
         message: `Stats Type updated for ${updated.name}`,
         title: "Setting Updated"
       })
@@ -185,13 +187,12 @@ describe("Settings", (): void => {
 
     await waitFor((): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
-      expect(refreshSubstances).toHaveBeenCalledTimes(1)
     })
 
-    expect(hideNotificationMock).toHaveBeenCalledWith("updated")
+    expect(hideNotificationMock).toHaveBeenCalledWith("update")
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        id: "updated",
+        id: "update",
         message: `Show Coin updated for ${updated.name}`,
         title: "Setting Updated"
       })
@@ -228,13 +229,12 @@ describe("Settings", (): void => {
 
     await waitFor((): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
-      expect(refreshSubstances).toHaveBeenCalledTimes(1)
     })
 
-    expect(hideNotificationMock).toHaveBeenCalledWith("updated")
+    expect(hideNotificationMock).toHaveBeenCalledWith("update")
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        id: "updated",
+        id: "update",
         message: `Show Decimals updated for ${updated.name}`,
         title: "Setting Updated"
       })
@@ -271,13 +271,12 @@ describe("Settings", (): void => {
 
     await waitFor((): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
-      expect(refreshSubstances).toHaveBeenCalledTimes(1)
     })
 
-    expect(hideNotificationMock).toHaveBeenCalledWith("updated")
+    expect(hideNotificationMock).toHaveBeenCalledWith("update")
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        id: "updated",
+        id: "update",
         message: `Show Cost updated for ${updated.name}`,
         title: "Setting Updated"
       })
@@ -303,7 +302,6 @@ describe("Settings", (): void => {
     )
 
     expect(fetch).not.toHaveBeenCalled()
-    expect(refreshSubstances).not.toHaveBeenCalled()
   })
 
   test("changes cost", async (): Promise<void> => {
@@ -338,13 +336,12 @@ describe("Settings", (): void => {
 
     await waitFor((): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
-      expect(refreshSubstances).toHaveBeenCalledTimes(1)
     })
 
-    expect(hideNotificationMock).toHaveBeenCalledWith("updated")
+    expect(hideNotificationMock).toHaveBeenCalledWith("update")
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        id: "updated",
+        id: "update",
         message: `Cost updated for ${updated.name}`,
         title: "Setting Updated"
       })
@@ -366,7 +363,6 @@ describe("Settings", (): void => {
 
     expect(fetch).not.toHaveBeenCalled()
     expect(setSelectedSubstance).not.toHaveBeenCalled()
-    expect(refreshSubstances).not.toHaveBeenCalled()
   })
 
   test("updates costType", async (): Promise<void> => {
@@ -397,13 +393,12 @@ describe("Settings", (): void => {
 
     await waitFor((): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
-      expect(refreshSubstances).toHaveBeenCalledTimes(1)
     })
 
-    expect(hideNotificationMock).toHaveBeenCalledWith("updated")
+    expect(hideNotificationMock).toHaveBeenCalledWith("update")
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        id: "updated",
+        id: "update",
         message: `Cost Frequency updated for ${updated.name}`,
         title: "Setting Updated"
       })
@@ -419,7 +414,6 @@ describe("Settings", (): void => {
 
     expect(fetch).not.toHaveBeenCalled()
     expect(setSelectedSubstance).not.toHaveBeenCalled()
-    expect(refreshSubstances).not.toHaveBeenCalled()
   })
 
   test("does not call setSelectedSubstance when fetchClient returns null", async (): Promise<void> => {
@@ -442,13 +436,11 @@ describe("Settings", (): void => {
       })
     )
     expect(setSelectedSubstance).not.toHaveBeenCalled()
-    expect(refreshSubstances).not.toHaveBeenCalled()
   })
 
   test("syncs cost", (): void => {
     const props = {
       allSubstances: [substance],
-      refreshSubstances,
       selectedSubstance: substance,
       setSelectedSubstance,
       substances: [toDisplay(substance)],

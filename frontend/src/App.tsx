@@ -59,6 +59,7 @@ import { type INav } from "./utils/interfaces/INav.ts"
 import { type IStatePanel } from "./utils/interfaces/IStatePanel.ts"
 import { defaultSubstance, type ISubstance, SubstanceSchema } from "./utils/interfaces/ISubstance.ts"
 import { type ISubstanceDisplay } from "./utils/interfaces/ISubstanceDisplay.ts"
+import { type ISubstancesProps } from "./utils/interfaces/ISubstancesProps.ts"
 import { type IUserAvatarProps } from "./utils/interfaces/IUserAvatarProps.ts"
 import { BooleanSchema, MAX_LEN_STR, NameSchema, StringSchema } from "./utils/schemas.ts"
 
@@ -259,7 +260,6 @@ export const App = (): JSX.Element => {
 
   const {
     data: substances,
-    mutate: refreshSubstances,
     isLoading,
     isValidating
   } = useSWR<ISubstance[]>(validUser ? [Endpoint.Substances, validUser] : null, fetchSubstances, {
@@ -441,12 +441,11 @@ export const App = (): JSX.Element => {
 
     const sharedProps = {
       allSubstances: substances,
-      refreshSubstances,
       selectedSubstance,
       setSelectedSubstance,
       substances: substancesDisplay,
       user: validUser
-    }
+    } satisfies ISubstancesProps
 
     switch (page) {
       case Page.Home: {

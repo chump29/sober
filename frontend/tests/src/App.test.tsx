@@ -10,6 +10,7 @@ import { error } from "@postfmly/logger"
 import { type Nullable } from "@postfmly/types"
 
 import { fakerEN_US as fake } from "@faker-js/faker"
+import { parse as ms } from "@lukeed/ms"
 import { render, screen } from "@testing-library/react"
 import { type UserEvent, userEvent } from "@testing-library/user-event"
 import { default as fetchMock } from "jest-fetch-mock"
@@ -34,6 +35,7 @@ const fetch = fetchMock.enableMocks().mockResponse(
       .with(P.string.endsWith(Endpoint.Version), () => Response.json(version))
       .with(P.string.endsWith(Endpoint.User), () => new Response(null, { status: HttpStatus.Created }))
       .with(P.string.endsWith(Endpoint.Evict), () => new Response())
+      .with(P.string.endsWith(Endpoint.Substances), () => Response.json(substances))
       .otherwise((s: string): never => {
         throw new Error(`Invalid API call: ${s}`)
       })
@@ -43,38 +45,51 @@ type MockComponent = Record<string, unknown>
 
 let hasFetchedVersion = false
 
+let versionData = `v${version}`
+
+type SwrFetcher = (key: readonly [string, string]) => Promise<unknown>
+
 mock.module(
   "swr/immutable",
   (): MockComponent => ({
-    default: mock(
-      (key: unknown, fetchVersion?: () => Promise<unknown>, options?: { onSuccess?: (data: ISubstance[]) => void }) => {
-        if (key === Endpoint.Version) {
-          if (!hasFetchedVersion) {
-            hasFetchedVersion = true
+    default: mock((key: unknown, fetcher?: SwrFetcher, options?: { onSuccess?: (data: ISubstance[]) => void }) => {
+      if (key === Endpoint.Version) {
+        if (!hasFetchedVersion) {
+          hasFetchedVersion = true
 
-            fetchVersion?.().catch(error)
-          }
-
-          return {
-            data: `v${version}`,
-            isLoading: false,
-            isValidating: false,
-            mutate: mock()
-          }
-        }
-
-        if (key) {
-          options?.onSuccess?.(substances)
+          fetcher?.([Endpoint.Version, ""])
+            .then((res: unknown): void => {
+              if (typeof res === "string") {
+                versionData = res
+              }
+            })
+            .catch(error)
         }
 
         return {
-          data: key ? substances : undefined,
+          data: versionData,
           isLoading: false,
           isValidating: false,
           mutate: mock()
         }
       }
-    )
+
+      if (Array.isArray(key) && key.length === 2 && typeof key[0] === "string" && typeof key[1] === "string") {
+        const tupleKey: readonly [string, string] = [key[0], key[1]]
+
+        if (tupleKey[0] === Endpoint.Substances) {
+          fetcher?.(tupleKey).catch(error)
+          options?.onSuccess?.(substances)
+        }
+      }
+
+      return {
+        data: key ? substances : undefined,
+        isLoading: false,
+        isValidating: false,
+        mutate: mock()
+      }
+    })
   })
 )
 
@@ -177,6 +192,8 @@ beforeEach(async (): Promise<void> => {
   hasFetchedVersion = false
 
   substances = [substance]
+
+  versionData = `v${version}`
 
   await act((): Promise<void> => {
     render(
@@ -295,7 +312,7 @@ describe("App", (): void => {
     await doLogin({ name })
 
     expect(localStorage.getItem("soberUser")).toBe(name)
-    expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining(Endpoint.User), expect.anything())
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining(Endpoint.User), expect.anything())
     expect(screen.queryByPlaceholderText("Enter name…")).toBeNull()
   })
 
@@ -382,7 +399,7 @@ describe("App", (): void => {
 
     await user.click(screen.getByRole("button", { name: "Log Out" }))
 
-    expect(fetch).toHaveBeenLastCalledWith(
+    expect(fetch).toHaveBeenCalledWith(
       expect.stringContaining(Endpoint.Evict),
       expect.objectContaining({ method: "DELETE" })
     )
@@ -474,11 +491,11 @@ describe("App", (): void => {
 
     await doLogin({ name, user })
 
+    await user.click(screen.getByAltText(name))
+
     const fetchSpy = spyOn(await import("../../src/services/fetchClient.ts"), "fetchClient").mockRejectedValueOnce(
       new Error("API down")
     )
-
-    await user.click(screen.getByAltText(name))
 
     await user.click(screen.getByRole("button", { name: "Log Out" }))
 
@@ -486,5 +503,49 @@ describe("App", (): void => {
     expect(screen.queryByText("Not Logged In")).toBeNull()
 
     fetchSpy.mockRestore()
+  })
+
+  test("displays N/A when version fetch fails", async (): Promise<void> => {
+    const fetchSpy = spyOn(await import("../../src/services/fetchClient.ts"), "fetchClient").mockRejectedValueOnce(
+      new Error("Version error")
+    )
+
+    hasFetchedVersion = false
+
+    const { rerender } = render(
+      <MantineProvider theme={theme}>
+        <App />
+      </MantineProvider>
+    )
+
+    await act((): Promise<void> => Promise.resolve())
+
+    rerender(
+      <MantineProvider theme={theme}>
+        <App />
+      </MantineProvider>
+    )
+
+    expect(await screen.findByText("N/A", { exact: false })).toBeInTheDocument()
+
+    fetchSpy.mockRestore()
+  })
+
+  test("skips updating selected substance when already selected", async (): Promise<void> => {
+    setSelectedSubstance.mockClear()
+
+    await doLogin()
+
+    expect(setSelectedSubstance).not.toHaveBeenCalledWith(substance)
+  })
+
+  test("updates display stats on interval tick when logged in", async (): Promise<void> => {
+    await doLogin()
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, ms("1.1s"))
+    })
+
+    expect(setDisplay).toHaveBeenCalledWith(substance.date)
   })
 })

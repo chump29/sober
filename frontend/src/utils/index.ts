@@ -79,7 +79,7 @@ const HttpMethod = {
 const HttpStatus = {
   Created: 201,
   ImATeapot: 418,
-  NoContent: 204
+  OK: 200
 } as const
 
 /** Percentage multiplier (0-100) */

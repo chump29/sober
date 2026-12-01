@@ -33,7 +33,7 @@ env: Final[Box] = Box(
             "SOBER_NAME": str_(default=pyproject.project.name, validate=_is_non_empty),
             "SOBER_IPS": list_(default=[]),
             "SOBER_VERSION": str_(default=pyproject.project.version, validate=_is_non_empty),
-        }
+        },
     ),
     frozen_box=True,
 )

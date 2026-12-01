@@ -77,7 +77,7 @@ const DATETIME_FORMAT_SHORT_OUTPUT = "dddd, MMMM Do, YYYY"
 
 /**
  * Datetime output format
- * @summary YYYY, MMMM Do, YYYY @ h:mm A
+ * @summary dddd, MMMM Do, YYYY @ h:mm A
  * @example Saturday, August 22nd, 2026 @ 4:20 AM
  */
 const DATETIME_FORMAT_OUTPUT = `${DATETIME_FORMAT_SHORT_OUTPUT} @ h:mm A`
@@ -95,6 +95,13 @@ const DATETIME_FORMAT_SHORT = "MM/DD/YY"
  * @example Aug 22, 2026
  */
 const DATETIME_FORMAT_MILESTONE = "MMM D, YYYY"
+
+/**
+ * Datetime returned from Mantine DateTimePicker
+ * @summary YYYY-MM-DD HH:mm:ss
+ * @example 2026-09-22 04:20:00
+ */
+const DATETIME_MANTINE = "YYYY-MM-DD HH:mm:ss"
 
 /**
  * Validate URL
@@ -216,8 +223,12 @@ type EndpointSchema = typeof EndpointSchema
 /** Stats type */
 const StatsType = {
   Alcohol: 1,
+  Cannabis: 2,
   None: 0,
-  Smoking: 2
+  Opioids: 3,
+  Sedatives: 4,
+  Smoking: 5,
+  Stimulants: 6
 } as const
 
 /** Stats type */
@@ -241,6 +252,7 @@ export {
   DATETIME_FORMAT_OUTPUT,
   DATETIME_FORMAT_SHORT,
   DATETIME_FORMAT_SHORT_OUTPUT,
+  DATETIME_MANTINE,
   DateTimeSchema,
   EndpointSchema,
   ExpireTimeSchema,

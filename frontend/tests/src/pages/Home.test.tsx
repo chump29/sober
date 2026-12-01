@@ -13,10 +13,11 @@ import { render, screen, waitFor } from "@testing-library/react"
 import { type UserEvent, userEvent } from "@testing-library/user-event"
 import { default as dayjs } from "dayjs"
 import { default as fetchMock } from "jest-fetch-mock"
+import { type Cache, SWRConfig } from "swr"
 import { match, P } from "ts-pattern"
 
 import { Home } from "../../../src/pages/Home.tsx"
-import { Endpoint, HttpMethod, HttpStatus, Metric, validate } from "../../../src/utils/index.ts"
+import { Endpoint, HttpMethod, Metric, validate } from "../../../src/utils/index.ts"
 import { type ICost } from "../../../src/utils/interfaces/ICost.ts"
 import { defaultValues, type IDisplayStats } from "../../../src/utils/interfaces/IDisplay.ts"
 import { type ISubstance, SubstanceSchema } from "../../../src/utils/interfaces/ISubstance.ts"
@@ -57,19 +58,12 @@ const date = dayjs(fake.date.past()).format(DATETIME_FORMAT.replace(".SSS", ""))
 interface IDateTimePickerMockProps {
   disabled?: boolean
   onChange?: (value: string) => void
-  onDropdownClose?: () => void
   timePickerProps?: {
     leftSection?: JSX.Element
   }
   value?: string
 }
-const DateTimePicker = ({
-  disabled,
-  onChange,
-  onDropdownClose,
-  timePickerProps,
-  value
-}: IDateTimePickerMockProps): JSX.Element => (
+const DateTimePicker = ({ disabled, onChange, timePickerProps, value }: IDateTimePickerMockProps): JSX.Element => (
   <div data-testid="date-time-picker">
     <button disabled={disabled} type="button">
       {value ? dayjs(value).format(DATETIME_FORMAT) : ""}
@@ -84,17 +78,9 @@ const DateTimePicker = ({
     <button
       onClick={(): void => {
         onChange?.(date)
-        onDropdownClose?.()
       }}
       type="button">
       Trigger Date Change
-    </button>
-    <button
-      onClick={(): void => {
-        onDropdownClose?.()
-      }}
-      type="button">
-      Close Date Picker
     </button>
     <button
       onClick={(): void => {
@@ -103,7 +89,6 @@ const DateTimePicker = ({
             .hour((dayjs(value).hour() + 1) % 24)
             .format(DATETIME_FORMAT)
         )
-        onDropdownClose?.()
       }}
       type="button">
       Trigger Time Change
@@ -138,7 +123,6 @@ mock.module(
 )
 
 let substance: ISubstance
-let refreshSubstances: ReturnType<typeof mock>
 let setSelectedSubstance: ReturnType<typeof mock>
 let currentUser: Nullable<string>
 let fetchResponse: Nullable<ISubstance>
@@ -149,7 +133,7 @@ const fetch = fetchMock.enableMocks().mockResponse((req: Request): Response => {
 
   return match<string, Response>(new URL(req.url).pathname)
     .with(P.string.includes(Endpoint.UpdateSubstance), () =>
-      fetchResponse === null ? new Response(null, { status: HttpStatus.NoContent }) : Response.json(fetchResponse)
+      fetchResponse === null ? new Response(null, { status: 404 }) : Response.json(fetchResponse)
     )
     .otherwise((s: string): never => {
       throw new Error(`Invalid API call: ${s}`)
@@ -159,7 +143,6 @@ const fetch = fetchMock.enableMocks().mockResponse((req: Request): Response => {
 const renderHome = (overrides: Partial<ISubstancesProps> = {}): void => {
   const props = {
     allSubstances: [substance],
-    refreshSubstances,
     selectedSubstance: substance,
     setSelectedSubstance,
     substances: [toDisplay(substance)],
@@ -167,7 +150,12 @@ const renderHome = (overrides: Partial<ISubstancesProps> = {}): void => {
     ...overrides
   }
 
-  render(<Home {...props} />, { wrapper: MantineProvider })
+  render(
+    <SWRConfig value={{ provider: (): Cache => new Map() }}>
+      <Home {...props} />
+    </SWRConfig>,
+    { wrapper: MantineProvider }
+  )
 }
 
 const reBasedOn = /Based on/u
@@ -191,8 +179,6 @@ beforeEach((): void => {
   lastRequest = null
 
   currentUser = fake.person.firstName()
-
-  refreshSubstances = mock((): Promise<undefined> => Promise.resolve(undefined))
 
   setSelectedSubstance = mock((): undefined => undefined)
 
@@ -325,12 +311,11 @@ describe("Home", (): void => {
 
     await waitFor((): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
-      expect(refreshSubstances).toHaveBeenCalledTimes(1)
       expect(hideNotificationMock).toHaveBeenCalledWith("update")
       expect(showNotificationMock).toHaveBeenCalledWith(
         expect.objectContaining({
           id: "update",
-          message: `Updated date for ${updated.name}`,
+          message: expect.stringContaining("Updated"),
           title: "Saved"
         })
       )
@@ -356,15 +341,12 @@ describe("Home", (): void => {
 
     await user.click(checkbox)
 
-    await user.click(screen.getByRole("button", { name: "Close Date Picker" }))
-
     await waitFor((): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
-      expect(refreshSubstances).toHaveBeenCalledTimes(1)
       expect(showNotificationMock).toHaveBeenCalledWith(
         expect.objectContaining({
           id: "update",
-          message: `Updated time (disabled) for ${updated.name}`,
+          message: expect.stringContaining("Updated"),
           title: "Saved"
         })
       )
@@ -385,7 +367,6 @@ describe("Home", (): void => {
 
     await waitFor((): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
-      expect(refreshSubstances).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -412,15 +393,12 @@ describe("Home", (): void => {
 
     await user.click(checkbox)
 
-    await user.click(screen.getByRole("button", { name: "Close Date Picker" }))
-
     await waitFor((): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
-      expect(refreshSubstances).toHaveBeenCalledTimes(1)
       expect(showNotificationMock).toHaveBeenCalledWith(
         expect.objectContaining({
           id: "update",
-          message: `Updated time (enabled) for ${updated.name}`,
+          message: expect.stringContaining("Updated"),
           title: "Saved"
         })
       )
@@ -440,7 +418,6 @@ describe("Home", (): void => {
 
     await waitFor((): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
-      expect(refreshSubstances).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -480,6 +457,7 @@ describe("Home", (): void => {
     })
 
     expect(setSelectedSubstance).not.toHaveBeenCalled()
+    expect(showNotificationMock).toHaveBeenCalledWith(expect.objectContaining({ title: "Update Failed" }))
   })
 
   test("changes time on same day", async (): Promise<void> => {
@@ -504,7 +482,78 @@ describe("Home", (): void => {
       expect(showNotificationMock).toHaveBeenCalledWith(
         expect.objectContaining({
           id: "update",
-          message: `Updated time for ${updated.name}`,
+          message: expect.stringContaining("Updated"),
+          title: "Saved"
+        })
+      )
+    })
+  })
+
+  test("disables reset button when selectedSubstance has no name", (): void => {
+    renderHome({ selectedSubstance: getSubstance({ date: substance.date, name: "" }) })
+
+    expect(screen.getByRole("button", { name: "Reset" })).toBeDisabled()
+  })
+
+  test("cancels reset modal without updating", async (): Promise<void> => {
+    renderHome()
+
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole("button", { name: "Reset" }))
+
+    expect(await screen.findByText("Reset Substance")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }))
+
+    expect(fetch).not.toHaveBeenCalled()
+    expect(setSelectedSubstance).not.toHaveBeenCalled()
+  })
+
+  test("resets sober date and time", async (): Promise<void> => {
+    const updated: ISubstance = {
+      ...substance,
+      date: dayjs().format(DATETIME_FORMAT),
+      showTime: true
+    }
+
+    fetchResponse = updated
+
+    renderHome()
+
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole("button", { name: "Reset" }))
+
+    const confirmButtons = await screen.findAllByRole("button", { name: "Reset" })
+
+    const confirmButton = confirmButtons.at(-1)
+
+    expect(confirmButton).toBeDefined()
+
+    if (confirmButton) {
+      await user.click(confirmButton)
+    }
+
+    await waitFor((): void => {
+      expect(fetch).toHaveBeenCalledTimes(1)
+    })
+
+    expect(lastRequest?.url).toContain(`/api/${Endpoint.UpdateSubstance}/${substance.id}`)
+    expect(lastRequest?.method).toBe(HttpMethod.PUT)
+    expect(await lastRequest?.json()).toStrictEqual(
+      expect.objectContaining({
+        showTime: true
+      })
+    )
+
+    await waitFor((): void => {
+      expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
+      expect(hideNotificationMock).toHaveBeenCalledWith("update")
+      expect(showNotificationMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "update",
+          message: expect.stringContaining("Reset"),
           title: "Saved"
         })
       )

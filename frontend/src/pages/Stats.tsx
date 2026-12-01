@@ -1,4 +1,4 @@
-// cSpell: ignore mehta,niaaa
+// cSpell: ignore mehta,niaaa,nida,samhsa,neuroadaptation,neurochemical,hyperexcitability,gaba
 
 import { type JSX } from "react"
 
@@ -36,7 +36,17 @@ import { calculateSavings, calculateStats, TIME } from "../utils/calc.ts"
 import { currencyFormatter, FACTOR, Per, round } from "../utils/index.ts"
 import { type IInterval } from "../utils/interfaces/IInterval.ts"
 import { type ISavings } from "../utils/interfaces/ISavings.ts"
-import { type IAlcohol, type IChart, type IHealth, type ISmoking, type IStat } from "../utils/interfaces/IStats.ts"
+import {
+  type IAlcohol,
+  type ICannabis,
+  type IChart,
+  type IHealth,
+  type IOpioids,
+  type ISedatives,
+  type ISmoking,
+  type IStat,
+  type IStimulants
+} from "../utils/interfaces/IStats.ts"
 import { type ISubstancesProps } from "../utils/interfaces/ISubstancesProps.ts"
 import { DATETIME_FORMAT_SHORT, StatsType } from "../utils/schemas.ts"
 
@@ -65,19 +75,44 @@ const getDecimalScale = (val: number): number => DECIMALS.find(({ max }) => val 
 
 // NOTE: Recovery percentages are modeled using standard exponential saturation curves (1 − e⁻ᵏᵗ)
 // calibrated to clinical abstinence milestones from The Lancet (Wood et al., 2018), BMJ Open (Mehta et al., 2018),
-// NIAAA/PMC organ recovery reviews, and CDC/American Cancer Society smoking cessation timelines.
+// NIAAA/PMC organ recovery reviews, CDC/American Cancer Society smoking cessation timelines, and NIDA/SAMHSA
+// withdrawal and neuroadaptation recovery guidelines.
 const K = {
   [StatsType.Alcohol]: {
-    BLOOD_PRESSURE: 0.012,
+    BP: 0.012,
     LONG_TERM: 0.0015,
     OVERALL: 0.0055,
     SLEEP: 0.1
   },
+  [StatsType.Cannabis]: {
+    FOCUS: 0.0248,
+    OVERALL: 0.0333,
+    SLEEP: 0.0495,
+    THC: 0.0693
+  },
+  [StatsType.Opioids]: {
+    MOOD: 0.0077,
+    OVERALL: 0.0111,
+    PHYSICAL: 0.1386,
+    SLEEP: 0.033
+  },
+  [StatsType.Sedatives]: {
+    ANXIETY: 0.0058,
+    OVERALL: 0.0082,
+    SLEEP: 0.0154,
+    WITHDRAWAL: 0.0495
+  },
   [StatsType.Smoking]: {
     LONG_TERM: 0.0019,
-    LUNG_FUNCTION: 0.0111,
+    LUNGS: 0.0111,
     OVERALL: 0.0052,
     OXYGENATION: 0.214
+  },
+  [StatsType.Stimulants]: {
+    CARDIOVASCULAR: 0.231,
+    DOPAMINE: 0.0058,
+    OVERALL: 0.0082,
+    SLEEP: 0.0495
   }
 } as const
 
@@ -94,23 +129,67 @@ const health = (type: StatsType, days: number): Optional<IHealth> => {
       const rates = K[StatsType.Alcohol]
 
       return {
-        bloodPressure: recovery(rates.BLOOD_PRESSURE, days),
+        bloodPressure: recovery(rates.BP, days),
         longTerm: recovery(rates.LONG_TERM, days),
         overall: recovery(rates.OVERALL, days),
         sleep: recovery(rates.SLEEP, days),
         type: StatsType.Alcohol
       } satisfies IAlcohol
     })
+    .with(StatsType.Cannabis, (): ICannabis => {
+      const rates = K[StatsType.Cannabis]
+
+      return {
+        focus: recovery(rates.FOCUS, days),
+        overall: recovery(rates.OVERALL, days),
+        sleep: recovery(rates.SLEEP, days),
+        thc: recovery(rates.THC, days),
+        type: StatsType.Cannabis
+      }
+    })
+    .with(StatsType.Opioids, (): IOpioids => {
+      const rates = K[StatsType.Opioids]
+
+      return {
+        mood: recovery(rates.MOOD, days),
+        overall: recovery(rates.OVERALL, days),
+        physical: recovery(rates.PHYSICAL, days),
+        sleep: recovery(rates.SLEEP, days),
+        type: StatsType.Opioids
+      }
+    })
+    .with(StatsType.Sedatives, (): ISedatives => {
+      const rates = K[StatsType.Sedatives]
+
+      return {
+        anxiety: recovery(rates.ANXIETY, days),
+        overall: recovery(rates.OVERALL, days),
+        sleep: recovery(rates.SLEEP, days),
+        type: StatsType.Sedatives,
+        withdrawal: recovery(rates.WITHDRAWAL, days)
+      }
+    })
     .with(StatsType.Smoking, (): ISmoking => {
       const rates = K[StatsType.Smoking]
 
       return {
         longTerm: recovery(rates.LONG_TERM, days),
-        lungFunction: recovery(rates.LUNG_FUNCTION, days),
+        lungFunction: recovery(rates.LUNGS, days),
         overall: recovery(rates.OVERALL, days),
         oxygenation: recovery(rates.OXYGENATION, days),
         type: StatsType.Smoking
       } satisfies ISmoking
+    })
+    .with(StatsType.Stimulants, (): IStimulants => {
+      const rates = K[StatsType.Stimulants]
+
+      return {
+        cardiovascular: recovery(rates.CARDIOVASCULAR, days),
+        dopamine: recovery(rates.DOPAMINE, days),
+        overall: recovery(rates.OVERALL, days),
+        sleep: recovery(rates.SLEEP, days),
+        type: StatsType.Stimulants
+      }
     })
     .exhaustive()
 }
@@ -203,6 +282,84 @@ const Stat = (stat: IStat): JSX.Element => {
         ]}
       />
     ))
+    .with({ value: { type: StatsType.Cannabis } }, ({ value }) => (
+      <HealthBars
+        items={[
+          {
+            label: "THC Clearance",
+            tooltip: "THC metabolites clearing from adipose tissue and bloodstream",
+            value: value.thc
+          },
+          {
+            label: "Sleep Architecture",
+            tooltip: "REM sleep architecture and natural dream cycles stabilizing",
+            value: value.sleep
+          },
+          {
+            label: "Cognitive Focus",
+            tooltip: "CB1 receptor density, memory, and daily focus normalizing",
+            value: value.focus
+          },
+          {
+            label: "Overall Recovery",
+            tooltip: "Combined neurological and metabolic recovery index",
+            value: value.overall
+          }
+        ]}
+      />
+    ))
+    .with({ value: { type: StatsType.Opioids } }, ({ value }) => (
+      <HealthBars
+        items={[
+          {
+            label: "Physical Stabilization",
+            tooltip: "Acute physical withdrawal symptoms subsiding and vitals stabilizing",
+            value: value.physical
+          },
+          {
+            label: "Sleep Regulation",
+            tooltip: "Circadian rhythm and autonomic nervous system regulation",
+            value: value.sleep
+          },
+          {
+            label: "Mood & Endorphins",
+            tooltip: "Natural endorphin production and emotional baseline restoring",
+            value: value.mood
+          },
+          {
+            label: "Overall Recovery",
+            tooltip: "Combined physical and neurochemical recovery index",
+            value: value.overall
+          }
+        ]}
+      />
+    ))
+    .with({ value: { type: StatsType.Sedatives } }, ({ value }) => (
+      <HealthBars
+        items={[
+          {
+            label: "Withdrawal Stabilization",
+            tooltip: "Central nervous system hyperexcitability subsiding",
+            value: value.withdrawal
+          },
+          {
+            label: "Sleep Restoration",
+            tooltip: "Deep restorative sleep cycles returning without sedation",
+            value: value.sleep
+          },
+          {
+            label: "Anxiety & GABA Balance",
+            tooltip: "GABA receptor sensitivity and calm baseline re-establishing",
+            value: value.anxiety
+          },
+          {
+            label: "Overall Recovery",
+            tooltip: "Combined neurological and sleep recovery index",
+            value: value.overall
+          }
+        ]}
+      />
+    ))
     .with({ value: { type: StatsType.Smoking } }, ({ value }) => (
       <HealthBars
         items={[
@@ -224,6 +381,32 @@ const Stat = (stat: IStat): JSX.Element => {
           {
             label: "Overall Respiratory Recovery",
             tooltip: "Composite recovery score across oxygenation, lung cilia, and cardiovascular risk",
+            value: value.overall
+          }
+        ]}
+      />
+    ))
+    .with({ value: { type: StatsType.Stimulants } }, ({ value }) => (
+      <HealthBars
+        items={[
+          {
+            label: "Cardiovascular Relief",
+            tooltip: "Resting heart rate, blood pressure, and cardiac strain easing",
+            value: value.cardiovascular
+          },
+          {
+            label: "Sleep & Energy",
+            tooltip: "Natural energy cycles and sleep debt normalizing",
+            value: value.sleep
+          },
+          {
+            label: "Dopamine Recovery",
+            tooltip: "Dopamine transporter density and motivation pathways healing",
+            value: value.dopamine
+          },
+          {
+            label: "Overall Recovery",
+            tooltip: "Combined cardiovascular and neurochemical recovery index",
             value: value.overall
           }
         ]}
@@ -287,7 +470,6 @@ const Stat = (stat: IStat): JSX.Element => {
 
 export const Stats = ({
   allSubstances,
-  refreshSubstances,
   selectedSubstance,
   setSelectedSubstance,
   substances,
@@ -359,7 +541,6 @@ export const Stats = ({
     <Stack>
       <Substances
         allSubstances={allSubstances}
-        refreshSubstances={refreshSubstances}
         selectedSubstance={selectedSubstance}
         setSelectedSubstance={setSelectedSubstance}
         substances={substances}

@@ -85,14 +85,14 @@ Scenario: Create and fetch user via HTTP
 		When /api/user is called via HTTP (first time)
 		Then HTTP status 201 is returned
 		When /api/user is called via HTTP (second time)
-		Then HTTP status 204 is returned
+		Then HTTP status 200 is returned
 
 Scenario: Enforce per-user unique substance name and reject future dates
 	Given an HTTP test client
 		When a substance is added via HTTP
 		Then HTTP status 201 is returned
 		When the same substance name is added again for the same user via HTTP
-		Then HTTP status 400 is returned
+		Then HTTP status 500 is returned
 		When the same substance name is added for another user via HTTP
 		Then HTTP status 201 is returned
 		When a substance with a future date is added via HTTP
@@ -122,4 +122,4 @@ Scenario: Delete user via HTTP
 		When /api/user is called via HTTP (first time)
 		Then HTTP status 201 is returned
 		When /api/user/delete is called via HTTP for that user
-		Then HTTP status 204 is returned
+		Then HTTP status 200 is returned

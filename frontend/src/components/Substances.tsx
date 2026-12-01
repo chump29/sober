@@ -4,10 +4,9 @@ import {
   IconCheck,
   IconExclamationCircle,
   IconGlassFull,
+  IconMinus,
   IconPencil,
   IconPlus,
-  IconSquareRoundedMinus,
-  IconSquareRoundedPlus,
   IconTrash,
   IconX
 } from "@tabler/icons-react"
@@ -23,10 +22,9 @@ import { type Nullable } from "@postfmly/types"
 import { titleCase } from "title-case"
 
 import { env } from "../env.ts"
-import { fetchClient } from "../services/fetchClient.ts"
-import { Endpoint, HttpMethod, MAX_SUBSTANCES } from "../utils/index.ts"
-import { type IFetchClientSettings } from "../utils/interfaces/IFetchClientSettings.ts"
-import { defaultSubstance, type ISubstance, SubstanceSchema } from "../utils/interfaces/ISubstance.ts"
+import { useAddSubstance, useDeleteSubstance, useUpdateSubstance } from "../hooks/mutate.ts"
+import { MAX_SUBSTANCES } from "../utils/index.ts"
+import { defaultSubstance, type ISubstance } from "../utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../utils/interfaces/ISubstancesProps.ts"
 import { MAX_LEN_STR } from "../utils/schemas.ts"
 
@@ -39,7 +37,6 @@ const formatName = (s: string): string => titleCase(s.trim().replace(spaceRegex,
 export const Substances = ({
   allSubstances,
   isHome = false,
-  refreshSubstances,
   selectedSubstance,
   setSelectedSubstance,
   substances,
@@ -48,35 +45,23 @@ export const Substances = ({
   const [openedAdd, { open: openAdd, close: closeAdd }] = useDisclosure(false)
   const [openedRemove, { open: openRemove, close: closeRemove }] = useDisclosure(false)
 
+  const { isMutating: isAdding, trigger: add } = useAddSubstance(user)
+  const { isMutating: isUpdating, trigger: update } = useUpdateSubstance(user)
+  const { isMutating: isRemoving, trigger: remove } = useDeleteSubstance(user)
+
+  const isSubmitting = isAdding || isUpdating
+
+  const [isRenaming, setIsRenaming] = useState(false)
+
   const substanceNameField = useField<string>({
     initialValue: "",
     validateOnChange: true,
     validate: (s: string): Nullable<string> => (s.trim().length > 0 ? null : "Must enter a substance name")
   })
 
-  const [isRenaming, setIsRenaming] = useState(false)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isRemoving, setIsRemoving] = useState(false)
-
   const isTouch = useMediaQuery("(pointer: coarse)")
 
   const canAddSubstance = (): boolean => allSubstances !== undefined && allSubstances.length < MAX_SUBSTANCES
-
-  const refreshAllSubstances = async (): Promise<void> => {
-    try {
-      await refreshSubstances()
-    } catch (e: unknown) {
-      error("Substance change succeeded, but refresh failed", e)
-
-      showNotification({
-        color: "var(--accent-red)",
-        icon: <IconExclamationCircle color="var(--text-primary)" size={20} />,
-        message:
-          "Your change was saved, but the substance list could not be refreshed. Reload the page to see the latest changes.",
-        title: "Refresh Failed"
-      })
-    }
-  }
 
   const hasAddedSubstance = async (substanceName: string): Promise<boolean> => {
     if (!user) {
@@ -85,18 +70,10 @@ export const Substances = ({
 
     const name = formatName(substanceName)
 
-    const data = await fetchClient(
-      {
-        body: {
-          ...defaultSubstance,
-          name
-        } satisfies ISubstance,
-        endpoint: Endpoint.AddSubstance,
-        method: HttpMethod.POST,
-        user
-      } satisfies IFetchClientSettings,
-      SubstanceSchema
-    )
+    const data = await add({
+      ...defaultSubstance,
+      name
+    } satisfies ISubstance)
 
     if (!data) {
       const message = `Could not add substance: ${name}`
@@ -115,10 +92,11 @@ export const Substances = ({
 
     setSelectedSubstance(data)
 
+    hideNotification("update") // only show single notification
     showNotification({
       color: "var(--accent-green)",
       icon: <IconCheck color="var(--text-primary)" size={20} />,
-      id: "added",
+      id: "update",
       message: `${name} added`,
       title: "Substance Added"
     })
@@ -126,8 +104,6 @@ export const Substances = ({
     if (env.DEBUG) {
       info(`Substance added: ${name}`)
     }
-
-    await refreshAllSubstances()
 
     showNotification({
       color: "var(--accent-purple)",
@@ -170,18 +146,10 @@ export const Substances = ({
 
     const { id } = selectedSubstance
 
-    const updatedSubstance = { ...selectedSubstance, name }
-
-    const data = await fetchClient(
-      {
-        body: updatedSubstance,
-        endpoint: Endpoint.UpdateSubstance,
-        id,
-        method: HttpMethod.PUT,
-        user
-      } satisfies IFetchClientSettings,
-      SubstanceSchema
-    )
+    const data = await update({
+      ...selectedSubstance,
+      name
+    } satisfies ISubstance)
 
     if (!data) {
       const message = `Could not rename ${oldName}`
@@ -198,10 +166,11 @@ export const Substances = ({
       return
     }
 
+    hideNotification("update") // only show single notification
     showNotification({
       color: "var(--accent-green)",
       icon: <IconCheck color="var(--text-primary)" size={20} />,
-      id: "renamed",
+      id: "update",
       message: `${oldName} renamed to ${name}`,
       title: "Rename Substance"
     })
@@ -211,8 +180,6 @@ export const Substances = ({
     if (env.DEBUG) {
       info(`Renamed ID ${id} to ${name}`)
     }
-
-    await refreshAllSubstances()
 
     handleClose()
   }
@@ -227,8 +194,6 @@ export const Substances = ({
     if (isDupe(name)) {
       return
     }
-
-    setIsSubmitting(true)
 
     try {
       if (isRenaming) {
@@ -259,8 +224,6 @@ export const Substances = ({
       }
     } catch (e: unknown) {
       error(`Could not add ${name}`, e)
-    } finally {
-      setIsSubmitting(false)
     }
   }
 
@@ -275,46 +238,52 @@ export const Substances = ({
       return
     }
 
-    setIsRemoving(true)
-
     // in case immediately removed
-    hideNotification("added")
+    hideNotification("update")
     hideNotification("setDate")
-    hideNotification("renamed")
-    hideNotification("removed")
 
-    try {
-      const { id, name } = selectedSubstance
+    const { id, name } = selectedSubstance
 
-      await fetchClient({
-        endpoint: Endpoint.DeleteSubstance,
-        id,
-        method: HttpMethod.DELETE,
-        user
-      } satisfies IFetchClientSettings)
+    // handles falsy values
+    if (!id) {
+      return
+    }
 
-      if (env.DEBUG) {
-        info(`Deleted ID ${id}`)
-      }
+    const deletedId = await remove(id)
 
-      await refreshAllSubstances()
-
-      const remainingSubstances = (allSubstances ?? []).filter((substance: ISubstance): boolean => substance.id !== id)
-
-      setSelectedSubstance(remainingSubstances[0] ?? defaultSubstance)
+    if (!deletedId) {
+      const message = `Could not remove ${name}`
 
       showNotification({
-        color: "var(--accent-green)",
-        icon: <IconCheck color="var(--text-primary)" size={20} />,
-        id: "removed",
-        message: `${name} removed`,
-        title: "Remove Substance"
+        color: "var(--accent-red)",
+        icon: <IconExclamationCircle color="var(--text-primary)" size={20} />,
+        message,
+        title: "Remove Failed"
       })
 
-      closeRemove()
-    } finally {
-      setIsRemoving(false)
+      error(message)
+
+      return
     }
+
+    if (env.DEBUG) {
+      info(`Deleted ID ${id}`)
+    }
+
+    const remainingSubstances = (allSubstances ?? []).filter((substance: ISubstance): boolean => substance.id !== id)
+
+    setSelectedSubstance(remainingSubstances[0] ?? defaultSubstance)
+
+    hideNotification("update") // only show single notification
+    showNotification({
+      color: "var(--accent-green)",
+      icon: <IconCheck color="var(--text-primary)" size={20} />,
+      id: "update",
+      message: `${name} removed`,
+      title: "Remove Substance"
+    })
+
+    closeRemove()
   }
 
   const handleChange = (name: string): void => {
@@ -469,7 +438,7 @@ export const Substances = ({
                   <Button
                     color="var(--accent-green)"
                     disabled={isSubmitting || isRemoving || !canAddSubstance()}
-                    leftSection={<IconSquareRoundedPlus size={20} />}
+                    leftSection={<IconPlus size={20} />}
                     onClick={handleOpen}
                     size="xs"
                     variant="outline">
@@ -480,7 +449,7 @@ export const Substances = ({
                   <Button
                     color="var(--accent-red)"
                     disabled={!(allSubstances?.length && selectedSubstance) || isRemoving || isSubmitting}
-                    leftSection={<IconSquareRoundedMinus size={20} />}
+                    leftSection={<IconMinus size={20} />}
                     onClick={openRemove}
                     size="xs"
                     variant="outline">

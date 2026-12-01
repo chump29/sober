@@ -35,21 +35,12 @@ const milestoneDefinitions: IMilestoneDefinition[] = [
   { label: Milestone.Years5, months: TIME.MONTHS_PER_YEAR * FIVE_YEARS }
 ] as const
 
-const addMonthsClamped = (date: Dayjs, months: number): Dayjs => {
-  const day = date.date()
-  const target = date.date(1).add(months, "months")
-
-  return target.date(Math.min(day, target.daysInMonth()))
-}
-
 const getMilestones = (date: string, now: Dayjs): IMilestone[] => {
   const startDate = dayjs(date)
 
   return milestoneDefinitions.map((milestone: IMilestoneDefinition): IMilestone => {
     const targetDate =
-      milestone.days === undefined
-        ? addMonthsClamped(startDate, milestone.months)
-        : startDate.add(milestone.days, "days")
+      milestone.days === undefined ? startDate.add(milestone.months, "months") : startDate.add(milestone.days, "days")
 
     // biome-ignore lint/nursery/noMapSpread: not mutating milestone
     return {
@@ -115,7 +106,6 @@ const MilestoneItem = ({ completed, label, targetDate }: IMilestone): JSX.Elemen
 
 export const Milestones = ({
   allSubstances,
-  refreshSubstances,
   selectedSubstance,
   setSelectedSubstance,
   substances,
@@ -135,7 +125,6 @@ export const Milestones = ({
     <Stack>
       <Substances
         allSubstances={allSubstances}
-        refreshSubstances={refreshSubstances}
         selectedSubstance={selectedSubstance}
         setSelectedSubstance={setSelectedSubstance}
         substances={substances}

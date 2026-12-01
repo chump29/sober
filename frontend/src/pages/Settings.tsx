@@ -12,11 +12,10 @@ import { match, P } from "ts-pattern"
 
 import { Substances } from "../components/Substances.tsx"
 import { env } from "../env.ts"
-import { fetchClient } from "../services/fetchClient.ts"
-import { Endpoint, getKeyByValue, HttpMethod, validate } from "../utils/index.ts"
-import { type IFetchClientSettings } from "../utils/interfaces/IFetchClientSettings.ts"
+import { useUpdateSubstance } from "../hooks/mutate.ts"
+import { getKeyByValue, validate } from "../utils/index.ts"
 import { type ISelectOption } from "../utils/interfaces/ISelectOption.ts"
-import { type ISubstance, SubstanceSchema } from "../utils/interfaces/ISubstance.ts"
+import { type ISubstance } from "../utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../utils/interfaces/ISubstancesProps.ts"
 import { CostType, CostTypeSchema, StatsType, StatsTypeSchema } from "../utils/schemas.ts"
 
@@ -45,13 +44,13 @@ const Label = {
 
 export const Settings = ({
   allSubstances,
-  refreshSubstances,
   selectedSubstance,
   setSelectedSubstance,
   substances,
   user
 }: ISubstancesProps): JSX.Element => {
-  const [updating, setUpdating] = useState(false)
+  const { isMutating: isUpdating, trigger: update } = useUpdateSubstance(user)
+
   const [costInput, setCostInput] = useState<number>(selectedSubstance.cost)
   const [prevCost, setPrevCost] = useState<number>(selectedSubstance.cost)
 
@@ -63,60 +62,43 @@ export const Settings = ({
   const updateSubstance = async (updates: Partial<ISubstance>, label: string): Promise<void> => {
     const { id } = selectedSubstance
 
-    if (!user || id === undefined || updating) {
+    if (!(user && id) || isUpdating) {
       return
     }
 
-    setUpdating(true)
+    const data = await update({
+      ...selectedSubstance,
+      ...updates
+    } satisfies ISubstance)
 
-    try {
-      const data = await fetchClient(
-        {
-          endpoint: Endpoint.UpdateSubstance,
-          body: {
-            ...selectedSubstance,
-            ...updates
-          },
-          id,
-          method: HttpMethod.PUT,
-          user
-        } satisfies IFetchClientSettings,
-        SubstanceSchema
-      )
+    if (!data) {
+      const message = `Could not update ${label} for ${selectedSubstance.name}`
 
-      if (!data) {
-        const message = `Could not update ${label} for ${selectedSubstance.name}`
-
-        showNotification({
-          color: "var(--accent-red)",
-          icon: <IconExclamationCircle color="var(--text-primary)" size={20} />,
-          message,
-          title: "Setting Update Failed"
-        })
-
-        error(message)
-
-        return
-      }
-
-      setSelectedSubstance(data)
-
-      hideNotification("updated")
       showNotification({
-        color: "var(--accent-green)",
-        icon: <IconCheck color="var(--text-primary)" size={20} />,
-        id: "updated",
-        message: `${label} updated for ${data.name}`,
-        title: "Setting Updated"
+        color: "var(--accent-red)",
+        icon: <IconExclamationCircle color="var(--text-primary)" size={20} />,
+        message,
+        title: "Setting Update Failed"
       })
 
-      if (env.DEBUG) {
-        info(`${data.name} updated`)
-      }
+      error(message)
 
-      await refreshSubstances()
-    } finally {
-      setUpdating(false)
+      return
+    }
+
+    setSelectedSubstance(data)
+
+    hideNotification("update") // only show single notification
+    showNotification({
+      color: "var(--accent-green)",
+      icon: <IconCheck color="var(--text-primary)" size={20} />,
+      id: "update",
+      message: `${label} updated for ${data.name}`,
+      title: "Setting Updated"
+    })
+
+    if (env.DEBUG) {
+      info(`${data.name} updated`)
     }
   }
 
@@ -124,7 +106,6 @@ export const Settings = ({
     <Stack>
       <Substances
         allSubstances={allSubstances}
-        refreshSubstances={refreshSubstances}
         selectedSubstance={selectedSubstance}
         setSelectedSubstance={setSelectedSubstance}
         substances={substances}
@@ -162,7 +143,7 @@ export const Settings = ({
                 <Select
                   allowDeselect={false}
                   data={statsTypeOptions}
-                  disabled={updating}
+                  disabled={isUpdating}
                   label={Label.StatsType}
                   onChange={async (value: Nullable<string>): Promise<void> => {
                     const statsType = validate(value === null ? null : Number(value), StatsTypeSchema)
@@ -180,7 +161,7 @@ export const Settings = ({
                 <Switch
                   checked={selectedSubstance.showCoin}
                   description="Display AA Coin"
-                  disabled={updating}
+                  disabled={isUpdating}
                   label={Label.ShowCoin}
                   onChange={async (e: ChangeEvent<HTMLInputElement>): Promise<void> =>
                     await updateSubstance({ showCoin: e.currentTarget.checked }, Label.ShowCoin)
@@ -191,7 +172,7 @@ export const Settings = ({
                 <Switch
                   checked={selectedSubstance.showDecimals}
                   description="Show decimal places"
-                  disabled={updating}
+                  disabled={isUpdating}
                   label={Label.ShowDecimals}
                   onChange={async (e: ChangeEvent<HTMLInputElement>): Promise<void> =>
                     await updateSubstance({ showDecimals: e.currentTarget.checked }, Label.ShowDecimals)
@@ -202,7 +183,7 @@ export const Settings = ({
                 <Switch
                   checked={selectedSubstance.showCost}
                   description="Display cost savings"
-                  disabled={updating}
+                  disabled={isUpdating}
                   label={Label.ShowCost}
                   onChange={async (e: ChangeEvent<HTMLInputElement>): Promise<void> =>
                     await updateSubstance({ showCost: e.currentTarget.checked }, Label.ShowCost)
@@ -218,7 +199,7 @@ export const Settings = ({
                   allowNegative={false}
                   data-autofocus={true}
                   decimalScale={2}
-                  disabled={updating}
+                  disabled={isUpdating}
                   error={costInput <= 0 ? "Cost must be greater than zero" : undefined}
                   fixedDecimalScale={true}
                   hideControls={true}
@@ -255,7 +236,7 @@ export const Settings = ({
                 <Select
                   allowDeselect={false}
                   data={costTypeOptions}
-                  disabled={updating}
+                  disabled={isUpdating}
                   label={Label.CostFrequency}
                   onChange={async (value: Nullable<string>): Promise<void> => {
                     const costType = validate(value === null ? null : Number(value), CostTypeSchema)

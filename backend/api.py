@@ -121,7 +121,11 @@ class StatsType(IntEnum):
 
     NONE = 0
     ALCOHOL = auto()
+    CANNABIS = auto()
+    OPIOIDS = auto()
+    SEDATIVES = auto()
     SMOKING = auto()
+    STIMULANTS = auto()
 
 
 def _get_datetime_now() -> datetime:
@@ -310,7 +314,10 @@ ROUTER: Final[FastAPI] = FastAPI(docs_url="/docs", openapi_url="/openapi.json", 
 ROUTER.add_middleware(
     SecurityMiddleware,
     config=SecurityConfig(
-        enable_redis=False, whitelist=env.SOBER_IPS or None, rate_limit=100, enable_penetration_detection=False
+        enable_redis=False,
+        whitelist=env.SOBER_IPS or None,
+        rate_limit=100,
+        enable_penetration_detection=False,
     ),
 )
 ROUTER.add_middleware(
@@ -349,7 +356,9 @@ def _verify_jwt(credentials: Annotated[HTTPAuthorizationCredentials, Depends(HTT
     def _invalid_jwt() -> NoReturn:
         """Invalid JWT"""
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token", headers={"WWW-Authenticate": "Bearer"}
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token",
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
     try:
@@ -459,7 +468,7 @@ def _create_cache_stats(func: _cached_wrapper_info) -> dict[str, Json]:
             "Current Size": info.currsize,
             "Cached Users": _get_cache_users(func),
             "Cached Values": _get_cache_values(func),
-        }
+        },
     }
 
 
@@ -484,6 +493,11 @@ async def clear_cache_stats() -> str:
     return "Cache cleared"
 
 
+def _server_error() -> NoReturn:
+    """Raise 500 error"""
+    raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
 @ROUTER.get("/version", response_model=str | None)
 @cached(cache=LRUCache(maxsize=1), info=True, lock=RLock())
 def get_version() -> str | None:
@@ -503,7 +517,7 @@ def get_version() -> str | None:
     except Exception:
         CONSOLE.print_exception()
 
-        return None
+        _server_error()
 
     return env.SOBER_VERSION
 
@@ -515,7 +529,7 @@ def _get_user_hash(user: str) -> str:
 
 def _bad_request() -> NoReturn:
     """Raise 400 error"""
-    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Bad Request")
+    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST)
 
 
 @cached(cache=LRUCache(maxsize=2), key=lambda hashed_user, _=None: hashkey(hashed_user), info=True, lock=RLock())
@@ -543,7 +557,7 @@ def get_user(user: Annotated[str, Depends(_verify_jwt)]) -> Response:
     except Exception:
         CONSOLE.print_exception()
 
-        _bad_request()
+        _server_error()
 
     created = state["created"]
 
@@ -555,7 +569,7 @@ def get_user(user: Annotated[str, Depends(_verify_jwt)]) -> Response:
         else:
             log(f"Found user: {short_user}")
 
-    return Response(status_code=status.HTTP_201_CREATED if created else status.HTTP_204_NO_CONTENT)
+    return Response(status_code=status.HTTP_201_CREATED) if created else Response()
 
 
 def _evict_user_hash(hashed_user: str) -> None:
@@ -570,7 +584,7 @@ def _evict_user_hash(hashed_user: str) -> None:
             log(f"{_shorten(hashed_user)} evicted")
 
 
-@API.delete("/user/evict", response_class=Response, response_model=None, status_code=status.HTTP_204_NO_CONTENT)
+@API.delete("/user/evict", response_class=Response, response_model=None)
 async def evict_user(user: Annotated[str, Depends(_verify_jwt)]) -> None:
     """Evict user from cache"""
     _evict_user_hash(_get_user_hash(user))
@@ -581,7 +595,6 @@ async def evict_user(user: Annotated[str, Depends(_verify_jwt)]) -> None:
     dependencies=[Depends(_verify_jwt)],
     response_class=Response,
     response_model=None,
-    status_code=status.HTTP_204_NO_CONTENT,
 )
 def delete_user(target_user: Annotated[str, FastAPIPath(min_length=1, max_length=MAX_LEN_NAME)]) -> None:
     """Delete user"""
@@ -656,7 +669,7 @@ def add_substance(substance: SubstanceDTO, user: Annotated[str, Depends(_verify_
     except Exception:
         CONSOLE.print_exception()
 
-        _bad_request()
+        _server_error()
 
 
 @API.get("/substances/get/{pk}", response_model=SubstanceDTO)
@@ -671,9 +684,7 @@ def get_substance(pk: Annotated[int, FastAPIPath(gt=0)], user: Annotated[str, De
     return _to_substance_dto(substance)
 
 
-@API.delete(
-    "/substances/delete/{pk}", response_class=Response, response_model=None, status_code=status.HTTP_204_NO_CONTENT
-)
+@API.delete("/substances/delete/{pk}", response_class=Response, response_model=None)
 def delete_substance(pk: Annotated[int, FastAPIPath(gt=0)], user: Annotated[str, Depends(_verify_jwt)]) -> None:
     """Delete substance"""
     user_hash: Final[str] = _get_user_hash(user)
@@ -699,7 +710,9 @@ def delete_substance(pk: Annotated[int, FastAPIPath(gt=0)], user: Annotated[str,
 
 @API.put("/substances/update/{pk}", response_model=SubstanceDTO)
 def update_substance(
-    pk: Annotated[int, FastAPIPath(gt=0)], substance: SubstanceDTO, user: Annotated[str, Depends(_verify_jwt)]
+    pk: Annotated[int, FastAPIPath(gt=0)],
+    substance: SubstanceDTO,
+    user: Annotated[str, Depends(_verify_jwt)],
 ) -> SubstanceDTO:
     """Update substance"""
     user_hash: Final[str] = _get_user_hash(user)
@@ -717,7 +730,7 @@ def update_substance(
     except Exception:
         CONSOLE.print_exception()
 
-        _bad_request()
+        _server_error()
 
     if not rows:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Substance not found")
