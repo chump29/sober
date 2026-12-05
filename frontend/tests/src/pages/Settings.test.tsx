@@ -101,7 +101,7 @@ beforeEach((): void => {
   fetchResponse = substance
   lastRequest = null
 
-  currentUser = fake.person.firstName()
+  currentUser = fake.internet.jwt()
   setSelectedSubstance = mock((): undefined => undefined)
 })
 
@@ -118,7 +118,8 @@ describe("Settings", (): void => {
   // * NOTE: StatsType.Smoking has same logic
   test("changes statsType to Alcohol", async (): Promise<void> => {
     const updated = {
-      ...substance
+      ...substance,
+      statsType: StatsType.Alcohol
     }
 
     fetchResponse = updated
@@ -149,21 +150,34 @@ describe("Settings", (): void => {
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "update",
-        message: `Stats Type updated for ${updated.name}`,
+        message: `Stats Type updated for ${updated.name}.`,
         title: "Setting Updated"
       })
     )
   })
 
+  test("hides showCoin when statsType is not Alcohol", async (): Promise<void> => {
+    await renderSettings({
+      selectedSubstance: getSubstance({ showCoin: true, statsType: StatsType.Smoking })
+    })
+
+    expect(screen.queryByLabelText(reShowCoin)).toBeNull()
+  })
+
   test("toggles showCoin", async (): Promise<void> => {
-    const updated = {
+    const alcoholSubstance = {
       ...substance,
+      statsType: StatsType.Alcohol
+    }
+
+    const updated = {
+      ...alcoholSubstance,
       showCoin: false
     }
 
     fetchResponse = updated
 
-    await renderSettings()
+    await renderSettings({ selectedSubstance: alcoholSubstance })
 
     const user = userEvent.setup()
 
@@ -177,7 +191,7 @@ describe("Settings", (): void => {
       expect(fetch).toHaveBeenCalledTimes(1)
     })
 
-    expect(lastRequest?.url).toContain(`/api/${Endpoint.UpdateSubstance}/${substance.id}`)
+    expect(lastRequest?.url).toContain(`/api/${Endpoint.UpdateSubstance}/${alcoholSubstance.id}`)
     expect(lastRequest?.method).toBe(HttpMethod.PUT)
     expect(await lastRequest?.json()).toStrictEqual(
       expect.objectContaining({
@@ -193,7 +207,7 @@ describe("Settings", (): void => {
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "update",
-        message: `Show Coin updated for ${updated.name}`,
+        message: `Show Coin updated for ${updated.name}.`,
         title: "Setting Updated"
       })
     )
@@ -235,7 +249,7 @@ describe("Settings", (): void => {
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "update",
-        message: `Show Decimals updated for ${updated.name}`,
+        message: `Show Decimals updated for ${updated.name}.`,
         title: "Setting Updated"
       })
     )
@@ -277,7 +291,7 @@ describe("Settings", (): void => {
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "update",
-        message: `Show Cost updated for ${updated.name}`,
+        message: `Show Cost updated for ${updated.name}.`,
         title: "Setting Updated"
       })
     )
@@ -342,7 +356,7 @@ describe("Settings", (): void => {
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "update",
-        message: `Cost updated for ${updated.name}`,
+        message: `Cost updated for ${updated.name}.`,
         title: "Setting Updated"
       })
     )
@@ -399,7 +413,7 @@ describe("Settings", (): void => {
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "update",
-        message: `Cost Frequency updated for ${updated.name}`,
+        message: `Cost Frequency updated for ${updated.name}.`,
         title: "Setting Updated"
       })
     )
@@ -410,7 +424,7 @@ describe("Settings", (): void => {
 
     const user = userEvent.setup()
 
-    await user.click(screen.getByLabelText(reShowCoin))
+    await user.click(screen.getByLabelText(reShowDecimals))
 
     expect(fetch).not.toHaveBeenCalled()
     expect(setSelectedSubstance).not.toHaveBeenCalled()
@@ -423,7 +437,7 @@ describe("Settings", (): void => {
 
     const user = userEvent.setup()
 
-    await user.click(screen.getByLabelText(reShowCoin))
+    await user.click(screen.getByLabelText(reShowDecimals))
 
     await waitFor((): void => {
       expect(fetch).toHaveBeenCalledTimes(1)
@@ -431,14 +445,14 @@ describe("Settings", (): void => {
 
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: `Could not update Show Coin for ${substance.name}`,
+        message: `Could not update Show Decimals for ${substance.name}`,
         title: "Setting Update Failed"
       })
     )
     expect(setSelectedSubstance).not.toHaveBeenCalled()
   })
 
-  test("syncs cost", (): void => {
+  test("syncs cost when cost or selectedSubstance changes", (): void => {
     const props = {
       allSubstances: [substance],
       selectedSubstance: substance,
@@ -449,22 +463,24 @@ describe("Settings", (): void => {
 
     const { rerender } = render(<Settings {...props} />, { wrapper: MantineProvider })
 
-    const updatedCost = substance.cost + fake.number.int({ max: 100, min: 1 })
+    const input = screen.getByRole("textbox", {
+      name: `Cost Per ${getKeyByValue(CostType, substance.costType)}`
+    })
 
+    fireEvent.change(input, { target: { value: "0" } })
+    expect(input).toHaveValue("$ 0.00")
+
+    // Switching to another substance with the exact same cost still resets unsaved input
     rerender(
       <Settings
         {...props}
         selectedSubstance={{
           ...substance,
-          cost: updatedCost
+          id: (substance.id ?? 1) + 1
         }}
       />
     )
 
-    expect(
-      screen.getByRole("textbox", {
-        name: `Cost Per ${getKeyByValue(CostType, substance.costType)}`
-      })
-    ).toHaveValue(`$ ${updatedCost.toFixed(2)}`)
+    expect(input).toHaveValue(`$ ${substance.cost.toFixed(2)}`)
   })
 })

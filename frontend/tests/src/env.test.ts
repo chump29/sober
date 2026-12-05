@@ -2,11 +2,7 @@
 
 import { describe, expect, test } from "bun:test"
 
-import { expectTypeOf } from "expect-type"
-import { type InferOutput } from "valibot"
-
 import { env } from "../../src/env.ts"
-import { type ExpireTimeSchema } from "../../src/utils/schemas.ts"
 
 describe("env", (): void => {
   test("API_TIMEOUT", (): void => {
@@ -25,16 +21,6 @@ describe("env", (): void => {
     expect(env.DEBUG).toBeBoolean()
 
     expect(env.DEBUG).toBeTrue()
-  })
-
-  test("JWT_AUDIENCE", (): void => {
-    expect(env.JWT_AUDIENCE).toBeString()
-
-    expect(env.JWT_AUDIENCE.length).toBeGreaterThan(0)
-  })
-
-  test("JWT_EXPIRE_TIME", (): void => {
-    expectTypeOf(env.JWT_EXPIRE_TIME).toEqualTypeOf<InferOutput<typeof ExpireTimeSchema>>()
   })
 
   test("TEST_FULL", (): void => {

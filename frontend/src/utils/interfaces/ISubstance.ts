@@ -1,5 +1,5 @@
 import { default as dayjs } from "dayjs"
-import { type InferInput, object } from "valibot"
+import { type InferInput, strictObject } from "valibot"
 
 import {
   BooleanSchema,
@@ -15,7 +15,7 @@ import {
 } from "../schemas.ts"
 
 /** Validate an {@link ISubstance} object */
-const SubstanceSchema = object({
+const SubstanceSchema = strictObject({
   cost: CostSchema,
   costType: CostTypeSchema,
   date: DateTimeSchema,
@@ -28,16 +28,10 @@ const SubstanceSchema = object({
   statsType: StatsTypeSchema
 })
 
-/**
- * SubstanceSchema type
- * @see {@link SubstanceSchema}
- */
+/** {@link SubstanceSchema} type */
 type SubstanceSchema = typeof SubstanceSchema
 
-/**
- * Interface for SubstanceSchema
- * @see {@link SubstanceSchema}
- */
+/** Interface for {@link SubstanceSchema} */
 type ISubstance = InferInput<SubstanceSchema>
 
 /**

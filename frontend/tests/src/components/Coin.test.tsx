@@ -64,7 +64,8 @@ describe("Coin", (): void => {
     ["one month", ONE_MONTH, 0, "1 Month", "I"],
     ["six months", SIX_MONTHS, 0, "6 Months", "VI"],
     ["one year", 0, ONE_YEAR, "1 Year", "I"],
-    ["longest", 0, LONGEST, "3,888 Years", "MMMDCCCLXXXVIII"], // cSpell: ignore MMMDCCCLXXXVIII
+    // cSpell: ignore MMMDCCCLXXXVIII
+    ["longest", 0, LONGEST, "3,888 Years", "MMMDCCCLXXXVIII"],
     ["invalid (> 3999)", 0, ERROR, "4,000 Years", ""]
   ])(
     "displays coin for %s",

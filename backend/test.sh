@@ -1,6 +1,6 @@
 #!/usr/bin/env -S bash -e
 
-export SOBER_DB_FILE=sober.test.db
+export DB_FILE=sober.test.db
 
 _quiet=false
 

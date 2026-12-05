@@ -5,15 +5,15 @@ import { IconCheck, IconExclamationCircle, IconSettings } from "@tabler/icons-re
 import { Box, Center, Group, NumberInput, Paper, Select, Stack, Switch, Text, Title, Tooltip } from "@mantine/core"
 import { hideNotification, showNotification } from "@mantine/notifications"
 
-import { error, info } from "@postfmly/logger"
-import { type Nullable } from "@postfmly/types"
+import { info } from "@postfmly/logger"
+import { type Nullable, type Optional } from "@postfmly/types"
 
 import { match, P } from "ts-pattern"
 
 import { Substances } from "../components/Substances.tsx"
 import { env } from "../env.ts"
 import { useUpdateSubstance } from "../hooks/mutate.ts"
-import { getKeyByValue, validate } from "../utils/index.ts"
+import { getKeyByValue, handleError, validate } from "../utils/index.ts"
 import { type ISelectOption } from "../utils/interfaces/ISelectOption.ts"
 import { type ISubstance } from "../utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../utils/interfaces/ISubstancesProps.ts"
@@ -51,11 +51,15 @@ export const Settings = ({
 }: ISubstancesProps): JSX.Element => {
   const { isMutating: isUpdating, trigger: update } = useUpdateSubstance(user)
 
-  const [costInput, setCostInput] = useState<number>(selectedSubstance.cost)
+  const [prevSubstanceId, setPrevSubstanceId] = useState<Optional<number>>(selectedSubstance.id)
   const [prevCost, setPrevCost] = useState<number>(selectedSubstance.cost)
 
-  if (prevCost !== selectedSubstance.cost) {
+  const [costInput, setCostInput] = useState<number>(selectedSubstance.cost)
+
+  if (prevSubstanceId !== selectedSubstance.id || prevCost !== selectedSubstance.cost) {
+    setPrevSubstanceId(selectedSubstance.id)
     setPrevCost(selectedSubstance.cost)
+
     setCostInput(selectedSubstance.cost)
   }
 
@@ -81,7 +85,7 @@ export const Settings = ({
         title: "Setting Update Failed"
       })
 
-      error(message)
+      handleError(message)
 
       return
     }
@@ -93,7 +97,7 @@ export const Settings = ({
       color: "var(--accent-green)",
       icon: <IconCheck color="var(--text-primary)" size={20} />,
       id: "update",
-      message: `${label} updated for ${data.name}`,
+      message: `${label} updated for ${data.name}.`,
       title: "Setting Updated"
     })
 
@@ -157,17 +161,19 @@ export const Settings = ({
                   withScrollArea={false}
                 />
               </Tooltip>
-              <Tooltip label={Label.ShowCoin} refProp="rootRef">
-                <Switch
-                  checked={selectedSubstance.showCoin}
-                  description="Display AA Coin"
-                  disabled={isUpdating}
-                  label={Label.ShowCoin}
-                  onChange={async (e: ChangeEvent<HTMLInputElement>): Promise<void> =>
-                    await updateSubstance({ showCoin: e.currentTarget.checked }, Label.ShowCoin)
-                  }
-                />
-              </Tooltip>
+              {selectedSubstance.statsType === StatsType.Alcohol && (
+                <Tooltip label={Label.ShowCoin} refProp="rootRef">
+                  <Switch
+                    checked={selectedSubstance.showCoin}
+                    description="Display AA Coin"
+                    disabled={isUpdating}
+                    label={Label.ShowCoin}
+                    onChange={async (e: ChangeEvent<HTMLInputElement>): Promise<void> =>
+                      await updateSubstance({ showCoin: e.currentTarget.checked }, Label.ShowCoin)
+                    }
+                  />
+                </Tooltip>
+              )}
               <Tooltip label={Label.ShowDecimals} refProp="rootRef">
                 <Switch
                   checked={selectedSubstance.showDecimals}

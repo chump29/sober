@@ -5,68 +5,12 @@ Scenario: Stringify a SubstanceDTO
 		When a SubstanceDTO is output
 		Then SubstanceDTO should be a string
 
-Scenario: Get cache stats
-	Given that a user wants cache stats
-		When /cache API endpoint is called
-		Then cache stats are returned
-
-Scenario: Clear cache stats
-	Given that a user wants to clear cache stats
-		When /cache/clear API endpoint is called
-		Then Cache cleared is returned
-
 Scenario: Get version
 	Given a request for the version
 		When /version API endpoint is called
 		Then port "5560" is used
 			And version is returned
 			And version is cached
-
-Scenario: Create user
-	Given that a user wants to create a user record
-		When /user API endpoint is called (create)
-		Then user data is created
-
-Scenario: Get user
-	Given that a user wants to get a user record from cache
-		When /user API endpoint is called (get)
-		Then user data is found in cache
-
-Scenario: Evict user
-		Given that a user is evicted from cache
-			When /user/evict API endpoint is called
-			Then user data is not found in cache
-
-Scenario: Delete user by ID
-	Given that a user wants to delete a user record by ID
-		When /user/delete API endpoint is called with an ID
-		Then user data is deleted
-
-Scenario: Add substance
-	Given that a user wants to add a substance record
-		When /substances/add API endpoint is called
-		Then new substance is returned
-
-Scenario: Get substances
-	Given that a user wants substance records
-		When /substances API endpoint is called
-		Then substances are returned
-			And substances are cached
-
-Scenario: Get substance by ID
-	Given that a user wants a substance by ID
-		When /substances/get API endpoint is called with an ID
-		Then substance is returned
-
-Scenario: Update substance by ID
-	Given that a user wants to update a substance by ID
-		When /substances/update API endpoint is called with an ID
-		Then updated substance is returned
-
-Scenario: Delete substance by ID
-	Given that a user wants to delete a substance by ID
-		When /substance/delete API endpoint is called with an ID
-		Then substance is deleted
 
 Scenario: Get favicon
 	Given that a browser makes a request for favicon
@@ -79,47 +23,75 @@ Scenario: Reject unauthenticated and invalid JWT requests
 		Then HTTP status 401 is returned
 		When /api/user is called with an invalid token
 		Then HTTP status 401 is returned
+		When /api/user is called with a token for a nonexistent user
+		Then HTTP status 404 is returned
 
-Scenario: Create and fetch user via HTTP
+Scenario: Register, login, fetch, and evict user via HTTP
 	Given an HTTP test client
-		When /api/user is called via HTTP (first time)
+		When /api/auth/register is called with valid data
 		Then HTTP status 201 is returned
-		When /api/user is called via HTTP (second time)
+			And an access token is returned
+		When /api/auth/register is called again with the same email
+		Then HTTP status 409 is returned
+		When /api/auth/login is called with wrong password
+		Then HTTP status 401 is returned
+		When /api/auth/login is called with valid credentials
+		Then HTTP status 200 is returned
+			And an access token is returned
+		When /api/user is called twice with the access token
+		Then HTTP status 200 is returned
+			And user data is cached
+		When /api/user/evict is called with the access token
+		Then HTTP status 200 is returned
+			And user data is not found in cache
+
+Scenario: Forgot and reset password via OTP
+	Given an HTTP test client
+		When /api/auth/forgot is called for an unknown email
+		Then HTTP status 202 is returned
+			And no OTP email is sent
+		When /api/auth/forgot is called for the registered user
+		Then HTTP status 202 is returned
+			And an OTP email is sent
+		When /api/auth/reset is called with a wrong OTP 3 times
+		Then HTTP status 400 is returned
+			And the OTP record is locked and deleted
+		When /api/auth/forgot is called again for the registered user
+		Then HTTP status 202 is returned
+			And an OTP email is sent
+		When /api/auth/reset is called with the valid OTP and new password
+		Then HTTP status 204 is returned
+		When /api/auth/login is called with the new password
 		Then HTTP status 200 is returned
 
-Scenario: Enforce per-user unique substance name and reject future dates
+Scenario: Substance CRUD and caching via HTTP
+	Given an HTTP test client
+		When /api/substances is called for a user with no substances
+		Then HTTP status 200 is returned
+			And JSON response is null
+		When a substance is added via HTTP
+		Then HTTP status 201 is returned
+		When /api/substances is called twice for that user
+		Then HTTP status 200 is returned
+			And substances are returned and cached
+		When the substance is updated via HTTP
+		Then HTTP status 200 is returned
+			And updated substance is returned
+		When the substance is deleted via HTTP
+		Then HTTP status 200 is returned
+			And substance is deleted
+
+Scenario: Enforce per-user unique substance name, reject future dates, and isolate users
 	Given an HTTP test client
 		When a substance is added via HTTP
 		Then HTTP status 201 is returned
 		When the same substance name is added again for the same user via HTTP
-		Then HTTP status 500 is returned
+		Then HTTP status 409 is returned
 		When the same substance name is added for another user via HTTP
 		Then HTTP status 201 is returned
 		When a substance with a future date is added via HTTP
 		Then HTTP status 422 is returned
-
-Scenario: Return 404 for missing or cross-user substances
-	Given an HTTP test client
-		When a substance is added via HTTP
-		Then HTTP status 201 is returned
-		When another user requests the created substance via HTTP
-		Then HTTP status 404 is returned
 		When another user updates the created substance via HTTP
 		Then HTTP status 404 is returned
 		When another user deletes the created substance via HTTP
 		Then HTTP status 404 is returned
-
-Scenario: Get empty substances via HTTP
-	Given an HTTP test client
-		When /api/substances is called via HTTP for a user with no substances
-		Then HTTP status 200 is returned
-			And JSON response is null
-
-Scenario: Delete user via HTTP
-	Given an HTTP test client
-		When /api/user/delete is called via HTTP for a nonexistent user
-		Then HTTP status 404 is returned
-		When /api/user is called via HTTP (first time)
-		Then HTTP status 201 is returned
-		When /api/user/delete is called via HTTP for that user
-		Then HTTP status 200 is returned

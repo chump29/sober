@@ -3,7 +3,7 @@ import { type Nullable } from "@postfmly/types"
 import { type GenericSchema, type InferOutput } from "valibot"
 
 import { env } from "../env.ts"
-import { Endpoint, FetchError, HttpMethod, HttpStatus, handleError, validate } from "../utils/index.ts"
+import { Endpoint, FetchError, HttpMethod, handleError, validate } from "../utils/index.ts"
 import { FetchClientSettingsSchema, type IFetchClientSettings } from "../utils/interfaces/IFetchClientSettings.ts"
 import { getHeaders } from "../utils/jwt.ts"
 
@@ -11,7 +11,7 @@ const slashRegex = /\/+$/u
 
 /**
  * Fetch data from URL
- * @param settings @see {@link IFetchClientSettings}
+ * @param settings{@link IFetchClientSettings}
  * @param schema Validation schema (defines output type) or undefined
  * @returns Validated data or null
  */
@@ -31,7 +31,7 @@ export const fetchClient = async <S extends GenericSchema>(
 
   const config: RequestInit = {
     ...(body !== undefined && { body }),
-    headers: getHeaders(s.user),
+    headers: getHeaders(s.token),
     method: s.method,
     signal: AbortSignal.timeout(env.API_TIMEOUT)
   }
@@ -47,6 +47,7 @@ export const fetchClient = async <S extends GenericSchema>(
 
   try {
     const response = await fetch(endpoint, config)
+
     if (!response.ok) {
       throw new FetchError(response)
     }
@@ -56,15 +57,12 @@ export const fetchClient = async <S extends GenericSchema>(
       return null
     }
 
-    if (s.endpoint === Endpoint.DeleteSubstance) {
+    if (s.endpoint === Endpoint.DeleteSubstance || s.endpoint === Endpoint.Forgot || s.endpoint === Endpoint.Reset) {
       return validate(true, schema)
     }
 
-    if (s.endpoint === Endpoint.User) {
-      return validate(response.status === HttpStatus.Created, schema)
-    }
-
     const text = (await response.text()).trim()
+
     if (text.length === 0) {
       return null
     }

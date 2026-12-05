@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, test } from "bun:test"
 import { fakerEN_US as fake } from "@faker-js/faker"
 import { default as fetchMock } from "jest-fetch-mock"
 import { match } from "ts-pattern"
-import { object, string } from "valibot"
+import { strictObject, string } from "valibot"
 
 import { fetchClient } from "../../../src/services/fetchClient.ts"
 import { Endpoint, HttpMethod, HttpStatus } from "../../../src/utils/index.ts"
 import { BooleanSchema } from "../../../src/utils/schemas.ts"
 
-const ResponseSchema = object({
+const ResponseSchema = strictObject({
   message: string()
 })
 
@@ -41,7 +41,7 @@ describe("fetchClient", (): void => {
         endpoint: Endpoint.Substances,
         id: -1,
         method: HttpMethod.GET,
-        user: fake.person.firstName()
+        token: fake.internet.jwt()
       },
       ResponseSchema
     )
@@ -57,7 +57,7 @@ describe("fetchClient", (): void => {
       {
         endpoint: Endpoint.Substances,
         method: HttpMethod.GET,
-        user: fake.person.firstName()
+        token: fake.internet.jwt()
       },
       ResponseSchema
     )
@@ -72,7 +72,7 @@ describe("fetchClient", (): void => {
       {
         endpoint: Endpoint.Substances,
         method: HttpMethod.GET,
-        user: fake.person.firstName()
+        token: fake.internet.jwt()
       },
       ResponseSchema
     )
@@ -86,7 +86,7 @@ describe("fetchClient", (): void => {
     const result = await fetchClient({
       endpoint: Endpoint.Evict,
       method: HttpMethod.GET,
-      user: fake.person.firstName()
+      token: fake.internet.jwt()
     })
 
     expect(result).toBeNull()
@@ -100,7 +100,7 @@ describe("fetchClient", (): void => {
         endpoint: Endpoint.DeleteSubstance,
         id: 1,
         method: HttpMethod.DELETE,
-        user: fake.person.firstName()
+        token: fake.internet.jwt()
       },
       BooleanSchema
     )
@@ -109,14 +109,14 @@ describe("fetchClient", (): void => {
     expect(fetch).toHaveBeenCalledWith(expect.stringMatching(deleteRegex), expect.anything())
   })
 
-  test("returns true when user endpoint returns Created", async (): Promise<void> => {
-    mode = "created"
+  test("returns true when forgot endpoint succeeds", async (): Promise<void> => {
+    mode = "ok"
 
     const result = await fetchClient(
       {
-        endpoint: Endpoint.User,
-        method: HttpMethod.GET,
-        user: fake.person.firstName()
+        body: { email: fake.internet.email() },
+        endpoint: Endpoint.Forgot,
+        method: HttpMethod.POST
       },
       BooleanSchema
     )

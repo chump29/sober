@@ -39,15 +39,25 @@ const getMilestones = (date: string, now: Dayjs): IMilestone[] => {
   const startDate = dayjs(date)
 
   return milestoneDefinitions.map((milestone: IMilestoneDefinition): IMilestone => {
-    const targetDate =
-      milestone.days === undefined ? startDate.add(milestone.months, "months") : startDate.add(milestone.days, "days")
+    if (milestone.days === undefined) {
+      const targetDate = startDate.add(milestone.months, "months")
 
-    // biome-ignore lint/nursery/noMapSpread: not mutating milestone
-    return {
-      ...milestone,
-      completed: !now.isBefore(targetDate),
-      targetDate
+      return {
+        completed: !now.isBefore(targetDate),
+        label: milestone.label,
+        months: milestone.months,
+        targetDate
+      } satisfies IMilestone
     }
+
+    const targetDate = startDate.add(milestone.days, "days")
+
+    return {
+      completed: !now.isBefore(targetDate),
+      days: milestone.days,
+      label: milestone.label,
+      targetDate
+    } satisfies IMilestone
   })
 }
 
@@ -76,7 +86,7 @@ const MilestoneItem = ({ completed, label, targetDate }: IMilestone): JSX.Elemen
           w={64}>
           <Icon size={32} />
         </Box>
-        <Stack gap={4} miw={0}>
+        <Stack gap="xs" miw={0}>
           <Title>{label}</Title>
           <Group align="center" gap={6} wrap="nowrap">
             {completed ? (
@@ -88,7 +98,7 @@ const MilestoneItem = ({ completed, label, targetDate }: IMilestone): JSX.Elemen
               </>
             ) : (
               <>
-                <IconDots color="var(--text-muted)" size={18} />
+                <IconDots color="var(--text-muted)" size={20} />
                 <Text c="var(--text-muted)" fw={600} size="sm">
                   Upcoming
                 </Text>
@@ -96,7 +106,7 @@ const MilestoneItem = ({ completed, label, targetDate }: IMilestone): JSX.Elemen
             )}
           </Group>
           <Text c="var(--text-secondary)" size="sm">
-            {completed ? "Reached" : "Target"} {targetDate.format(DATETIME_FORMAT_MILESTONE)}
+            {completed ? "Reached" : "Target"}: {targetDate.format(DATETIME_FORMAT_MILESTONE)}
           </Text>
         </Stack>
       </Group>

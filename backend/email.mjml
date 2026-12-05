@@ -1,0 +1,52 @@
+<mjml>
+  <mj-head>
+    <mj-preview>
+      Your verification code is ${code}
+    </mj-preview>
+    <mj-attributes>
+      <mj-all font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" />
+      <mj-text color="#f3f7ff" font-size="16px" line-height="1.6" />
+    </mj-attributes>
+    <mj-raw>
+      <meta name="color-scheme" content="dark" />
+      <meta name="supported-color-schemes" content="dark" />
+    </mj-raw>
+  </mj-head>
+  <mj-body background-color="#001431">
+    <mj-wrapper padding="40px 20px">
+
+      <mj-section background-color="#1683ff" border-radius="20px 20px 0 0" padding="20px 24px">
+        <mj-column>
+          <mj-text color="#00152c" align="center" font-size="22px" font-weight="700" padding="0">
+            Password Reset Code
+          </mj-text>
+        </mj-column>
+      </mj-section>
+
+      <mj-section background-color="#011832" border="1px solid #12345a" border-top="none" border-radius="0 0 20px 20px" padding="24px 0">
+        <mj-column>
+
+          <mj-text padding="0 24px 16px" color="#f3f7ff">
+            Hi ${name},<br/><br/>
+            Here's your verification code to reset your password:
+          </mj-text>
+
+          <mj-table padding="8px 24px 24px">
+            <tr>
+              <td align="center" style="background-color: #01214a; border: 1px solid #07508a; border-radius: 12px; padding: 18px; font-size: 26px; font-weight: 700; color: #00d9e8; letter-spacing: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
+                ${code}
+              </td>
+            </tr>
+          </mj-table>
+
+          <mj-text padding="0 24px" color="#b7cbea" font-size="14px">
+            This code expires in <strong style="color: #f3f7ff;">${ttl} minutes</strong>. Please don't share it with anyone.<br/><br/>
+            Didn't request a password reset? You can safely ignore this email.
+          </mj-text>
+
+        </mj-column>
+      </mj-section>
+
+    </mj-wrapper>
+  </mj-body>
+</mjml>

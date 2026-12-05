@@ -54,14 +54,12 @@ const Wrapper = ({ children }: { children: ReactNode }): JSX.Element => (
   <SWRConfig value={{ provider: (): Cache => new Map() }}>{children}</SWRConfig>
 )
 
-const substancesFetcher = async ([, currentUser]: readonly [typeof Endpoint.Substances, string]): Promise<
-  ISubstance[]
-> =>
+const substancesFetcher = async ([, jwt]: readonly [typeof Endpoint.Substances, string]): Promise<ISubstance[]> =>
   (await fetchClient(
     {
       endpoint: Endpoint.Substances,
       method: HttpMethod.GET,
-      user: currentUser
+      token: jwt
     } satisfies IFetchClientSettings,
     array(SubstanceSchema)
   )) ?? []
@@ -75,10 +73,10 @@ const toValidated = (s: ISubstance): ISubstance => {
   return validated
 }
 
-let user: string
+let token: string
 
 beforeEach((): void => {
-  user = fake.internet.username()
+  token = fake.internet.jwt()
 
   initialSubstances = []
 
@@ -87,8 +85,6 @@ beforeEach((): void => {
   deleteStatus = HttpStatus.OK
 
   lastRequest = null
-
-  fetch.mockClear()
 })
 
 describe("mutate hooks", (): void => {
@@ -106,8 +102,8 @@ describe("mutate hooks", (): void => {
 
       const { result } = renderHook(
         () => ({
-          mutation: useAddSubstance(user),
-          swr: useSWR([Endpoint.Substances, user], substancesFetcher)
+          mutation: useAddSubstance(token),
+          swr: useSWR([Endpoint.Substances, token], substancesFetcher)
         }),
         { wrapper: Wrapper }
       )
@@ -127,6 +123,7 @@ describe("mutate hooks", (): void => {
       expect(fetch).toHaveBeenCalledTimes(2)
       expect(lastRequest?.url).toContain(`/api/${Endpoint.AddSubstance}`)
       expect(lastRequest?.method).toBe(HttpMethod.POST)
+      expect(lastRequest?.headers.get("Authorization")).toBe(`Bearer ${token}`)
       expect(result.current.swr.data).toStrictEqual([existing, expectedCreated])
     })
 
@@ -139,8 +136,8 @@ describe("mutate hooks", (): void => {
 
       const { result } = renderHook(
         () => ({
-          mutation: useAddSubstance(user),
-          swr: useSWR([Endpoint.Substances, user], substancesFetcher)
+          mutation: useAddSubstance(token),
+          swr: useSWR([Endpoint.Substances, token], substancesFetcher)
         }),
         { wrapper: Wrapper }
       )
@@ -165,8 +162,8 @@ describe("mutate hooks", (): void => {
 
       const { result } = renderHook(
         () => ({
-          mutation: useAddSubstance(user),
-          swr: useSWR([Endpoint.Substances, user], substancesFetcher)
+          mutation: useAddSubstance(token),
+          swr: useSWR([Endpoint.Substances, token], substancesFetcher)
         }),
         { wrapper: Wrapper }
       )
@@ -184,7 +181,7 @@ describe("mutate hooks", (): void => {
       expect(result.current.swr.data).toStrictEqual([existing])
     })
 
-    test("does not fetch when user is null", (): void => {
+    test("does not fetch when token is null", (): void => {
       const { result } = renderHook(() => useAddSubstance(null), { wrapper: Wrapper })
 
       expect(result.current.trigger(getSubstance())).rejects.toThrow("Can’t trigger the mutation: missing key.")
@@ -208,8 +205,8 @@ describe("mutate hooks", (): void => {
 
       const { result } = renderHook(
         () => ({
-          mutation: useUpdateSubstance(user),
-          swr: useSWR([Endpoint.Substances, user], substancesFetcher)
+          mutation: useUpdateSubstance(token),
+          swr: useSWR([Endpoint.Substances, token], substancesFetcher)
         }),
         { wrapper: Wrapper }
       )
@@ -229,6 +226,7 @@ describe("mutate hooks", (): void => {
       expect(fetch).toHaveBeenCalledTimes(2)
       expect(lastRequest?.url).toContain(`/api/${Endpoint.UpdateSubstance}/${first.id}`)
       expect(lastRequest?.method).toBe(HttpMethod.PUT)
+      expect(lastRequest?.headers.get("Authorization")).toBe(`Bearer ${token}`)
       expect(result.current.swr.data).toStrictEqual([expectedUpdated, second])
     })
 
@@ -241,8 +239,8 @@ describe("mutate hooks", (): void => {
 
       const { result } = renderHook(
         () => ({
-          mutation: useUpdateSubstance(user),
-          swr: useSWR([Endpoint.Substances, user], substancesFetcher)
+          mutation: useUpdateSubstance(token),
+          swr: useSWR([Endpoint.Substances, token], substancesFetcher)
         }),
         { wrapper: Wrapper }
       )
@@ -260,7 +258,7 @@ describe("mutate hooks", (): void => {
       expect(result.current.swr.data).toStrictEqual([first])
     })
 
-    test("does not fetch when user is null", (): void => {
+    test("does not fetch when token is null", (): void => {
       const { result } = renderHook(() => useUpdateSubstance(null), { wrapper: Wrapper })
 
       expect(result.current.trigger(getSubstance())).rejects.toThrow("Can’t trigger the mutation: missing key.")
@@ -280,8 +278,8 @@ describe("mutate hooks", (): void => {
 
       const { result } = renderHook(
         () => ({
-          mutation: useDeleteSubstance(user),
-          swr: useSWR([Endpoint.Substances, user], substancesFetcher)
+          mutation: useDeleteSubstance(token),
+          swr: useSWR([Endpoint.Substances, token], substancesFetcher)
         }),
         { wrapper: Wrapper }
       )
@@ -301,6 +299,7 @@ describe("mutate hooks", (): void => {
       expect(fetch).toHaveBeenCalledTimes(2)
       expect(lastRequest?.url).toContain(`/api/${Endpoint.DeleteSubstance}/${first.id}`)
       expect(lastRequest?.method).toBe(HttpMethod.DELETE)
+      expect(lastRequest?.headers.get("Authorization")).toBe(`Bearer ${token}`)
       expect(result.current.swr.data).toStrictEqual([second])
     })
 
@@ -313,8 +312,8 @@ describe("mutate hooks", (): void => {
 
       const { result } = renderHook(
         () => ({
-          mutation: useDeleteSubstance(user),
-          swr: useSWR([Endpoint.Substances, user], substancesFetcher)
+          mutation: useDeleteSubstance(token),
+          swr: useSWR([Endpoint.Substances, token], substancesFetcher)
         }),
         { wrapper: Wrapper }
       )
@@ -330,7 +329,7 @@ describe("mutate hooks", (): void => {
       expect(result.current.swr.data).toStrictEqual([first])
     })
 
-    test("does not fetch when user is null", (): void => {
+    test("does not fetch when token is null", (): void => {
       const { result } = renderHook(() => useDeleteSubstance(null), { wrapper: Wrapper })
 
       expect(result.current.trigger(1)).rejects.toThrow("Can’t trigger the mutation: missing key.")

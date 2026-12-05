@@ -38,21 +38,6 @@ describe("displayStore", (): void => {
     expect(state.days).toBe(0) // only testing single value from defaultValues
     expect(state.cost).toBeNull()
     expect(state.selectedSubstance).toStrictEqual(defaultSubstance)
-    expect(state.user).toBeNull()
-  })
-
-  test("user", (): void => {
-    const name = fake.person.firstName()
-
-    const { setUser, getUserNow } = displayStore.getState().actions
-
-    setUser(name)
-
-    expect(getUserNow()).toBe(name)
-
-    setUser(null)
-
-    expect(getUserNow()).toBeNull()
   })
 
   test("setSelectedSubstance, cost > 0", (): void => {
@@ -89,6 +74,29 @@ describe("displayStore", (): void => {
 
     expect(displayStore.getState().cost).toBeNull()
     expect(displayStore.getState().days).toBe(days)
+  })
+
+  test("setSelectedSubstance, empty date resets metrics and cost", (): void => {
+    const DAYS = 5
+
+    const substance = getSubstance({
+      cost: Number(fake.commerce.price({ min: 1 })),
+      costType: CostType.Day,
+      date: dayjs().subtract(DAYS, "days").format(DATETIME_FORMAT)
+    })
+
+    const { setSelectedSubstance } = displayStore.getState().actions
+
+    setSelectedSubstance(substance)
+    expect(displayStore.getState().days).toBe(DAYS)
+    expect(displayStore.getState().cost).not.toBeNull()
+
+    const emptySubstance = getSubstance({ date: "" })
+
+    setSelectedSubstance(emptySubstance)
+    expect(displayStore.getState().selectedSubstance).toStrictEqual(emptySubstance)
+    expect(displayStore.getState().days).toBe(0)
+    expect(displayStore.getState().cost).toBeNull()
   })
 
   test("setDisplay - date = null", (): void => {

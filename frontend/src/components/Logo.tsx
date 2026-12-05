@@ -12,7 +12,7 @@ export const Logo = (): JSX.Element => {
 
   return (
     <Group gap="sm" wrap="nowrap">
-      <Image h={36} src="/sober.webp" w={36} />
+      <Image alt="" h={36} src="/sober.webp" w={36} />
       <Text size="xxl" textWrap="nowrap">
         <Text c="var(--text-primary)" fw="bold" span={true}>
           {first}

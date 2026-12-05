@@ -7,12 +7,14 @@ from decimal import Decimal
 from logging import CRITICAL, getLogger
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
+from unittest.mock import AsyncMock, patch
 
 from fake import fake
 from fastapi.testclient import TestClient
 
 # pylint: disable=import-private-name
-from api import DB, ROUTER, CostType, StatsType, SubstanceDTO, User, _user_get_or_create, get_substances
+import api
+from api import DB, ROUTER, CostType, StatsType, SubstanceDTO, User, _get_user, get_substances
 from env import env
 
 if TYPE_CHECKING:
@@ -48,21 +50,27 @@ def before_all(context: Context) -> None:
     """Run before all features"""
     context.exit_stack = ExitStack()
 
-    context.http_client = context.exit_stack.enter_context(TestClient(ROUTER, client=("127.0.0.1", 50000)))
+    context.send_otp_mock = context.exit_stack.enter_context(
+        patch.object(api, "_send_otp", new_callable=AsyncMock),
+    )
+
+    context.http_client = context.exit_stack.enter_context(
+        TestClient(ROUTER, client=("127.0.0.1", 50000)),
+    )
 
 
 def before_feature(context: Context, _: Feature) -> None:
     """Run before features"""
     User.delete().execute()  # pylint: disable=no-value-for-parameter
 
-    _user_get_or_create.cache_clear()
-
+    _get_user.cache_clear()
     get_substances.cache_clear()
 
-    context.user = fake.first_name()
-    if not context.user:
-        msg = "Could not set user"
-        raise ValueError(msg)
+    context.send_otp_mock.reset_mock()
+
+    context.user_email = fake.email()
+    context.user_name = fake.first_name()
+    context.user_password = fake.password()
 
 
 def after_all(context: Context) -> None:
@@ -73,5 +81,5 @@ def after_all(context: Context) -> None:
     if not DB.is_closed():
         DB.close()
 
-    for filename in Path(env.SOBER_DB_PATH).glob("sober.test.*"):
+    for filename in Path(env.DB_PATH).glob("sober.test.*"):
         filename.unlink(missing_ok=True)

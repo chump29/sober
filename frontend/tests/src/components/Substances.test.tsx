@@ -97,9 +97,6 @@ const reRename = /to rename/u
 
 beforeEach((): void => {
   isTouch = false
-  showNotificationMock.mockClear()
-  hideNotificationMock.mockClear()
-  setSelectedSubstance.mockClear()
 })
 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
@@ -125,6 +122,18 @@ describe("Substances", (): void => {
     renderSubstances({ allSubstances: [], selectedSubstance: defaultSubstance, substances: [] })
 
     expect(screen.queryByText(reRename)).toBeNull()
+  })
+
+  test("hides Add, Remove, and rename controls when not on Home", (): void => {
+    renderSubstances({ isHome: false })
+
+    expect(screen.queryByRole("button", { name: "Add" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull()
+    expect(screen.queryByText(reRename)).toBeNull()
+
+    fireEvent.doubleClick(screen.getByRole("radio", { name: substance1.name }))
+
+    expect(screen.queryByText("Rename Substance")).toBeNull()
   })
 
   test("disables Add when max substances, disables Remove when no substances", (): void => {
@@ -193,7 +202,7 @@ describe("Substances", (): void => {
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "update",
-        message: `${titleCase(name)} added`,
+        message: `${titleCase(name)} added.`,
         title: "Substance Added"
       })
     )
@@ -206,20 +215,29 @@ describe("Substances", (): void => {
     expect(screen.queryByPlaceholderText("Enter substance name…")).toBeNull()
   })
 
-  test("adds new substance on Enter", async (): Promise<void> => {
+  test("adds new substance on Enter and normalizes extra spaces", async (): Promise<void> => {
     const user = userEvent.setup()
 
-    substance = getSubstance()
+    const word1 = fake.lorem.word()
+    const word2 = fake.lorem.word()
+    const expected = titleCase(`${word1} ${word2}`)
+
+    substance = getSubstance({ name: expected })
 
     renderSubstances()
 
     await user.click(screen.getByRole("button", { name: "Add" }))
 
-    const name = fake.lorem.word()
-
-    await user.type(screen.getByPlaceholderText("Enter substance name…"), `${name}{Enter}`)
+    await user.type(screen.getByPlaceholderText("Enter substance name…"), `  ${word1}   ${word2}  {Enter}`)
 
     await waitFor((): void => {
+      expect(fetch).toHaveBeenCalledWith(
+        expect.stringContaining(Endpoint.AddSubstance),
+        expect.objectContaining({
+          body: expect.stringContaining(expected),
+          method: HttpMethod.POST
+        })
+      )
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(substance, SubstanceSchema))
     })
   })
@@ -278,7 +296,7 @@ describe("Substances", (): void => {
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "update",
-        message: `${substance1.name} renamed to ${title}`,
+        message: `${substance1.name} renamed to ${title}.`,
         title: "Rename Substance"
       })
     )
@@ -329,7 +347,7 @@ describe("Substances", (): void => {
       expect(showNotificationMock).toHaveBeenCalledWith(
         expect.objectContaining({
           id: "update",
-          message: `${substance1.name} removed`,
+          message: `${substance1.name} removed.`,
           title: "Remove Substance"
         })
       )

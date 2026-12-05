@@ -1,5 +1,5 @@
 import { error } from "@postfmly/logger"
-import { type Nullable } from "@postfmly/types"
+import { type Nullable, type Optional } from "@postfmly/types"
 
 import { match, P } from "ts-pattern"
 import { type GenericSchema, type InferOutput, isValiError, parse, summarize } from "valibot"
@@ -7,10 +7,11 @@ import { type GenericSchema, type InferOutput, isValiError, parse, summarize } f
 /**
  * Show {@link https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API Fetch API} error message
  * @param response {@link https://developer.mozilla.org/en-US/docs/Web/API/Response Response} object
+ * @param options {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/Error#options ErrorOptions} object
  */
 class FetchError extends Error {
-  constructor(response: Response) {
-    super(`❌ Error: ${response.status} - ${response.statusText}`)
+  constructor(response: Response, options?: ErrorOptions) {
+    super(`❌ Error: ${response.status} - ${response.statusText}`, options)
 
     this.name = "FetchError"
 
@@ -31,8 +32,8 @@ const handleError = (e: unknown): void => {
 
 /**
  * Validate object
- * @param object Object
- * @param schema Validation schema
+ * @param o Object
+ * @param s Validation schema
  * @returns Validated object
  * @example validate(["1", "2"], StringArrayToNumberSchema) // returns [1, 2]
  * @example validate("12", StringToNumberSchema) // returns 12
@@ -60,10 +61,7 @@ const validate = <S extends GenericSchema>(o: unknown, s: S): Nullable<InferOutp
 const getKeyByValue = <T extends Record<string, number>>(obj: T, value: number): string =>
   Object.keys(obj).find((key: string): boolean => obj[key] === value) ?? ""
 
-/**
- * HTTP Methods
- * @see {@link https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods HTTP request methods}
- */
+/** {@link https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods HTTP request methods} */
 const HttpMethod = {
   DELETE: "DELETE",
   GET: "GET",
@@ -72,10 +70,7 @@ const HttpMethod = {
   PUT: "PUT"
 } as const
 
-/**
- * HTTP Status Codes
- * @see {@link https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status HTTP status codes}
- */
+/** {@link https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status HTTP status codes} */
 const HttpStatus = {
   Created: 201,
   ImATeapot: 418,
@@ -113,6 +108,10 @@ const Endpoint = {
   AddSubstance: "substances/add",
   DeleteSubstance: "substances/delete",
   Evict: "user/evict",
+  Forgot: "auth/forgot",
+  Login: "auth/login",
+  Register: "auth/register",
+  Reset: "auth/reset",
   Substances: "substances",
   UpdateSubstance: "substances/update",
   User: "user",
@@ -165,18 +164,43 @@ const Per = {
  */
 const currencyFormatter = new Intl.NumberFormat("en-US", { currency: "USD", style: "currency" })
 
+/** Login modal mode */
+const Mode = {
+  Forgot: "forgot",
+  Login: "login",
+  Register: "register",
+  Reset: "reset"
+} as const
+
+type Mode = (typeof Mode)[keyof typeof Mode]
+
+/**
+ * Get random element from array
+ * @param arr Array
+ * @returns Random element, or undefined if empty
+ */
+const getRandomElement = <T>(arr: readonly T[]): Optional<T> => {
+  if (arr.length === 0) {
+    return
+  }
+
+  return arr[Math.floor(Math.random() * arr.length)]
+}
+
 export {
   currencyFormatter,
   Endpoint,
   FACTOR,
   FetchError,
   getKeyByValue,
+  getRandomElement,
   HttpMethod,
   HttpStatus,
   handleError,
   MAX_SUBSTANCES,
   Metric,
   Milestone,
+  Mode,
   Page,
   Per,
   round,

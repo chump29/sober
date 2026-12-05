@@ -10,20 +10,22 @@ import { type IUserAvatarProps } from "../utils/interfaces/IUserAvatarProps.ts"
 const style = new Style(waves)
 
 export const UserAvatar = ({ name, ...others }: IUserAvatarProps): JSX.Element => {
+  const cleanName = name.trim()
+
   const src = useMemo(
     (): string =>
       new DiceBear(style, {
         layerVariant: ["calm"],
         rotationVariant: ["free"],
-        seed: name,
+        seed: cleanName || "User",
         size: 32
       }).toDataUri(),
-    [name]
+    [cleanName]
   )
 
   return (
     <Box h={32} pos="relative" style={{ display: "inline-block" }} w={32}>
-      <Avatar alt={name} size={32} src={src} {...others} />
+      <Avatar alt={cleanName || "User"} size={32} src={src} {...others} />
       <Text
         aria-hidden="true"
         c="var(--text-primary)"
@@ -40,7 +42,7 @@ export const UserAvatar = ({ name, ...others }: IUserAvatarProps): JSX.Element =
           textShadow: "var(--shadow-avatar)",
           userSelect: "none"
         }}>
-        {name.charAt(0).toUpperCase()}
+        {cleanName.charAt(0).toUpperCase() || "?"}
       </Text>
     </Box>
   )

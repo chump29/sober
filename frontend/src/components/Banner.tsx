@@ -6,7 +6,7 @@ import { default as GeoPattern } from "@fnet/geopattern"
 import { colord, extend } from "colord"
 import { default as oklch } from "colord/plugins/oklch"
 
-import { Page } from "../utils/index.ts"
+import { getRandomElement, Page } from "../utils/index.ts"
 import { type IBannerProps } from "../utils/interfaces/IBannerProps.ts"
 
 extend([oklch])
@@ -25,8 +25,7 @@ const palette = [
   "--accent-red"
 ] as const
 
-// biome-ignore lint/style/noNonNullAssertion: always exists
-const randomColor: string = palette[Math.floor(Math.random() * palette.length)]! // widen
+const randomColor = getRandomElement(palette) ?? "--accent-blue"
 
 const quotes: Record<Page, [string, string]> = {
   home: ["Progress, Not Perfection", "One second, one minute, one hour, one day at a time."],
@@ -37,7 +36,11 @@ const quotes: Record<Page, [string, string]> = {
 
 export const Banner = ({ page }: IBannerProps): JSX.Element => {
   const bannerPattern = useMemo(
-    (): string => pattern(getComputedStyle(document.documentElement).getPropertyValue(randomColor)),
+    (): string =>
+      pattern(
+        getComputedStyle(document.documentElement).getPropertyValue(randomColor).trim() ||
+          "oklch(62.33% 0.2056 256.33deg)" // --accent-blue
+      ),
     []
   )
 

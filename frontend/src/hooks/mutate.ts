@@ -11,7 +11,7 @@ import { BooleanSchema } from "../utils/schemas.ts"
 type Key = readonly [typeof Endpoint.Substances, string]
 
 const addSubstanceFetcher = async (
-  [, user]: Key,
+  [, token]: Key,
   { arg: substance }: { arg: ISubstance }
 ): Promise<Nullable<ISubstance>> =>
   await fetchClient(
@@ -19,13 +19,13 @@ const addSubstanceFetcher = async (
       body: substance,
       endpoint: Endpoint.AddSubstance,
       method: HttpMethod.POST,
-      user
+      token
     } satisfies IFetchClientSettings,
     SubstanceSchema
   )
 
 const updateSubstanceFetcher = async (
-  [, user]: Key,
+  [, token]: Key,
   { arg: substance }: { arg: ISubstance }
 ): Promise<Nullable<ISubstance>> =>
   await fetchClient(
@@ -34,18 +34,18 @@ const updateSubstanceFetcher = async (
       endpoint: Endpoint.UpdateSubstance,
       id: substance.id,
       method: HttpMethod.PUT,
-      user
+      token
     } satisfies IFetchClientSettings,
     SubstanceSchema
   )
 
-const deleteSubstanceFetcher = async ([, user]: Key, { arg: id }: { arg: number }): Promise<Nullable<number>> => {
+const deleteSubstanceFetcher = async ([, token]: Key, { arg: id }: { arg: number }): Promise<Nullable<number>> => {
   const isDeleted = await fetchClient(
     {
       endpoint: Endpoint.DeleteSubstance,
       id,
       method: HttpMethod.DELETE,
-      user
+      token
     } satisfies IFetchClientSettings,
     BooleanSchema
   )
@@ -54,9 +54,9 @@ const deleteSubstanceFetcher = async ([, user]: Key, { arg: id }: { arg: number 
 }
 
 export const useAddSubstance = (
-  user: Nullable<string>
+  token: Nullable<string>
 ): SWRMutationResponse<Nullable<ISubstance>, Error, Nullable<Key>, ISubstance> => {
-  const key: Nullable<Key> = user ? [Endpoint.Substances, user] : null
+  const key: Nullable<Key> = token ? [Endpoint.Substances, token] : null
 
   return useSWRMutation(key, addSubstanceFetcher, {
     revalidate: false,
@@ -66,9 +66,9 @@ export const useAddSubstance = (
 }
 
 export const useUpdateSubstance = (
-  user: Nullable<string>
+  token: Nullable<string>
 ): SWRMutationResponse<Nullable<ISubstance>, Error, Nullable<Key>, ISubstance> => {
-  const key: Nullable<Key> = user ? [Endpoint.Substances, user] : null
+  const key: Nullable<Key> = token ? [Endpoint.Substances, token] : null
 
   return useSWRMutation(key, updateSubstanceFetcher, {
     revalidate: false,
@@ -78,9 +78,9 @@ export const useUpdateSubstance = (
 }
 
 export const useDeleteSubstance = (
-  user: Nullable<string>
+  token: Nullable<string>
 ): SWRMutationResponse<Nullable<number>, Error, Nullable<Key>, number> => {
-  const key: Nullable<Key> = user ? [Endpoint.Substances, user] : null
+  const key: Nullable<Key> = token ? [Endpoint.Substances, token] : null
 
   return useSWRMutation(key, deleteSubstanceFetcher, {
     revalidate: false,

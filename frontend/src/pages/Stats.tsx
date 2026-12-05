@@ -61,8 +61,6 @@ const X_ANGLE = -45
 const X_HEIGHT_MOBILE = 45
 const X_HEIGHT = 70
 
-const THREE_WIDE = 3
-
 const DECIMALS = [
   { decimals: 8, max: 0.01 },
   { decimals: 6, max: 0.1 },
@@ -412,7 +410,7 @@ const Stat = (stat: IStat): JSX.Element => {
         ]}
       />
     ))
-    .with({ value: P.optional(undefined) }, () => <Text fs="italic">Healing in progress…</Text>)
+    .with({ value: P.optional(undefined) }, () => <Text fs="italic">Your recovery begins today…</Text>)
     .exhaustive()
 
   const isHealthBars = typeof stat.value === "object" // not undefined | number
@@ -456,7 +454,7 @@ const Stat = (stat: IStat): JSX.Element => {
         <Box pt={16}>
           <Group gap={8} pl={{ base: "md", md: "xl" }} wrap="nowrap">
             <Tooltip disabled={stat.tooltip === undefined} label={stat.tooltip}>
-              <IconInfoCircleFilled color="var(--text-secondary)" size={16} />
+              <IconInfoCircleFilled color="var(--text-secondary)" size={20} />
             </Tooltip>
             <Text c="var(--text-muted)" size="xxs">
               {stat.description}
@@ -537,6 +535,12 @@ export const Stats = ({
           style: "currency"
         }).format(dailyCost)
 
+  const isCostShown = selectedSubstance.showCost === true
+
+  const isHealthShown = selectedSubstance.statsType !== StatsType.None
+
+  const numCards = 1 + Number(isCostShown) + Number(isHealthShown)
+
   return (
     <Stack>
       <Substances
@@ -546,7 +550,7 @@ export const Stats = ({
         substances={substances}
         user={user}
       />
-      <SimpleGrid cols={{ base: 1, md: selectedSubstance.showCost === true ? THREE_WIDE : 2 }}>
+      <SimpleGrid cols={{ base: 1, md: numCards }}>
         <Stat
           bg="var(--bg-days)"
           color="var(--text-days)"
@@ -555,7 +559,7 @@ export const Stats = ({
           label="Days Sober"
           value={days}
         />
-        {selectedSubstance.showCost === true && (
+        {isCostShown && (
           <Stat
             bg="var(--bg-savings)"
             color="var(--text-savings)"
@@ -567,16 +571,18 @@ export const Stats = ({
             value={total}
           />
         )}
-        <Stat
-          bg="var(--bg-fortnights)"
-          color="var(--text-fortnights)"
-          description="Illustrative population-level estimates, not measured individual recovery or a clinical prediction."
-          icon={IconRibbonHealth}
-          label="Potential Health Gain"
-          value={health(selectedSubstance.statsType, days)}
-        />
+        {isHealthShown && (
+          <Stat
+            bg="var(--bg-fortnights)"
+            color="var(--text-fortnights)"
+            description="Illustrative population-level estimates, not measured individual recovery or a clinical prediction."
+            icon={IconRibbonHealth}
+            label="Potential Health Gain"
+            value={health(selectedSubstance.statsType, days)}
+          />
+        )}
       </SimpleGrid>
-      {selectedSubstance.showCost === true && selectedSubstance.cost > 0 && (
+      {isCostShown && selectedSubstance.cost > 0 && (
         <Paper>
           <Stack gap="xl">
             <Group gap="sm" wrap="nowrap">

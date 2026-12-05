@@ -2,46 +2,32 @@
 
 # pylint: disable=not-callable
 
-"""CRUD tests"""
+"""CRUD and Auth tests"""
 
 from asyncio import run as run_async
 from typing import TYPE_CHECKING, Final
+from uuid import uuid4
 
 from behave import given, then, when
 from box import Box
 from environment import get_new_substance
 from fake import fake
 from fastapi import status
-from fastapi.testclient import TestClient
-from jwt import encode as jwt_encode
 from loadfig import pyproject as load_pyproject
 from whenever import Instant
 
 # pylint: disable=import-private-name
-from api import (
-    ROUTER,
-    Substance,
-    SubstanceDTO,
-    User,
-    _get_user_hash,
-    _user_get_or_create,
-    add_substance,
-    clear_cache_stats,
-    delete_substance,
-    delete_user,
-    evict_user,
-    get_cache_stats,
-    get_favicon,
-    get_substance,
-    get_substances,
-    get_version,
-    update_substance,
-)
+from api import OTP, Substance, SubstanceDTO, User, _create_jwt, _get_user, get_favicon, get_substances, get_version
 from env import env
 
 if TYPE_CHECKING:
     from behave.runner import Context
     from cachetools import CacheInfo
+
+
+def _auth_headers(token: str) -> dict[str, str]:
+    """Return Bearer headers"""
+    return {"Authorization": f"Bearer {token}"}
 
 
 # region Stringify a SubstanceDTO
@@ -59,65 +45,12 @@ def output_substance_dto(context: Context) -> None:
     context.substance_dto = str(dto)
     assert repr(dto) == context.substance_dto, "Invalid SubstanceDTO repr"
 
-    assert not context.failed, "Unable to set SubstanceDTO"
-
 
 @then("SubstanceDTO should be a string")
 def substance_dto_string(context: Context) -> None:
     """SubstanceDTO should be a string"""
     assert context.substance_dto, "Invalid SubstanceDTO string"
-
     assert isinstance(context.substance_dto, str), "Invalid SubstanceDTO type"
-
-
-# endregion
-
-# region Get cache stats
-
-
-@given("that a user wants cache stats")
-def get_cache(_: Context) -> None:
-    """Get cache stats"""
-
-
-@when("/cache API endpoint is called")
-def call_cache(context: Context) -> None:
-    """Call /cache API"""
-    context.stats = run_async(get_cache_stats())
-
-    assert not context.failed, "/cache call failed"
-
-
-@then("cache stats are returned")
-def return_cache_stats(context: Context) -> None:
-    """Return cache stats"""
-    assert context.stats, "Invalid get_cache_stats results"
-
-
-# endregion
-
-# region Clear cache stats
-
-
-@given("that a user wants to clear cache stats")
-def clear_cache(_: Context) -> None:
-    """Clear cache stats"""
-
-
-@when("/cache/clear API endpoint is called")
-def call_clear_cache(context: Context) -> None:
-    """Call /cache/clear API"""
-    context.stats = run_async(clear_cache_stats())
-
-    assert not context.failed, "/cache/clear call failed"
-
-
-@then("Cache cleared is returned")
-def return_cache_cleared(context: Context) -> None:
-    """Return cache cleared"""
-    cache_cleared: Final[str] = "Cache cleared"
-
-    assert context.stats == cache_cleared, "Invalid clear_cache_stats results"
 
 
 # endregion
@@ -137,13 +70,11 @@ def call_get_version(context: Context) -> None:
     """Call /version API"""
     context.version = get_version()
 
-    assert not context.failed, "/version call failed"
-
 
 @then("port {port} is used")
 def verify_port(_: Context, port: str) -> None:
     """Verify port"""
-    assert int(port.replace('"', "")) == env.SOBER_API_PORT, f"Invalid port: {port}"
+    assert int(port.replace('"', "")) == env.API_PORT, f"Invalid port: {port}"
 
 
 @then("version is returned")
@@ -156,270 +87,8 @@ def version_returned(context: Context) -> None:
 def verify_cache(_: Context) -> None:
     """Verify cache"""
     cache: Final[CacheInfo] = get_version.cache_info()
-
     assert cache.hits == 1, "Version not cached (hits)"
     assert cache.misses == 1, "Version not cached (misses)"
-
-
-# endregion
-
-# region Create user
-
-
-@given("that a user wants to create a user record")
-def create_user_record(_: Context) -> None:
-    """Create user"""
-
-
-@when("/user API endpoint is called (create)")
-def call_create_user(context: Context) -> None:
-    """Call /user API (create)"""
-    _user_get_or_create(_get_user_hash(context.user), {})
-
-    assert not context.failed, "/user (create) call failed"
-
-
-@then("user data is created")
-def create_user_data(context: Context) -> None:
-    """Create user data"""
-    user: Final[User | None] = User.get_or_none(User.user == _get_user_hash(context.user))
-
-    assert user, "User not created"
-
-
-# endregion
-
-# region Get user
-
-
-@given("that a user wants to get a user record from cache")
-def get_user_record(_: Context) -> None:
-    """Get user from cache"""
-
-
-@when("/user API endpoint is called (get)")
-def call_get_user(context: Context) -> None:
-    """Call /user API (get)"""
-    _user_get_or_create(_get_user_hash(context.user), {})
-
-    assert not context.failed, "/user (get) call failed"
-
-
-@then("user data is found in cache")
-def verify_user_cache(_: Context) -> None:
-    """Verify user cache"""
-    cache: Final[CacheInfo] = _user_get_or_create.cache_info()
-
-    assert cache.hits == 1, "User not cached (hits)"
-    assert cache.misses == 1, "User not cached (misses)"
-
-
-# endregion
-
-# region Evict user
-
-
-@given("that a user is evicted from cache")
-def evict_user_record(_: Context) -> None:
-    """Evict user from cache"""
-
-
-@when("/user/evict API endpoint is called")
-def call_evict_user(context: Context) -> None:
-    """Call /user/evict API"""
-    run_async(evict_user(context.user))
-
-
-@then("user data is not found in cache")
-def verify_not_in_user_cache(context: Context) -> None:
-    """Verify not in user cache"""
-    key: Final[tuple[str]] = _user_get_or_create.cache_key(_get_user_hash(context.user))
-
-    assert key not in _user_get_or_create.cache
-
-
-# endregion
-
-
-# region Delete user
-
-
-@given("that a user wants to delete a user record by ID")
-def delete_user_record(_: Context) -> None:
-    """Delete user"""
-
-
-@when("/user/delete API endpoint is called with an ID")
-def call_delete_user(context: Context) -> None:
-    """Call /user/delete API"""
-    delete_user(context.user)
-
-    assert not context.failed, "/user/delete call failed"
-
-
-@then("user data is deleted")
-def user_is_deleted(context: Context) -> None:
-    """User deleted"""
-    user: Final[User | None] = User.get_or_none(User.user == _get_user_hash(context.user))
-
-    assert not user, "Could not delete user"
-
-
-# endregion
-
-# region Add substance
-
-
-@given("that a user wants to add a substance record")
-def add_substance_record(context: Context) -> None:
-    """Add substance"""
-    _user_get_or_create(_get_user_hash(context.user), {})  # create
-
-
-@when("/substances/add API endpoint is called")
-def call_substance_add(context: Context) -> None:
-    """Call /substances/add API"""
-    substance: Final[SubstanceDTO] = get_new_substance()
-    context.substance = add_substance(substance, context.user)
-
-    assert not context.failed, "/substance/add call failed"
-
-
-@then("new substance is returned")
-def return_new_substance(context: Context) -> None:
-    """Return new substance"""
-    assert context.substance, "Invalid add_substance results"
-
-
-# endregion
-
-# region Get substances
-
-
-@given("that a user wants substance records")
-def get_all_substances(_: Context) -> None:
-    """Get substances"""
-
-
-@when("/substances API endpoint is called")
-def call_substances(context: Context) -> None:
-    """Call /substances API"""
-    context.substances = get_substances(context.user)
-
-    assert not context.failed, "/substances call failed"
-
-
-@then("substances are returned")
-def return_substances(context: Context) -> None:
-    """Return substances"""
-    assert context.substances, "Invalid get_substances results"
-    assert len(context.substances) == 1, "Incorrect get_substances length"
-
-    get_substances(context.user)  # cache
-
-
-@then("substances are cached")
-def verify_substances_cache(_: Context) -> None:
-    """Verify substances cache"""
-    cache: Final[CacheInfo] = get_substances.cache_info()
-
-    assert cache.hits == 1, "Substances not cached (hits)"
-    assert cache.misses == 1, "Substances not cached (misses)"
-
-
-# endregion
-
-# region Get substance by ID
-
-
-@given("that a user wants a substance by ID")
-def get_substance_by_id(context: Context) -> None:
-    """Get substance by ID"""
-    context.substances = get_substances(context.user)
-
-    assert context.substances, "Could not get substances"
-
-
-@when("/substances/get API endpoint is called with an ID")
-def call_get_substance(context: Context) -> None:
-    """Call /substances/get API"""
-    substance_id: Final[int | None] = context.substances[0].id
-    assert substance_id is not None, "Invalid substance ID"
-
-    context.substance = get_substance(substance_id, context.user)
-
-    assert not context.failed, "/substances/get call failed"
-
-
-@then("substance is returned")
-def return_substance(context: Context) -> None:
-    """Return substance"""
-    assert context.substance, "Invalid get_substance results"
-
-
-# endregion
-
-# region Update substance by ID
-
-
-@given("that a user wants to update a substance by ID")
-def update_substance_by_id(context: Context) -> None:
-    """Update substance"""
-    context.substances = get_substances(context.user)
-
-    assert context.substances, "Could not get substances"
-
-
-@when("/substances/update API endpoint is called with an ID")
-def call_update_substance(context: Context) -> None:
-    """Call /substance/update API"""
-    original: Final[SubstanceDTO] = context.substances[0]
-    assert original.id is not None, "Invalid substance ID"
-
-    context.date = original.date
-
-    updated: Final[SubstanceDTO] = original.model_copy(update={"date": fake.date_time()})
-
-    context.substance = update_substance(pk=original.id, substance=updated, user=context.user)
-
-    assert not context.failed, "/substance/update call failed"
-
-
-@then("updated substance is returned")
-def return_updated_substance(context: Context) -> None:
-    """Return updated substance"""
-    assert context.substance, "Invalid substance from update"
-
-    assert context.substance.date != context.date, "Could not update substance"
-
-
-# endregion
-
-# region Delete substance by ID
-
-
-@given("that a user wants to delete a substance by ID")
-def delete_substance_by_id(context: Context) -> None:
-    """Delete substance"""
-    substance: Final[list[Substance]] = list(Substance.select())
-
-    assert substance, "Could not get Substance"
-
-    context.substance_id = substance[0].id
-
-
-@when("/substance/delete API endpoint is called with an ID")
-def call_delete_substance(context: Context) -> None:
-    """Call /substance/delete API"""
-    delete_substance(pk=context.substance_id, user=context.user)
-
-    assert not context.failed, "/substance/delete call failed"
-
-
-@then("substance is deleted")
-def is_deleted(context: Context) -> None:
-    """Is deleted"""
-    assert Substance.get_or_none(Substance.id == context.substance_id) is None, "Could not delete substance"
 
 
 # endregion
@@ -437,8 +106,6 @@ def call_favicon(context: Context) -> None:
     """Call /favicon API"""
     context.favicon = run_async(get_favicon())
 
-    assert not context.failed, "/favicon call failed"
-
 
 @then("Nothing is returned")
 def favicon_return(context: Context) -> None:
@@ -448,36 +115,12 @@ def favicon_return(context: Context) -> None:
 
 # endregion
 
-# region HTTP endpoints & middleware
-
-
-def _make_token(subject: str) -> str:
-    """Create unsecured JWT matching frontend format"""
-    now: Final[int] = Instant.now().timestamp()
-
-    return jwt_encode(
-        payload={
-            "aud": env.SOBER_NAME,
-            "exp": now + 60,
-            "iat": now,
-            "iss": env.SOBER_JWT_FRONTEND,
-            "sub": subject,
-        },
-        key="",
-        algorithm="none",
-    )
-
-
-def _auth_headers(subject: str) -> dict[str, str]:
-    """Return Bearer headers"""
-    return {"Authorization": f"Bearer {_make_token(subject)}"}
+# region HTTP client & JWT checks
 
 
 @given("an HTTP test client")
-def setup_http_client(context: Context) -> None:
-    """Setup HTTP test client"""
-    if not hasattr(context, "http_client"):
-        context.http_client = TestClient(ROUTER, client=("127.0.0.1", 50000))
+def setup_http_client(_: Context) -> None:
+    """Ensure HTTP test client exists"""
 
 
 @when("/api/user is called without a token")
@@ -489,39 +132,316 @@ def http_user_no_token(context: Context) -> None:
 @when("/api/user is called with an invalid token")
 def http_user_invalid_token(context: Context) -> None:
     """Call /api/user with malformed token"""
-    context.response = context.http_client.get("/api/user", headers={"Authorization": "Bearer invalid.token.here"})
+    context.response = context.http_client.get(
+        "/api/user",
+        headers={"Authorization": "Bearer invalid.token.here"},
+    )
 
 
-@when("/api/user is called via HTTP (first time)")
-def http_user_first(context: Context) -> None:
-    """Call /api/user to create user"""
-    context.http_user = fake.first_name()
-    context.response = context.http_client.get("/api/user", headers=_auth_headers(context.http_user))
+@when("/api/user is called with a token for a nonexistent user")
+def http_user_missing_sub(context: Context) -> None:
+    """Call /api/user with valid JWT for missing user UUID"""
+    token: Final[str] = _create_jwt(str(uuid4()))
+    context.response = context.http_client.get("/api/user", headers=_auth_headers(token))
 
 
-@when("/api/user is called via HTTP (second time)")
-def http_user_second(context: Context) -> None:
-    """Call /api/user for existing user"""
-    context.response = context.http_client.get("/api/user", headers=_auth_headers(context.http_user))
+@then("HTTP status {code:d} is returned")
+def verify_http_status(context: Context, code: int) -> None:
+    """Verify HTTP response status code"""
+    assert context.response.status_code == code, (
+        f"Expected HTTP {code}, got {context.response.status_code}: {context.response.text}"
+    )
+
+
+# endregion
+
+# region Register, login, fetch, and evict user
+
+
+@when("/api/auth/register is called with valid data")
+def http_register_user(context: Context) -> None:
+    """Register new user"""
+    context.response = context.http_client.post(
+        "/api/auth/register",
+        json={
+            "email": context.user_email,
+            "name": context.user_name,
+            "password": context.user_password,
+        },
+    )
+
+
+@when("/api/auth/register is called again with the same email")
+def http_register_duplicate(context: Context) -> None:
+    """Attempt duplicate email registration"""
+    context.response = context.http_client.post(
+        "/api/auth/register",
+        json={
+            "email": context.user_email,
+            "name": context.user_name,
+            "password": context.user_password,
+        },
+    )
+
+
+@when("/api/auth/login is called with wrong password")
+def http_login_wrong_password(context: Context) -> None:
+    """Attempt login with wrong password"""
+    context.response = context.http_client.post(
+        "/api/auth/login",
+        json={
+            "email": context.user_email,
+            "password": "WrongPassword123!",
+        },
+    )
+
+
+@when("/api/auth/login is called with valid credentials")
+def http_login_valid(context: Context) -> None:
+    """Login with valid credentials"""
+    context.response = context.http_client.post(
+        "/api/auth/login",
+        json={
+            "email": context.user_email,
+            "password": context.user_password,
+        },
+    )
+
+
+@then("an access token is returned")
+def verify_access_token(context: Context) -> None:
+    """Verify JWTResponse payload"""
+    body: Final[dict[str, str]] = context.response.json()
+    assert body.get("access_token"), "Missing access_token"
+    bearer: Final[str] = "Bearer"
+    assert body.get("token_type") == bearer, "Invalid token_type"
+    context.access_token = body["access_token"]
+
+
+@when("/api/user is called twice with the access token")
+def http_get_user_twice(context: Context) -> None:
+    """Fetch /api/user twice to populate and hit cache"""
+    _get_user.cache_clear()
+    context.http_client.get("/api/user", headers=_auth_headers(context.access_token))
+    context.response = context.http_client.get("/api/user", headers=_auth_headers(context.access_token))
+
+
+@then("user data is cached")
+def verify_user_cached(_: Context) -> None:
+    """Verify _get_user LRUCache hit"""
+    cache: Final[CacheInfo] = _get_user.cache_info()
+    assert cache.hits == 1, f"Expected 1 user cache hit, got {cache.hits}"
+    assert cache.misses == 1, f"Expected 1 user cache miss, got {cache.misses}"
+
+
+@when("/api/user/evict is called with the access token")
+def http_evict_user(context: Context) -> None:
+    """Evict user from cache"""
+    context.response = context.http_client.delete("/api/user/evict", headers=_auth_headers(context.access_token))
+
+
+@then("user data is not found in cache")
+def verify_user_evicted(context: Context) -> None:
+    """Verify user UUID was evicted from _get_user cache"""
+    user: Final[User | None] = User.get_or_none(User.email == context.user_email.lower().strip())
+    assert user is not None, "User missing in DB"
+    key: Final[tuple[str]] = _get_user.cache_key(user.user)
+    assert key not in _get_user.cache, "User was not evicted from cache"
+
+
+# endregion
+
+# region Forgot and reset password via OTP
+
+
+@when("/api/auth/forgot is called for an unknown email")
+def http_forgot_unknown(context: Context) -> None:
+    """Call /api/auth/forgot for unregistered email"""
+    context.send_otp_mock.reset_mock()
+    context.response = context.http_client.post("/api/auth/forgot", json={"email": fake.email()})
+
+
+@then("no OTP email is sent")
+def verify_no_otp_sent(context: Context) -> None:
+    """Verify _send_otp was not called"""
+    assert context.send_otp_mock.await_count == 0, "Expected no OTP email to be sent"
+
+
+@when("/api/auth/forgot is called for the registered user")
+def http_forgot_registered(context: Context) -> None:
+    """Call /api/auth/forgot for existing user"""
+    context.send_otp_mock.reset_mock()
+    context.response = context.http_client.post("/api/auth/forgot", json={"email": context.user_email})
+
+
+@when("/api/auth/forgot is called again for the registered user")
+def http_forgot_again(context: Context) -> None:
+    """Request a fresh OTP"""
+    http_forgot_registered(context)
+
+
+@then("an OTP email is sent")
+def verify_otp_sent(context: Context) -> None:
+    """Capture generated OTP from mocked _send_otp"""
+    assert context.send_otp_mock.await_count == 1, "Expected _send_otp to be called once"
+    kwargs: Final[dict[str, str]] = context.send_otp_mock.await_args.kwargs
+    context.otp_code = kwargs["code"]
+    otp_len: Final[int] = 6
+    assert len(context.otp_code) == otp_len, f"Invalid OTP: {context.otp_code}"
+    assert context.otp_code.isdigit(), f"Invalid OTP: {context.otp_code}"
+
+
+@when("/api/auth/reset is called with a wrong OTP 3 times")
+def http_reset_wrong_otp(context: Context) -> None:
+    """Submit wrong OTP 3 times to trigger lockout"""
+    zeros: Final[str] = "000000"
+    nines: Final[str] = "999999"
+    wrong_code: Final[str] = zeros if context.otp_code != zeros else nines
+    for _ in range(3):
+        context.response = context.http_client.post(
+            "/api/auth/reset",
+            json={
+                "code": wrong_code,
+                "email": context.user_email,
+                "password": fake.password(),
+            },
+        )
+
+
+@then("the OTP record is locked and deleted")
+def verify_otp_deleted(context: Context) -> None:
+    """Verify OTP row was deleted after max failed attempts"""
+    user: Final[User | None] = User.get_or_none(User.email == context.user_email.lower().strip())
+    assert user is not None
+    assert OTP.get_or_none(OTP.user_id == user.user) is None, "OTP row should be deleted after 3 failed attempts"
+
+
+@when("/api/auth/reset is called with the valid OTP and new password")
+def http_reset_valid_otp(context: Context) -> None:
+    """Reset password using valid OTP"""
+    context.new_password = fake.password()
+    context.response = context.http_client.post(
+        "/api/auth/reset",
+        json={
+            "code": context.otp_code,
+            "email": context.user_email,
+            "password": context.new_password,
+        },
+    )
+
+
+@when("/api/auth/login is called with the new password")
+def http_login_new_password(context: Context) -> None:
+    """Login with newly reset password"""
+    context.response = context.http_client.post(
+        "/api/auth/login",
+        json={
+            "email": context.user_email,
+            "password": context.new_password,
+        },
+    )
+
+
+# endregion
+
+# region Substance CRUD, caching, and isolation
+
+
+def _register_and_get_token(context: Context, email: str) -> str:
+    """Helper to register a user via HTTP and return access_token"""
+    res = context.http_client.post(
+        "/api/auth/register",
+        json={"email": email, "name": fake.first_name(), "password": fake.password()},
+    )
+    assert res.status_code == status.HTTP_201_CREATED, f"Failed registering helper user: {res.text}"
+    return res.json()["access_token"]
+
+
+@when("/api/substances is called for a user with no substances")
+def http_get_empty_substances(context: Context) -> None:
+    """Call /api/substances for a user without substances"""
+    token: Final[str] = _register_and_get_token(context, fake.email())
+    context.response = context.http_client.get("/api/substances", headers=_auth_headers(token))
+
+
+@then("JSON response is null")
+def verify_json_null(context: Context) -> None:
+    """Verify JSON response body is null"""
+    assert context.response.json() is None, f"Expected null JSON, got: {context.response.text}"
 
 
 @when("a substance is added via HTTP")
 def http_add_substance(context: Context) -> None:
-    """Add substance via HTTP"""
-    context.http_user = fake.first_name()
-    context.other_user = f"{context.http_user}_other"
+    """Register two users and add a substance for the primary user"""
+    context.primary_token = _register_and_get_token(context, fake.email())
+    context.other_token = _register_and_get_token(context, fake.email())
+
     payload: Final[SubstanceDTO] = get_new_substance()
-    context.http_payload = payload.model_dump(mode="json")
-    context.http_client.get("/api/user", headers=_auth_headers(context.http_user))
-    context.http_client.get("/api/user", headers=_auth_headers(context.other_user))
+    context.http_payload = payload.model_dump(mode="json", by_alias=True)
 
     context.response = context.http_client.post(
         "/api/substances/add",
-        headers=_auth_headers(context.http_user),
+        headers=_auth_headers(context.primary_token),
         json=context.http_payload,
     )
     if context.response.status_code == status.HTTP_201_CREATED:
         context.created_substance = context.response.json()
+
+
+@when("/api/substances is called twice for that user")
+def http_get_substances_twice(context: Context) -> None:
+    """Call /api/substances twice to verify caching"""
+    get_substances.cache_clear()
+    context.http_client.get("/api/substances", headers=_auth_headers(context.primary_token))
+    context.response = context.http_client.get("/api/substances", headers=_auth_headers(context.primary_token))
+
+
+@then("substances are returned and cached")
+def verify_substances_cached(_: Context) -> None:
+    """Verify get_substances LRUCache hit"""
+    cache: Final[CacheInfo] = get_substances.cache_info()
+    assert cache.hits == 1, f"Expected 1 substance cache hit, got {cache.hits}"
+    assert cache.misses == 1, f"Expected 1 substance cache miss, got {cache.misses}"
+
+
+@when("the substance is updated via HTTP")
+def http_update_substance(context: Context) -> None:
+    """Update created substance"""
+    pk: Final[int] = context.created_substance["id"]
+    context.old_date = context.created_substance["date"]
+    updated_payload: Final[dict[str, object]] = {
+        **context.http_payload,
+        "date": fake.date_time().isoformat(),
+    }
+    context.response = context.http_client.put(
+        f"/api/substances/update/{pk}",
+        headers=_auth_headers(context.primary_token),
+        json=updated_payload,
+    )
+
+
+@then("updated substance is returned")
+def verify_updated_substance(context: Context) -> None:
+    """Verify substance update response"""
+    body: Final[dict[str, object]] = context.response.json()
+    assert body["date"] != context.old_date, "Substance date did not update"
+
+
+@when("the substance is deleted via HTTP")
+def http_delete_substance(context: Context) -> None:
+    """Delete created substance"""
+    pk: Final[int] = context.created_substance["id"]
+    context.response = context.http_client.delete(
+        f"/api/substances/delete/{pk}",
+        headers=_auth_headers(context.primary_token),
+    )
+
+
+@then("substance is deleted")
+def verify_substance_deleted(context: Context) -> None:
+    """Verify substance was removed from DB"""
+    pk: Final[int] = context.created_substance["id"]
+    assert Substance.get_or_none(Substance.id == pk) is None, "Substance was not deleted"
 
 
 @when("the same substance name is added again for the same user via HTTP")
@@ -529,7 +449,7 @@ def http_add_duplicate_substance(context: Context) -> None:
     """Attempt duplicate substance name for same user"""
     context.response = context.http_client.post(
         "/api/substances/add",
-        headers=_auth_headers(context.http_user),
+        headers=_auth_headers(context.primary_token),
         json=context.http_payload,
     )
 
@@ -539,7 +459,7 @@ def http_add_same_name_other_user(context: Context) -> None:
     """Add substance with same name for a different user"""
     context.response = context.http_client.post(
         "/api/substances/add",
-        headers=_auth_headers(context.other_user),
+        headers=_auth_headers(context.other_token),
         json=context.http_payload,
     )
 
@@ -554,18 +474,8 @@ def http_add_future_substance(context: Context) -> None:
     }
     context.response = context.http_client.post(
         "/api/substances/add",
-        headers=_auth_headers(context.http_user),
+        headers=_auth_headers(context.primary_token),
         json=future_payload,
-    )
-
-
-@when("another user requests the created substance via HTTP")
-def http_other_user_get(context: Context) -> None:
-    """Attempt GET on another user's substance"""
-    pk: Final[int] = context.created_substance["id"]
-    context.response = context.http_client.get(
-        f"/api/substances/get/{pk}",
-        headers=_auth_headers(context.other_user),
     )
 
 
@@ -575,8 +485,8 @@ def http_other_user_update(context: Context) -> None:
     pk: Final[int] = context.created_substance["id"]
     context.response = context.http_client.put(
         f"/api/substances/update/{pk}",
-        headers=_auth_headers(context.other_user),
-        json=context.created_substance,
+        headers=_auth_headers(context.other_token),
+        json=context.http_payload,
     )
 
 
@@ -586,47 +496,7 @@ def http_other_user_delete(context: Context) -> None:
     pk: Final[int] = context.created_substance["id"]
     context.response = context.http_client.delete(
         f"/api/substances/delete/{pk}",
-        headers=_auth_headers(context.other_user),
-    )
-
-
-@then("HTTP status {code:d} is returned")
-def verify_http_status(context: Context, code: int) -> None:
-    """Verify HTTP response status code"""
-    assert context.response.status_code == code, (
-        f"Expected HTTP {code}, got {context.response.status_code}: {context.response.text}"
-    )
-
-
-@when("/api/substances is called via HTTP for a user with no substances")
-def http_get_empty_substances(context: Context) -> None:
-    """Call /api/substances for a user without substances"""
-    empty_user: Final[str] = f"{fake.first_name()}_empty"
-    context.response = context.http_client.get("/api/substances", headers=_auth_headers(empty_user))
-
-
-@then("JSON response is null")
-def verify_json_null(context: Context) -> None:
-    """Verify JSON response body is null"""
-    assert context.response.json() is None, f"Expected null JSON, got: {context.response.text}"
-
-
-@when("/api/user/delete is called via HTTP for a nonexistent user")
-def http_delete_missing_user(context: Context) -> None:
-    """Attempt DELETE /api/user/delete for unknown user"""
-    missing_user: Final[str] = f"{fake.first_name()}_missing"
-    context.response = context.http_client.delete(
-        f"/api/user/delete/{missing_user}",
-        headers=_auth_headers(missing_user),
-    )
-
-
-@when("/api/user/delete is called via HTTP for that user")
-def http_delete_existing_user(context: Context) -> None:
-    """DELETE /api/user/delete for created user"""
-    context.response = context.http_client.delete(
-        f"/api/user/delete/{context.http_user}",
-        headers=_auth_headers(context.http_user),
+        headers=_auth_headers(context.other_token),
     )
 
 

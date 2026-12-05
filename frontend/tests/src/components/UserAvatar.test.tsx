@@ -116,11 +116,12 @@ describe("UserAvatar", () => {
   })
 
   test("handles an empty string name gracefully without crashing", (): void => {
-    const { container } = renderAvatar({ name: "" })
+    renderAvatar({ name: "" })
 
-    const img = container.querySelector("img")
+    const avatarImg = screen.getByRole("img", { name: "User" })
 
-    expect(img).toHaveAttribute("alt", "")
-    expect(MockDiceBear).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ seed: "" }))
+    expect(avatarImg).toBeInTheDocument()
+    expect(screen.getByText("?")).toBeInTheDocument()
+    expect(MockDiceBear).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ seed: "User" }))
   })
 })

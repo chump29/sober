@@ -6,7 +6,6 @@ import { type Optional } from "@postfmly/types"
 import { default as react } from "@vitejs/plugin-react"
 import { default as getDirSize } from "fdir-size"
 import { type Rule, type Selector, type SelectorComponent } from "lightningcss"
-import { MagicRegExpTransformPlugin as regexp } from "magic-regexp/transform"
 import { default as prettyBytes } from "pretty-bytes"
 import { default as removeAttributes } from "rollup-plugin-jsx-remove-attributes"
 import { defineConfig } from "vite"
@@ -117,6 +116,8 @@ export default defineConfig({
                 }
               }
             }
+
+            return undefined
           }
         }
       }
@@ -129,7 +130,6 @@ export default defineConfig({
       removeComments: true
     }),
     react(),
-    regexp.vite(),
     removeAttributes({
       usage: "vite"
     }),

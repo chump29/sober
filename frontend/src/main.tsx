@@ -6,7 +6,7 @@ import { Notifications } from "@mantine/notifications"
 
 import { info } from "@postfmly/logger"
 
-import dayjs from "dayjs"
+import { default as dayjs } from "dayjs"
 import { createRoot } from "react-dom/client"
 
 import { App } from "./App.tsx"

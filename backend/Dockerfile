@@ -35,7 +35,7 @@ RUN apk add --no-cache tzdata sqlite
 WORKDIR /backend
 
 COPY --from=build /backend/.venv /backend/.venv
-COPY --from=build /backend/api.py /backend/env.py /backend/pyproject.toml /backend/
+COPY --from=build /backend/api.py /backend/env.py /backend/pyproject.toml /backend/email.mjml /backend/
 
 COPY --chmod=755 healthcheck.sh /usr/local/bin/healthcheck.sh
 
@@ -48,4 +48,4 @@ HEALTHCHECK --interval=60s --timeout=5s --start-period=10s CMD ["/usr/local/bin/
 
 EXPOSE 5560
 
-CMD ["fastapi", "run", "api.py", "--app", "ROUTER", "--port", "5560"]
+CMD ["fastapi", "run", "api.py", "--app", "ROUTER", "--port", "5560", "--proxy-headers"]

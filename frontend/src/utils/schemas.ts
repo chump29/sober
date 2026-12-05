@@ -1,28 +1,32 @@
-// cSpell: ignore SSSZ
+// cSpell: ignore sssz
+
 import { parse as ms } from "@lukeed/ms"
 import { default as dayjs } from "dayjs"
-import { createRegExp, digit, letter, oneOrMore } from "magic-regexp"
 import {
   boolean,
   type CheckIssue,
   check,
-  date,
+  digits,
+  email,
   enum_,
   gtValue,
+  type InferOutput,
   integer,
   isoTimestamp,
+  length,
+  literal,
   maxLength,
   maxValue,
+  minLength,
   minValue,
   nonEmpty,
   number,
   optional,
   pipe,
-  regex,
+  strictObject,
   string,
   transform,
   trim,
-  union,
   url
 } from "valibot"
 
@@ -131,7 +135,7 @@ const CostSchema = pipe(number(), minValue(0))
 type CostSchema = typeof CostSchema
 
 /**
- * Maximum length
+ * Maximum string length
  * @default 64
  */
 const MAX_LEN_STR = 64
@@ -143,6 +147,35 @@ const MAX_LEN_STR = 64
 const NameSchema = pipe(StringSchema, maxLength(MAX_LEN_STR))
 
 type NameSchema = typeof NameSchema
+
+/**
+ * Minimum string length
+ * @default 8
+ */
+const MIN_LEN_STR = 8
+
+/**
+ * Validate password
+ * @summary Non-empty string, min length = {@link MIN_LEN_STR}, max length = {@link MAX_LEN_STR}
+ */
+const PassSchema = pipe(StringSchema, minLength(MIN_LEN_STR), maxLength(MAX_LEN_STR))
+
+type PassSchema = typeof PassSchema
+
+/**
+ * Maximum email length
+ * @default 254
+ */
+const MAX_LEN_EMAIL = 254
+
+/**
+ * Validate email
+ * @summary Non-empty string, max length = {@link MAX_LEN_EMAIL}, valid email address
+ * @see {@link https://github.com/open-circle/valibot/blob/main/library/src/regex.ts#L47 EMAIL_REGEX}
+ */
+const EmailSchema = pipe(StringSchema, maxLength(MAX_LEN_EMAIL), email())
+
+type EmailSchema = typeof EmailSchema
 
 /**
  * Validate ID
@@ -170,7 +203,6 @@ const CostType = {
   Year: 4
 } as const
 
-/** Cost type */
 type CostType = (typeof CostType)[keyof typeof CostType]
 
 /**
@@ -180,37 +212,6 @@ type CostType = (typeof CostType)[keyof typeof CostType]
 const CostTypeSchema = enum_(CostType)
 
 type CostTypeSchema = typeof CostTypeSchema
-
-const EXP_MIN_LEN = 1
-const EXP_MAX_LEN = 7
-
-/**
- * Validate JWT expiration time
- * @summary Non-empty string | Unix timestamp (seconds) | Date
- * @see {@link https://github.com/panva/jose/blob/main/docs/jwt/sign/classes/SignJWT.md#setexpirationtime setExpirationTime}
- */
-const ExpireTimeSchema = union([
-  pipe(
-    StringSchema,
-    regex(
-      createRegExp(
-        oneOrMore(digit).at.lineStart(),
-        letter.lowercase.times.between(EXP_MIN_LEN, EXP_MAX_LEN).at.lineEnd()
-      )
-    )
-  ),
-  pipe(
-    number(),
-    integer(),
-    check((t: number): boolean => t > dayjs().unix(), "Expiration time must be in the future")
-  ),
-  pipe(
-    date(),
-    check((d: Date): boolean => d.getTime() >= Date.now(), "Expiration date must be in the future")
-  )
-])
-
-type ExpireTimeSchema = typeof ExpireTimeSchema
 
 /**
  * Validate Endpoint
@@ -231,7 +232,6 @@ const StatsType = {
   Stimulants: 6
 } as const
 
-/** Stats type */
 type StatsType = (typeof StatsType)[keyof typeof StatsType]
 
 /**
@@ -241,6 +241,77 @@ type StatsType = (typeof StatsType)[keyof typeof StatsType]
 const StatsTypeSchema = enum_(StatsType)
 
 type StatsTypeSchema = typeof StatsTypeSchema
+
+/**
+ * OTP length
+ * @default 6
+ */
+const OTP_LEN = 6
+
+/** Validate an OTP */
+const OTPSchema = pipe(StringSchema, length(OTP_LEN), digits())
+
+/** Validate a Login object */
+const LoginSchema = strictObject({
+  email: EmailSchema,
+  password: PassSchema
+})
+
+// * NOTE: leaving I prefix even though type
+type ILogin = InferOutput<typeof LoginSchema>
+
+/** Validate an {@link IRegister} object */
+const RegisterSchema = strictObject({
+  email: EmailSchema,
+  name: NameSchema,
+  password: PassSchema
+})
+
+// * NOTE: leaving I prefix even though type
+type IRegister = InferOutput<typeof RegisterSchema>
+
+/** Validate a Forgot object */
+const ForgotSchema = strictObject({
+  email: EmailSchema
+})
+
+// * NOTE: leaving I prefix even though type
+type IForgot = InferOutput<typeof ForgotSchema>
+
+/** Validate a Reset object */
+const ResetSchema = strictObject({
+  code: OTPSchema,
+  email: EmailSchema,
+  password: PassSchema
+})
+
+// * NOTE: leaving I prefix even though type
+type IReset = InferOutput<typeof ResetSchema>
+
+/** Validate an {@link IUser} object */
+const UserSchema = strictObject({
+  email: EmailSchema,
+  name: NameSchema,
+  user: StringSchema
+})
+
+// * NOTE: leaving I prefix even though type
+type IUser = InferOutput<typeof UserSchema>
+
+/** Validate a JWT object */
+const JWTSchema = strictObject({
+  access_token: StringSchema,
+  token_type: optional(literal("Bearer"))
+})
+
+/** Validate an {@link IQuote} object */
+const QuoteSchema = strictObject({
+  author: StringSchema,
+  quote: StringSchema
+})
+
+// * NOTE: leaving I prefix even though type
+type IQuote = InferOutput<typeof QuoteSchema>
 
 export {
   BooleanSchema,
@@ -254,15 +325,33 @@ export {
   DATETIME_FORMAT_SHORT_OUTPUT,
   DATETIME_MANTINE,
   DateTimeSchema,
+  EmailSchema,
   EndpointSchema,
-  ExpireTimeSchema,
+  ForgotSchema,
   IdSchema,
+  type IForgot,
+  type ILogin,
+  type IQuote,
+  type IRegister,
+  type IReset,
+  type IUser,
+  JWTSchema,
+  LoginSchema,
+  MAX_LEN_EMAIL,
   MAX_LEN_STR,
   MethodSchema,
+  MIN_LEN_STR,
   NameSchema,
+  OTP_LEN,
+  OTPSchema,
+  PassSchema,
+  QuoteSchema,
+  RegisterSchema,
+  ResetSchema,
   StatsType,
   StatsTypeSchema,
   StringSchema,
   TimeoutSchema,
-  UrlSchema
+  UrlSchema,
+  UserSchema
 }

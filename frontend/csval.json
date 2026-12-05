@@ -1,0 +1,16 @@
+{
+  "$comment": "https://ajv.js.org/",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "required": ["author", "quote"],
+  "properties": {
+    "author": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "quote": {
+      "minLength": 1,
+      "type": "string"
+    }
+  }
+}

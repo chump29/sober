@@ -6,34 +6,39 @@ import { act, type JSX } from "react"
 
 import { createTheme, MantineProvider, Modal } from "@mantine/core"
 
-import { error } from "@postfmly/logger"
-import { type Nullable } from "@postfmly/types"
-
 import { fakerEN_US as fake } from "@faker-js/faker"
 import { parse as ms } from "@lukeed/ms"
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import { type UserEvent, userEvent } from "@testing-library/user-event"
 import { default as fetchMock } from "jest-fetch-mock"
 import { match, P } from "ts-pattern"
 
-import { Endpoint, HttpStatus, Page } from "../../src/utils/index.ts"
+import { Endpoint, HttpMethod, handleError, Page, validate } from "../../src/utils/index.ts"
 import { type IDisplayActions } from "../../src/utils/interfaces/IDisplay.ts"
-import { type ISubstance } from "../../src/utils/interfaces/ISubstance.ts"
-import { MAX_LEN_STR } from "../../src/utils/schemas.ts"
+import { type ISubstance, SubstanceSchema } from "../../src/utils/interfaces/ISubstance.ts"
+import { type IUser, OTP_LEN } from "../../src/utils/schemas.ts"
 import { getSubstance } from "./utils/helpers.ts"
 
 const version = fake.system.semver()
 
-let currentUser: Nullable<string>
+let token: string
+let userProfile: IUser
 
-const substance = getSubstance()
+const substance = validate(getSubstance(), SubstanceSchema)
+if (!substance) {
+  throw new Error("Invalid test substance")
+}
 let substances: ISubstance[] = [substance]
 
 const fetch = fetchMock.enableMocks().mockResponse(
   (req: Request): Response =>
     match<string, Response>(new URL(req.url).pathname)
       .with(P.string.endsWith(Endpoint.Version), () => Response.json(version))
-      .with(P.string.endsWith(Endpoint.User), () => new Response(null, { status: HttpStatus.Created }))
+      .with(P.string.endsWith(Endpoint.Login), P.string.endsWith(Endpoint.Register), () =>
+        Response.json({ access_token: token, token_type: "Bearer" })
+      )
+      .with(P.string.endsWith(Endpoint.User), () => Response.json(userProfile))
+      .with(P.string.endsWith(Endpoint.Forgot), P.string.endsWith(Endpoint.Reset), () => new Response())
       .with(P.string.endsWith(Endpoint.Evict), () => new Response())
       .with(P.string.endsWith(Endpoint.Substances), () => Response.json(substances))
       .otherwise((s: string): never => {
@@ -43,9 +48,26 @@ const fetch = fetchMock.enableMocks().mockResponse(
 
 type MockComponent = Record<string, unknown>
 
-let hasFetchedVersion = false
+const showNotificationMock = mock((): void => undefined)
+mock.module(
+  "@mantine/notifications",
+  (): MockComponent => ({
+    showNotification: showNotificationMock
+  })
+)
 
+let hasFetchedVersion = false
 let versionData = `v${version}`
+
+const updateCacheMock = mock((): Promise<undefined> => Promise.resolve(undefined))
+mock.module(
+  "swr",
+  (): MockComponent => ({
+    useSWRConfig: (): { mutate: typeof updateCacheMock } => ({
+      mutate: updateCacheMock
+    })
+  })
+)
 
 type SwrFetcher = (key: readonly [string, string]) => Promise<unknown>
 
@@ -63,7 +85,7 @@ mock.module(
                 versionData = res
               }
             })
-            .catch(error)
+            .catch(handleError)
         }
 
         return {
@@ -77,14 +99,29 @@ mock.module(
       if (Array.isArray(key) && key.length === 2 && typeof key[0] === "string" && typeof key[1] === "string") {
         const tupleKey: readonly [string, string] = [key[0], key[1]]
 
+        if (tupleKey[0] === Endpoint.User) {
+          return {
+            data: userProfile,
+            isLoading: false,
+            isValidating: false,
+            mutate: mock()
+          }
+        }
+
         if (tupleKey[0] === Endpoint.Substances) {
-          fetcher?.(tupleKey).catch(error)
           options?.onSuccess?.(substances)
+
+          return {
+            data: substances,
+            isLoading: false,
+            isValidating: false,
+            mutate: mock()
+          }
         }
       }
 
       return {
-        data: key ? substances : undefined,
+        data: undefined,
         isLoading: false,
         isValidating: false,
         mutate: mock()
@@ -96,19 +133,13 @@ mock.module(
 const setSelectedSubstance = mock((): void => undefined)
 const setDisplay = mock((): void => undefined)
 const getSelectedSubstanceNow = mock((): ISubstance => substance)
-const getUserNow = mock((): Nullable<string> => currentUser)
-const setUser = mock((user: Nullable<string>): void => {
-  currentUser = user
-})
 mock.module(
   "../../src/utils/displayStore.ts",
   (): MockComponent => ({
     displayStoreActions: (): IDisplayActions => ({
-      setDisplay,
-      setSelectedSubstance,
       getSelectedSubstanceNow,
-      getUserNow,
-      setUser
+      setDisplay,
+      setSelectedSubstance
     }),
     useSelectedSubstance: (): ISubstance => substance
   })
@@ -170,6 +201,14 @@ mock.module(
   })
 )
 
+const Quote = (): JSX.Element => <div data-testid="quote" />
+mock.module(
+  "../../src/components/Quote.tsx",
+  (): MockComponent => ({
+    Quote
+  })
+)
+
 const theme = createTheme({
   components: {
     Modal: Modal.extend({
@@ -184,15 +223,20 @@ const theme = createTheme({
 
 const { App }: { App: () => JSX.Element } = await import("../../src/App.tsx") // set up fetch/mocks first
 
+const makePassword = (): string => `${fake.internet.password({ length: 12 })}A1!`
+
 beforeEach(async (): Promise<void> => {
   localStorage.clear()
 
-  currentUser = null
+  token = fake.internet.jwt()
+  userProfile = {
+    email: fake.internet.email(),
+    name: fake.person.firstName(),
+    user: token
+  }
 
   hasFetchedVersion = false
-
   substances = [substance]
-
   versionData = `v${version}`
 
   await act((): Promise<void> => {
@@ -216,104 +260,202 @@ describe("App", (): void => {
     expect(v).toBeInTheDocument()
   })
 
-  test("displays logo", (): void => {
+  test("displays logo and banner", (): void => {
     expect(screen.getByTestId("logo")).toBeInTheDocument()
-  })
-
-  test("displays banner", (): void => {
     expect(screen.getByTestId("banner")).toBeInTheDocument()
   })
 
-  test("substances not displayed", (): void => {
+  test("substances not displayed and shows Not Logged In", (): void => {
     expect(screen.queryByTestId("substances")).toBeNull()
-  })
-
-  test("displays login message", (): void => {
     expect(screen.getByText("Not Logged In")).toBeInTheDocument()
+    expect(screen.queryByTestId("quote")).toBeNull()
   })
 
-  const openLogin = async (user?: UserEvent): Promise<void> => {
-    const u = user ?? userEvent.setup()
-
-    const login = screen.getByTestId("login")
-
-    await u.click(login)
-  }
-
-  test("pages not displayed in nav", (): void => {
+  test("pages not displayed in nav when logged out", (): void => {
     expect(screen.getByTestId("nav-stats")).not.toBeVisible()
     expect(screen.getByTestId("nav-milestones")).not.toBeVisible()
     expect(screen.getByTestId("nav-settings")).not.toBeVisible()
   })
 
-  test("opens login", async (): Promise<void> => {
-    await openLogin()
+  const openLogin = async (user?: UserEvent): Promise<UserEvent> => {
+    const u = user ?? userEvent.setup()
 
-    expect(screen.getByPlaceholderText("Enter name…")).toBeInTheDocument()
-  })
+    await u.click(screen.getByTestId("login"))
 
-  test("disables login button", async (): Promise<void> => {
-    await openLogin()
-
-    expect(screen.getByRole("button", { name: "Log In" })).toBeDisabled()
-  })
-
-  const typeUserName = async (user: UserEvent, name?: string): Promise<void> => {
-    await user.type(screen.getByPlaceholderText("Enter name…"), name ?? fake.person.firstName())
+    return u
   }
 
-  test("enables login button when user name entered", async (): Promise<void> => {
-    const user = userEvent.setup()
+  const fillCredentials = async (
+    user: UserEvent,
+    email = userProfile.email,
+    password = makePassword()
+  ): Promise<void> => {
+    await user.type(screen.getByPlaceholderText("Enter email…"), email)
 
-    await openLogin(user)
+    await user.type(screen.getByPlaceholderText("Enter password…"), password)
+  }
 
-    await typeUserName(user)
+  const doLogin = async (user?: UserEvent): Promise<UserEvent> => {
+    const u = await openLogin(user)
+
+    await fillCredentials(u)
+
+    await u.click(screen.getByRole("button", { name: "Log In" }))
+
+    return u
+  }
+
+  test("opens login modal and disables submit until valid email and password entered", async (): Promise<void> => {
+    const user = await openLogin()
+
+    expect(screen.getByPlaceholderText("Enter email…")).toBeInTheDocument()
+    expect(screen.getByPlaceholderText("Enter password…")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Log In" })).toBeDisabled()
+
+    await fillCredentials(user)
 
     expect(screen.getByRole("button", { name: "Log In" })).toBeEnabled()
   })
 
-  test("disables login button when name has leading or trailing spaces", async (): Promise<void> => {
-    const user = userEvent.setup()
+  test("validates leading and trailing spaces in login fields", async (): Promise<void> => {
+    const user = await openLogin()
 
-    await openLogin(user)
-    await typeUserName(user, ` ${fake.person.firstName()} `)
+    await user.type(screen.getByPlaceholderText("Enter email…"), ` ${userProfile.email} `)
 
-    expect(screen.getByRole("button", { name: "Log In" })).toBeDisabled()
-    expect(screen.getByText("Name cannot start or end with spaces")).toBeInTheDocument()
-  })
-
-  interface ILoginOptions {
-    name?: string
-    user?: UserEvent
-  }
-
-  const doLogin = async (options: ILoginOptions = {}): Promise<void> => {
-    const user = options.user ?? userEvent.setup()
-
-    await openLogin(user)
-
-    await typeUserName(user, options.name ?? fake.person.firstName())
-
-    await user.click(screen.getByRole("button", { name: "Log In" }))
-  }
-
-  test("disables login button when only spaces are entered", async (): Promise<void> => {
-    const user = userEvent.setup()
-
-    await openLogin(user)
-    await typeUserName(user, " ")
-
+    expect(screen.getByText("Email cannot start or end with spaces")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Log In" })).toBeDisabled()
   })
 
-  test("logs in when a valid user name submitted", async (): Promise<void> => {
-    const name = fake.person.firstName()
+  test("logs in, seeds SWR cache, and shows welcome notification", async (): Promise<void> => {
+    await doLogin()
 
-    await doLogin({ name })
+    await waitFor((): void => {
+      expect(localStorage.getItem("soberUser")).toBe(token)
+    })
 
-    expect(localStorage.getItem("soberUser")).toBe(name)
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining(Endpoint.Login),
+      expect.objectContaining({ method: HttpMethod.POST })
+    )
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining(Endpoint.User), expect.anything())
-    expect(screen.queryByPlaceholderText("Enter name…")).toBeNull()
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining(Endpoint.Substances), expect.anything())
+    expect(updateCacheMock).toHaveBeenCalledWith([Endpoint.User, token], userProfile, { revalidate: false })
+    expect(updateCacheMock).toHaveBeenCalledWith([Endpoint.Substances, token], substances, { revalidate: false })
+    expect(showNotificationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: `Welcome back, ${userProfile.name}!`,
+        title: "Logged In"
+      })
+    )
+    expect(screen.queryByPlaceholderText("Enter email…")).toBeNull()
+  })
+
+  test("logs in when Enter key is pressed", async (): Promise<void> => {
+    const user = await openLogin()
+
+    await user.type(screen.getByPlaceholderText("Enter email…"), userProfile.email)
+
+    await user.type(screen.getByPlaceholderText("Enter password…"), `${makePassword()}{Enter}`)
+
+    await waitFor((): void => {
+      expect(localStorage.getItem("soberUser")).toBe(token)
+    })
+
+    expect(screen.queryByPlaceholderText("Enter email…")).toBeNull()
+  })
+
+  test("registers new account and seeds cache without extra user fetch", async (): Promise<void> => {
+    const user = await openLogin()
+
+    await user.click(screen.getByRole("button", { name: "Register" }))
+
+    const nameInput = screen.getByPlaceholderText("Enter name…")
+
+    expect(nameInput).toBeInTheDocument()
+
+    await user.type(nameInput, userProfile.name)
+
+    await fillCredentials(user)
+
+    await user.click(screen.getByRole("button", { name: "Register" }))
+
+    await waitFor((): void => {
+      expect(localStorage.getItem("soberUser")).toBe(token)
+    })
+
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining(Endpoint.Register),
+      expect.objectContaining({ method: HttpMethod.POST })
+    )
+    expect(updateCacheMock).toHaveBeenCalledWith(
+      [Endpoint.User, token],
+      { email: userProfile.email, name: userProfile.name, user: token },
+      { revalidate: false }
+    )
+    expect(updateCacheMock).toHaveBeenCalledWith([Endpoint.Substances, token], [], { revalidate: false })
+    expect(showNotificationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: `Welcome, ${userProfile.name}!`,
+        title: "Account Created"
+      })
+    )
+  })
+
+  test("handles forgot password and password reset flows", async (): Promise<void> => {
+    const user = await openLogin()
+
+    await user.click(screen.getByRole("button", { name: "Forgot Password?" }))
+
+    await user.type(screen.getByPlaceholderText("Enter email…"), userProfile.email)
+
+    await user.click(screen.getByRole("button", { name: "Send Code" }))
+
+    await waitFor((): void => {
+      expect(fetch).toHaveBeenCalledWith(
+        expect.stringContaining(Endpoint.Forgot),
+        expect.objectContaining({ method: HttpMethod.POST })
+      )
+    })
+
+    expect(showNotificationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: `Code sent to ${userProfile.email}.`,
+        title: "Verification Code Sent"
+      })
+    )
+    expect(screen.getByPlaceholderText("Enter email…")).toBeDisabled()
+
+    const code = fake.string.numeric(OTP_LEN)
+
+    const pinInputs = document.querySelectorAll("input[inputmode='numeric']")
+
+    expect(pinInputs).toHaveLength(OTP_LEN)
+
+    const [firstPinInput] = pinInputs
+
+    if (!(firstPinInput instanceof HTMLElement)) {
+      throw new Error("Expected first PinInput element")
+    }
+
+    await user.type(firstPinInput, code)
+
+    await user.type(screen.getByPlaceholderText("Enter new password…"), makePassword())
+
+    await user.click(screen.getByRole("button", { name: "Reset Password" }))
+
+    await waitFor((): void => {
+      expect(fetch).toHaveBeenCalledWith(
+        expect.stringContaining(Endpoint.Reset),
+        expect.objectContaining({ method: HttpMethod.POST })
+      )
+    })
+
+    expect(showNotificationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "Password updated. You can now log in.",
+        title: "Password Reset"
+      })
+    )
   })
 
   test("shows nav pages and home when user logged in", async (): Promise<void> => {
@@ -322,46 +464,29 @@ describe("App", (): void => {
     expect(screen.getByTestId("nav-stats")).toBeVisible()
     expect(screen.getByTestId("nav-milestones")).toBeVisible()
     expect(screen.getByTestId("nav-settings")).toBeVisible()
-
-    expect(screen.queryByTestId("substances")).toBeNull() // Home handles substances
-    expect(await screen.findByTestId(Page.Home)).toBeInTheDocument() // lazy loaded
+    expect(screen.queryByTestId("substances")).toBeNull()
+    expect(await screen.findByTestId(Page.Home)).toBeInTheDocument()
+    expect(screen.getByTestId("quote")).toBeInTheDocument()
   })
 
-  interface ILogInAndClickOptions {
-    element: string
-    user?: UserEvent
+  const logInAndClick = async (element: string, user?: UserEvent): Promise<void> => {
+    const u = await doLogin(user)
+
+    await u.click(screen.getByTestId(element))
   }
 
-  const logInAndClick = async (options: ILogInAndClickOptions): Promise<void> => {
-    const user = options.user ?? userEvent.setup()
-
-    await doLogin({ user })
-
-    await user.click(screen.getByTestId(options.element))
-  }
-
-  test("displays Stats", async (): Promise<void> => {
-    await logInAndClick({ element: "nav-stats" })
-
-    expect(await screen.findByTestId(Page.Stats)).toBeInTheDocument()
-  })
-
-  test("displays Milestones", async (): Promise<void> => {
-    await logInAndClick({ element: "nav-milestones" })
-
-    expect(await screen.findByTestId(Page.Milestones)).toBeInTheDocument()
-  })
-
-  test("displays Settings", async (): Promise<void> => {
-    await logInAndClick({ element: "nav-settings" })
-
-    expect(await screen.findByTestId(Page.Settings)).toBeInTheDocument()
-  })
-
-  test("displays Home", async (): Promise<void> => {
+  test("displays Stats, Milestones, Settings, and Home", async (): Promise<void> => {
     const user = userEvent.setup()
 
-    await logInAndClick({ element: "nav-settings", user })
+    await logInAndClick("nav-stats", user)
+
+    expect(await screen.findByTestId(Page.Stats)).toBeInTheDocument()
+
+    await user.click(screen.getByTestId("nav-milestones"))
+
+    expect(await screen.findByTestId(Page.Milestones)).toBeInTheDocument()
+
+    await user.click(screen.getByTestId("nav-settings"))
 
     expect(await screen.findByTestId(Page.Settings)).toBeInTheDocument()
 
@@ -372,73 +497,61 @@ describe("App", (): void => {
   })
 
   test("cancels log out", async (): Promise<void> => {
-    const user = userEvent.setup()
+    const user = await doLogin()
 
-    const name = fake.person.firstName()
-
-    await doLogin({ name, user })
-
-    await user.click(screen.getByAltText(name))
+    await user.click(screen.getByAltText(userProfile.name))
 
     expect(screen.getByRole("button", { name: "Log Out" })).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Cancel" }))
 
     expect(screen.queryByRole("button", { name: "Log Out" })).toBeNull()
-    expect(localStorage.getItem("soberUser")).toBe(name)
+    expect(localStorage.getItem("soberUser")).toBe(token)
   })
 
-  test("logs out", async (): Promise<void> => {
-    const user = userEvent.setup()
+  test("logs out, clears SWR cache, and shows salutation", async (): Promise<void> => {
+    const user = await doLogin()
 
-    const name = fake.person.firstName()
-
-    await doLogin({ name, user })
-
-    await user.click(screen.getByAltText(name))
+    await user.click(screen.getByAltText(userProfile.name))
 
     await user.click(screen.getByRole("button", { name: "Log Out" }))
 
+    await waitFor((): void => {
+      expect(localStorage.getItem("soberUser")).toBeNull()
+    })
+
     expect(fetch).toHaveBeenCalledWith(
       expect.stringContaining(Endpoint.Evict),
-      expect.objectContaining({ method: "DELETE" })
+      expect.objectContaining({ method: HttpMethod.DELETE })
     )
-
-    expect(localStorage.getItem("soberUser")).toBeNull()
+    expect(updateCacheMock).toHaveBeenCalledWith([Endpoint.User, token], undefined, { revalidate: false })
+    expect(updateCacheMock).toHaveBeenCalledWith([Endpoint.Substances, token], undefined, { revalidate: false })
+    expect(showNotificationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: `You are now logged out, ${userProfile.name}.`,
+        title: "Logged Out"
+      })
+    )
     expect(screen.getByText("Not Logged In")).toBeInTheDocument()
   })
 
-  test("logs in when Enter key is pressed", async (): Promise<void> => {
-    const user = userEvent.setup()
+  test("closes login on escape and resets fields on reopen", async (): Promise<void> => {
+    const user = await openLogin()
 
-    const name = fake.person.firstName()
-
-    await openLogin(user)
-
-    await typeUserName(user, `${name}{Enter}`)
-
-    expect(localStorage.getItem("soberUser")).toBe(name)
-    expect(screen.queryByPlaceholderText("Enter name…")).toBeNull()
-  })
-
-  test("closes login on escape", async (): Promise<void> => {
-    const user = userEvent.setup()
-
-    await openLogin(user)
-
-    await typeUserName(user)
+    await fillCredentials(user)
 
     await user.keyboard("{Escape}")
 
-    expect(screen.queryByPlaceholderText("Enter name…")).toBeNull()
+    expect(screen.queryByPlaceholderText("Enter email…")).toBeNull()
     expect(localStorage.getItem("soberUser")).toBeNull()
 
     await openLogin(user)
 
-    expect(screen.getByPlaceholderText("Enter name…")).toHaveValue("") // verify cleared
+    expect(screen.getByPlaceholderText("Enter email…")).toHaveValue("")
+    expect(screen.getByPlaceholderText("Enter password…")).toHaveValue("")
   })
 
-  test("displays empty substances", async (): Promise<void> => {
+  test("displays empty substances state", async (): Promise<void> => {
     substances = []
 
     await doLogin()
@@ -446,14 +559,13 @@ describe("App", (): void => {
     expect(screen.getByTestId("substances")).toBeInTheDocument()
     expect(screen.getByText("No Substances Found")).toBeInTheDocument()
     expect(screen.getByText("Please add a substance to continue.")).toBeInTheDocument()
-
     expect(screen.getByTestId("nav-stats")).not.toBeVisible()
     expect(screen.getByTestId("nav-milestones")).not.toBeVisible()
     expect(screen.getByTestId("nav-settings")).not.toBeVisible()
   })
 
   test("clears invalid user from localStorage", async (): Promise<void> => {
-    localStorage.setItem("soberUser", fake.string.alpha({ length: MAX_LEN_STR + 1 }))
+    localStorage.setItem("soberUser", "   ")
 
     await act((): Promise<void> => {
       render(
@@ -469,29 +581,22 @@ describe("App", (): void => {
     expect(screen.getAllByText("Not Logged In").length).toBeGreaterThan(0)
   })
 
-  test("does not save user when login fails", async (): Promise<void> => {
-    const fetchSpy = spyOn(await import("../../src/services/fetchClient.ts"), "fetchClient").mockRejectedValueOnce(
-      new Error("API down")
-    )
+  test("shows error notification and keeps modal open when login fails", async (): Promise<void> => {
+    const fetchSpy = spyOn(await import("../../src/services/fetchClient.ts"), "fetchClient").mockResolvedValueOnce(null)
 
-    const name = fake.person.firstName()
-
-    await doLogin({ name })
+    await doLogin()
 
     expect(localStorage.getItem("soberUser")).toBeNull()
-    expect(screen.getByPlaceholderText("Enter name…")).toBeInTheDocument()
+    expect(screen.getByPlaceholderText("Enter email…")).toBeInTheDocument()
+    expect(showNotificationMock).toHaveBeenCalledWith(expect.objectContaining({ title: "Login Failed" }))
 
     fetchSpy.mockRestore()
   })
 
   test("keeps user logged in when logout fails", async (): Promise<void> => {
-    const user = userEvent.setup()
+    const user = await doLogin()
 
-    const name = fake.person.firstName()
-
-    await doLogin({ name, user })
-
-    await user.click(screen.getByAltText(name))
+    await user.click(screen.getByAltText(userProfile.name))
 
     const fetchSpy = spyOn(await import("../../src/services/fetchClient.ts"), "fetchClient").mockRejectedValueOnce(
       new Error("API down")
@@ -499,7 +604,7 @@ describe("App", (): void => {
 
     await user.click(screen.getByRole("button", { name: "Log Out" }))
 
-    expect(localStorage.getItem("soberUser")).toBe(name)
+    expect(localStorage.getItem("soberUser")).toBe(token)
     expect(screen.queryByText("Not Logged In")).toBeNull()
 
     fetchSpy.mockRestore()
@@ -531,14 +636,6 @@ describe("App", (): void => {
     fetchSpy.mockRestore()
   })
 
-  test("skips updating selected substance when already selected", async (): Promise<void> => {
-    setSelectedSubstance.mockClear()
-
-    await doLogin()
-
-    expect(setSelectedSubstance).not.toHaveBeenCalledWith(substance)
-  })
-
   test("updates display stats on interval tick when logged in", async (): Promise<void> => {
     await doLogin()
 
@@ -547,5 +644,108 @@ describe("App", (): void => {
     })
 
     expect(setDisplay).toHaveBeenCalledWith(substance.date)
+  })
+
+  test("validates name, password, and Back to Login navigation", async (): Promise<void> => {
+    const user = await openLogin()
+
+    await user.type(screen.getByPlaceholderText("Enter email…"), "invalid-email")
+
+    expect(screen.getByText("Invalid email")).toBeInTheDocument()
+
+    await user.type(screen.getByPlaceholderText("Enter password…"), ` ${makePassword()} `)
+
+    expect(screen.getByText("Password cannot start or end with spaces")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Register" }))
+    await user.type(screen.getByPlaceholderText("Enter name…"), " Alice ")
+
+    expect(screen.getByText("Name cannot start or end with spaces")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Back to Login" }))
+
+    expect(screen.queryByPlaceholderText("Enter name…")).toBeNull()
+  })
+
+  test("shows error notifications when register, forgot, or reset fail", async (): Promise<void> => {
+    const fetchClientMod = await import("../../src/services/fetchClient.ts")
+
+    const user = await openLogin()
+
+    await user.click(screen.getByRole("button", { name: "Register" }))
+
+    await user.type(screen.getByPlaceholderText("Enter name…"), userProfile.name)
+
+    await fillCredentials(user)
+
+    const registerSpy = spyOn(fetchClientMod, "fetchClient").mockResolvedValueOnce(null)
+
+    await user.click(screen.getByRole("button", { name: "Register" }))
+
+    expect(showNotificationMock).toHaveBeenCalledWith(expect.objectContaining({ title: "Registration Failed" }))
+
+    registerSpy.mockRestore()
+
+    await user.click(screen.getByRole("button", { name: "Back to Login" }))
+
+    await user.click(screen.getByRole("button", { name: "Forgot Password?" }))
+
+    const forgotSpy = spyOn(fetchClientMod, "fetchClient").mockResolvedValueOnce(null)
+
+    await user.click(screen.getByRole("button", { name: "Send Code" }))
+
+    expect(showNotificationMock).toHaveBeenCalledWith(expect.objectContaining({ title: "Request Failed" }))
+
+    forgotSpy.mockRestore()
+
+    await user.click(screen.getByRole("button", { name: "Send Code" }))
+
+    const [firstPinInput] = document.querySelectorAll("input[inputmode='numeric']")
+
+    if (!(firstPinInput instanceof HTMLElement)) {
+      throw new Error("Expected first PinInput element")
+    }
+
+    await user.type(firstPinInput, fake.string.numeric(OTP_LEN))
+
+    await user.type(screen.getByPlaceholderText("Enter new password…"), makePassword())
+
+    const resetSpy = spyOn(fetchClientMod, "fetchClient").mockResolvedValueOnce(null)
+
+    await user.click(screen.getByRole("button", { name: "Reset Password" }))
+
+    expect(showNotificationMock).toHaveBeenCalledWith(expect.objectContaining({ title: "Reset Failed" }))
+
+    resetSpy.mockRestore()
+  })
+
+  test("logs out when token was restored from localStorage on reload", async (): Promise<void> => {
+    localStorage.setItem("soberUser", token)
+
+    await act((): Promise<void> => {
+      render(
+        <MantineProvider theme={theme}>
+          <App />
+        </MantineProvider>
+      )
+
+      return Promise.resolve()
+    })
+
+    const user = userEvent.setup()
+
+    const [avatar] = screen.getAllByAltText(userProfile.name)
+
+    if (!avatar) {
+      throw new Error("Expected user avatar")
+    }
+
+    await user.click(avatar)
+
+    await user.click(screen.getByRole("button", { name: "Log Out" }))
+
+    await waitFor((): void => {
+      expect(localStorage.getItem("soberUser")).toBeNull()
+    })
   })
 })

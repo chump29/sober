@@ -1,17 +1,25 @@
 import { type JSX, type KeyboardEvent, lazy, Suspense, useEffect, useMemo, useState } from "react"
 
 import {
+  IconArrowLeft,
   IconChartBar,
+  IconCheck,
+  IconExclamationCircle,
   IconHeartHandshake,
   IconHome,
+  IconLock,
+  IconLogin,
   IconLogout,
+  IconMail,
   IconSettings,
   IconStar,
   IconUser,
+  IconUserPlus,
   IconX
 } from "@tabler/icons-react"
 
 import {
+  Anchor,
   AppShell,
   Avatar,
   Box,
@@ -19,12 +27,14 @@ import {
   Button,
   Center,
   Divider,
-  FocusTrap,
   Group,
+  Input,
   Loader,
   Modal,
   NavLink,
   Paper,
+  PasswordInput,
+  PinInput,
   Skeleton,
   Stack,
   Text,
@@ -33,13 +43,15 @@ import {
 } from "@mantine/core"
 import { useField } from "@mantine/form"
 import { useDisclosure, useLocalStorage } from "@mantine/hooks"
+import { showNotification } from "@mantine/notifications"
 
-import { error, info } from "@postfmly/logger"
+import { info } from "@postfmly/logger"
 import { type Nullable, type Optional } from "@postfmly/types"
 
 import { default as pluralize } from "@jarrodek/pluralize"
 import { parse as ms } from "@lukeed/ms"
 import { dequal as equal } from "dequal/lite"
+import { useSWRConfig } from "swr"
 import { default as useSWR } from "swr/immutable"
 import { titleCase } from "title-case"
 import { array, safeParse } from "valibot"
@@ -47,19 +59,38 @@ import { array, safeParse } from "valibot"
 import { version } from "../package.json" with { type: "json" }
 import { Banner } from "./components/Banner.tsx"
 import { Logo } from "./components/Logo.tsx"
+import { Quote } from "./components/Quote.tsx"
 import { Substances } from "./components/Substances.tsx"
 import { UserAvatar } from "./components/UserAvatar.tsx"
 import { env } from "./env.ts"
 import { fetchClient } from "./services/fetchClient.ts"
 import { displayStoreActions, useSelectedSubstance } from "./utils/displayStore.ts"
-import { Endpoint, HttpMethod, Page, validate } from "./utils/index.ts"
+import { Endpoint, HttpMethod, handleError, Mode, Page, validate } from "./utils/index.ts"
 import { type IFetchClientSettings } from "./utils/interfaces/IFetchClientSettings.ts"
 import { type INav } from "./utils/interfaces/INav.ts"
 import { type IStatePanel } from "./utils/interfaces/IStatePanel.ts"
 import { defaultSubstance, type ISubstance, SubstanceSchema } from "./utils/interfaces/ISubstance.ts"
 import { type ISubstanceDisplay } from "./utils/interfaces/ISubstanceDisplay.ts"
 import { type ISubstancesProps } from "./utils/interfaces/ISubstancesProps.ts"
-import { BooleanSchema, MAX_LEN_STR, NameSchema, StringSchema } from "./utils/schemas.ts"
+import {
+  BooleanSchema,
+  EmailSchema,
+  type IForgot,
+  type ILogin,
+  type IRegister,
+  type IReset,
+  type IUser,
+  JWTSchema,
+  MAX_LEN_EMAIL,
+  MAX_LEN_STR,
+  MIN_LEN_STR,
+  NameSchema,
+  OTP_LEN,
+  OTPSchema,
+  PassSchema,
+  StringSchema,
+  UserSchema
+} from "./utils/schemas.ts"
 
 const Home = lazy(() => import("./pages/Home.tsx").then((m) => ({ default: m.Home })))
 const Stats = lazy(() => import("./pages/Stats.tsx").then((m) => ({ default: m.Stats })))
@@ -138,10 +169,13 @@ const INVALID_USER = "__INVALID_USER__" as const
 
 export const App = (): JSX.Element => {
   const [page, setPage] = useState<Page>(Page.Home)
+
   const [openedNav, { close: closeNav, toggle: toggleNav }] = useDisclosure(false)
 
-  const [loggingIn, setLoggingIn] = useState(false)
-  const [loggingOut, setLoggingOut] = useState(false)
+  const [mode, setMode] = useState<Mode>(Mode.Login)
+
+  const [loggingIn, setLoggingIn] = useState<boolean>(false)
+  const [loggingOut, setLoggingOut] = useState<boolean>(false)
 
   const [soberUser, setSoberUser, resetSoberUser] = useLocalStorage<Optional<string>>({
     defaultValue: undefined,
@@ -152,22 +186,28 @@ export const App = (): JSX.Element => {
         return // not set
       }
 
-      return validate(data, NameSchema) ?? INVALID_USER
+      return validate(data, StringSchema) ?? INVALID_USER
     },
-    serialize: (data: Optional<string>): string => (data ? (validate(data, NameSchema) ?? "") : "")
+    serialize: (data: Optional<string>): string => (data ? (validate(data, StringSchema) ?? "") : "")
   })
 
-  const validUser = soberUser === INVALID_USER ? undefined : soberUser
+  const validToken = soberUser === INVALID_USER ? undefined : soberUser
 
   const nameField = useField<string>({
     initialValue: "",
     validateOnChange: true,
     validate: (s: string): Nullable<string> => {
-      if (s.trim().length === 0) {
-        return "Must enter a name"
+      const n = s.trim()
+
+      if (n.length === 0) {
+        return "Name cannot be empty"
       }
 
-      if (s !== s.trim()) {
+      if (n.length > MAX_LEN_STR) {
+        return `Name must be less than ${MAX_LEN_STR + 1} characters`
+      }
+
+      if (s !== n) {
         return "Name cannot start or end with spaces"
       }
 
@@ -176,48 +216,146 @@ export const App = (): JSX.Element => {
     }
   })
 
+  const emailField = useField<string>({
+    initialValue: "",
+    validateOnChange: true,
+    validate: (s: string): Nullable<string> => {
+      const e = s.trim()
+
+      if (e.length === 0) {
+        return "Email cannot be empty"
+      }
+
+      if (e.length > MAX_LEN_EMAIL) {
+        return `Email must be less than ${MAX_LEN_EMAIL + 1} characters`
+      }
+
+      if (s !== e) {
+        return "Email cannot start or end with spaces"
+      }
+
+      // * NOTE: validate() would log invalid keystrokes to console
+      return safeParse(EmailSchema, s).success ? null : "Invalid email"
+    }
+  })
+
+  const passField = useField<string>({
+    initialValue: "",
+    validateOnChange: true,
+    validate: (s: string): Nullable<string> => {
+      const p = s.trim()
+
+      if (p.length < MIN_LEN_STR) {
+        return `Password must be at least ${MIN_LEN_STR} characters`
+      }
+
+      if (p.length > MAX_LEN_STR) {
+        return `Password must be less than ${MAX_LEN_STR + 1} characters`
+      }
+
+      if (s !== p) {
+        return "Password cannot start or end with spaces"
+      }
+
+      // * NOTE: validate() would log invalid keystrokes to console
+      return safeParse(PassSchema, s).success ? null : "Invalid password"
+    }
+  })
+
+  const codeField = useField<string>({
+    initialValue: "",
+    validateOnChange: true,
+    validate: (s: string): Nullable<string> => {
+      const c = s.trim()
+
+      if (c.length !== OTP_LEN) {
+        return `Code must be ${OTP_LEN} digits`
+      }
+
+      return safeParse(OTPSchema, c).success ? null : "Invalid verification code"
+    }
+  })
+
+  const isLogin = mode === Mode.Login
+  const isRegister = mode === Mode.Register
+  const isForgot = mode === Mode.Forgot
+  const isReset = mode === Mode.Reset
+
+  const isEmailReady = !emailField.error && emailField.getValue().trim().length > 0
+  const isPassReady = !passField.error && passField.getValue().trim().length > 0
+  const isNameReady = !nameField.error && nameField.getValue().trim().length > 0
+  const isCodeReady = !codeField.error && codeField.getValue().trim().length === OTP_LEN
+
+  const isSubmitDisabled =
+    loggingIn ||
+    (isLogin && !(isEmailReady && isPassReady)) ||
+    (isRegister && !(isNameReady && isEmailReady && isPassReady)) ||
+    (isForgot && !isEmailReady) ||
+    (isReset && !(isEmailReady && isCodeReady && isPassReady))
+
   const [openedLogin, { open: openLogin, close: closeLogin }] = useDisclosure(false)
   const [openedLogout, { open: openLogout, close: closeLogout }] = useDisclosure(false)
 
   const selectedSubstance = useSelectedSubstance()
 
-  const {
-    getSelectedSubstanceNow,
-    getUserNow: getUser,
-    setDisplay,
-    setSelectedSubstance,
-    setUser
-  } = displayStoreActions()
+  const { getSelectedSubstanceNow: getSelectedSubstance, setDisplay, setSelectedSubstance } = displayStoreActions()
 
-  const fetchUser = async (): Promise<void> => {
-    const user = getUser()
-    if (!user) {
-      return
+  const { mutate: updateCache } = useSWRConfig()
+
+  const resetUserAndRefresh = async (): Promise<void> => {
+    if (validToken) {
+      await Promise.all([
+        updateCache([Endpoint.User, validToken], undefined, { revalidate: false }),
+        updateCache([Endpoint.Substances, validToken], undefined, { revalidate: false })
+      ])
     }
 
-    const isNew = await fetchClient(
-      {
-        endpoint: Endpoint.User,
-        method: HttpMethod.GET,
-        user
-      } satisfies IFetchClientSettings,
-      BooleanSchema
-    )
+    setSelectedSubstance(defaultSubstance)
+
+    resetSoberUser()
+
+    setPage(Page.Home)
 
     if (env.DEBUG) {
-      info(`User logged in as: ${user} (${isNew ? "new" : "existing"})`)
+      info("User logged out")
     }
   }
 
-  const fetchSubstances = async ([, user]: readonly [string, string]): Promise<ISubstance[]> => {
+  const fetchUser = async ([, token]: readonly [string, string]): Promise<Nullable<IUser>> => {
+    const user = await fetchClient(
+      {
+        endpoint: Endpoint.User,
+        method: HttpMethod.GET,
+        token
+      } satisfies IFetchClientSettings,
+      UserSchema
+    )
+
+    if (!user) {
+      await resetUserAndRefresh()
+
+      return null
+    }
+
+    if (env.DEBUG) {
+      info(`User logged in: ${user.name} (${user.email})`)
+    }
+
+    return user
+  }
+
+  const { data: user } = useSWR<Nullable<IUser>>(validToken ? [Endpoint.User, validToken] : null, fetchUser)
+
+  const fetchSubstances = async ([, token]: readonly [string, string]): Promise<ISubstance[]> => {
     const data = await fetchClient(
       {
         endpoint: Endpoint.Substances,
         method: HttpMethod.GET,
-        user
+        token
       } satisfies IFetchClientSettings,
       array(SubstanceSchema)
     )
+
     if (!data) {
       return []
     }
@@ -233,16 +371,17 @@ export const App = (): JSX.Element => {
     data: substances,
     isLoading,
     isValidating
-  } = useSWR<ISubstance[]>(validUser ? [Endpoint.Substances, validUser] : null, fetchSubstances, {
+  } = useSWR<ISubstance[]>(validToken ? [Endpoint.Substances, validToken] : null, fetchSubstances, {
     onSuccess: (s: ISubstance[]): void => {
       const subs = validate(s, array(SubstanceSchema))
+
       if (!subs || subs.length === 0) {
         setSelectedSubstance(defaultSubstance)
 
         return
       }
 
-      const selectedSubstanceNow = getSelectedSubstanceNow()
+      const selectedSubstanceNow = getSelectedSubstance()
 
       const substance = subs.find((sub: ISubstance): boolean => sub.name === selectedSubstanceNow.name) ?? subs[0]
 
@@ -260,10 +399,6 @@ export const App = (): JSX.Element => {
         return
       }
 
-      if (env.DEBUG) {
-        info("Found new substance… updating")
-      }
-
       setSelectedSubstance(substance)
 
       if (env.DEBUG) {
@@ -272,72 +407,196 @@ export const App = (): JSX.Element => {
     }
   })
 
-  const resetUserAndRefresh = (): void => {
-    const user = getUser() // capture before reset
-
-    setUser(null)
-
-    setSelectedSubstance(defaultSubstance)
-
-    resetSoberUser()
-
-    setPage(Page.Home)
-
-    if (env.DEBUG) {
-      info(`${user} logged out`)
-    }
-  }
-
-  const resetName = (): void => {
-    nameField.reset()
-  }
-
-  const handleNameConfirm = async (): Promise<void> => {
+  const switchMode = (newMode: Mode): void => {
     if (loggingIn) {
       return
     }
 
-    const err = await nameField.validate()
-    if (err) {
+    passField.reset()
+    passField.validate().catch(handleError)
+
+    codeField.reset()
+    codeField.validate().catch(handleError)
+
+    setMode(newMode)
+  }
+
+  const handleConfirm = async (): Promise<void> => {
+    if (loggingIn || isSubmitDisabled) {
       return
     }
 
-    const user = nameField.getValue().trim()
-
     setLoggingIn(true)
 
+    const email = emailField.getValue().trim()
+
+    const password = passField.getValue().trim()
+
     try {
-      setUser(user)
+      if (isLogin) {
+        const data = await fetchClient(
+          {
+            body: { email, password } satisfies ILogin,
+            endpoint: Endpoint.Login,
+            method: HttpMethod.POST
+          } satisfies IFetchClientSettings,
+          JWTSchema
+        )
 
-      setSelectedSubstance(defaultSubstance)
+        if (!data) {
+          showNotification({
+            color: "var(--accent-red)",
+            icon: <IconExclamationCircle color="var(--text-primary)" size={20} />,
+            message: "Invalid email or password.",
+            title: "Login Failed"
+          })
 
-      await fetchUser()
+          return
+        }
 
-      setSoberUser(user)
+        const userKey = [Endpoint.User, data.access_token] as const
+        const substancesKey = [Endpoint.Substances, data.access_token] as const
+        const [loggedInUser, userSubstances] = await Promise.all([fetchUser(userKey), fetchSubstances(substancesKey)])
+        await Promise.all([
+          updateCache(userKey, loggedInUser, { revalidate: false }),
+          updateCache(substancesKey, userSubstances, { revalidate: false })
+        ])
 
-      closeLogin()
+        setSelectedSubstance(userSubstances[0] ?? defaultSubstance)
 
-      setPage(Page.Home)
+        setSoberUser(data.access_token)
+
+        closeLogin()
+
+        setPage(Page.Home)
+
+        const greeting = loggedInUser ? `, ${loggedInUser.name}` : ""
+
+        showNotification({
+          color: "var(--accent-green)",
+          icon: <IconLogin color="var(--text-primary)" size={20} />,
+          message: `Welcome back${greeting}!`,
+          title: "Logged In"
+        })
+      } else if (isRegister) {
+        const name = nameField.getValue().trim()
+
+        const data = await fetchClient(
+          {
+            body: { email, name, password } satisfies IRegister,
+            endpoint: Endpoint.Register,
+            method: HttpMethod.POST
+          } satisfies IFetchClientSettings,
+          JWTSchema
+        )
+
+        if (!data) {
+          showNotification({
+            color: "var(--accent-red)",
+            icon: <IconExclamationCircle color="var(--text-primary)" size={20} />,
+            message: "Could not create account.",
+            title: "Registration Failed"
+          })
+
+          return
+        }
+
+        const userKey = [Endpoint.User, data.access_token] as const
+        const substancesKey = [Endpoint.Substances, data.access_token] as const
+        await Promise.all([
+          updateCache(userKey, { email, name, user: data.access_token } satisfies IUser, { revalidate: false }),
+          updateCache(substancesKey, [] satisfies ISubstance[], { revalidate: false })
+        ])
+
+        setSelectedSubstance(defaultSubstance)
+
+        setSoberUser(data.access_token)
+
+        closeLogin()
+
+        setPage(Page.Home)
+
+        showNotification({
+          color: "var(--accent-green)",
+          icon: <IconCheck color="var(--text-primary)" size={20} />,
+          message: `Welcome, ${name}!`,
+          title: "Account Created"
+        })
+      } else if (isForgot) {
+        const ok = await fetchClient(
+          {
+            body: { email } satisfies IForgot,
+            endpoint: Endpoint.Forgot,
+            method: HttpMethod.POST
+          } satisfies IFetchClientSettings,
+          BooleanSchema
+        )
+
+        if (!ok) {
+          showNotification({
+            color: "var(--accent-red)",
+            icon: <IconExclamationCircle color="var(--text-primary)" size={20} />,
+            message: "Unable to send reset code. Please try again.",
+            title: "Request Failed"
+          })
+
+          return
+        }
+
+        showNotification({
+          color: "var(--accent-green)",
+          icon: <IconCheck color="var(--text-primary)" size={20} />,
+          message: `Code sent to ${email}.`,
+          title: "Verification Code Sent"
+        })
+
+        switchMode(Mode.Reset)
+      } else if (isReset) {
+        const code = codeField.getValue().trim()
+
+        const ok = await fetchClient(
+          {
+            body: { code, email, password } satisfies IReset,
+            endpoint: Endpoint.Reset,
+            method: HttpMethod.POST
+          } satisfies IFetchClientSettings,
+          BooleanSchema
+        )
+
+        if (!ok) {
+          showNotification({
+            color: "var(--accent-red)",
+            icon: <IconExclamationCircle color="var(--text-primary)" size={20} />,
+            message: "Invalid verification code.",
+            title: "Reset Failed"
+          })
+
+          return
+        }
+
+        showNotification({
+          color: "var(--accent-green)",
+          icon: <IconCheck color="var(--text-primary)" size={20} />,
+          message: "Password updated. You can now log in.",
+          title: "Password Reset"
+        })
+
+        switchMode(Mode.Login)
+      }
     } catch (e: unknown) {
-      setUserFromSoberUser()
-
-      error(e)
+      handleError(e)
     } finally {
       setLoggingIn(false)
     }
   }
 
-  const handleNameChangeKeyDown = async (e: KeyboardEvent<HTMLInputElement>): Promise<void> => {
-    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-      await handleNameConfirm()
+  const handleKeyDown = async (e: KeyboardEvent<HTMLInputElement>): Promise<void> => {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing && !isSubmitDisabled) {
+      await handleConfirm()
     }
   }
 
-  const setUserFromSoberUser = (): void => {
-    setUser(validUser ?? null)
-  }
-
-  const handleNameCancel = (): void => {
+  const handleClose = (): void => {
     if (loggingIn) {
       return
     }
@@ -345,12 +604,18 @@ export const App = (): JSX.Element => {
     if (openedLogin) {
       closeLogin()
     }
-
-    setUserFromSoberUser()
   }
 
-  const handleLogin = (): void => {
-    resetName()
+  const handleOpen = (): void => {
+    nameField.reset()
+
+    passField.reset()
+
+    emailField.reset()
+
+    codeField.reset()
+
+    setMode(Mode.Login)
 
     openLogin()
   }
@@ -360,26 +625,31 @@ export const App = (): JSX.Element => {
       return
     }
 
-    const user = getUser()
-    if (!user) {
-      return
-    }
-
     setLoggingOut(true)
 
     try {
-      // * NOTE: remove user from API cache
-      await fetchClient({
-        endpoint: Endpoint.Evict,
-        method: HttpMethod.DELETE,
-        user
-      } satisfies IFetchClientSettings)
+      if (validToken) {
+        await fetchClient({
+          endpoint: Endpoint.Evict,
+          method: HttpMethod.DELETE,
+          token: validToken
+        } satisfies IFetchClientSettings)
+      }
 
-      resetUserAndRefresh()
+      const salutation = user ? `, ${user.name}` : ""
+
+      showNotification({
+        color: "var(--accent-green)",
+        icon: <IconLogout color="var(--text-primary)" size={20} />,
+        message: `You are now logged out${salutation}.`,
+        title: "Logged Out"
+      })
+
+      await resetUserAndRefresh()
 
       closeLogout()
     } catch (e: unknown) {
-      error(e)
+      handleError(e)
     } finally {
       setLoggingOut(false)
     }
@@ -406,7 +676,7 @@ export const App = (): JSX.Element => {
   )
 
   const renderPage = (): JSX.Element => {
-    if (!validUser) {
+    if (!validToken) {
       return <StatePanel description="Please log in to continue." title="Not Logged In" />
     }
 
@@ -415,7 +685,7 @@ export const App = (): JSX.Element => {
       selectedSubstance,
       setSelectedSubstance,
       substances: substancesDisplay,
-      user: validUser
+      user: validToken
     } satisfies ISubstancesProps
 
     switch (page) {
@@ -464,17 +734,14 @@ export const App = (): JSX.Element => {
     }
   }
 
-  useSWR(validUser ? [Endpoint.User, validUser] : null, fetchUser, {
-    onError: (e: unknown): void => error(e)
-  })
-
   useEffect((): (() => void) | undefined => {
-    if (!validUser) {
+    if (!validToken) {
       return
     }
 
     const interval = setInterval((): void => {
-      const { date } = getSelectedSubstanceNow()
+      const { date } = getSelectedSubstance()
+
       if (date) {
         setDisplay(date)
       }
@@ -483,7 +750,7 @@ export const App = (): JSX.Element => {
     return (): void => {
       clearInterval(interval)
     }
-  }, [validUser, getSelectedSubstanceNow, setDisplay])
+  }, [validToken, getSelectedSubstance, setDisplay])
 
   useEffect((): void => {
     if (soberUser === INVALID_USER) {
@@ -491,71 +758,184 @@ export const App = (): JSX.Element => {
     }
   }, [resetSoberUser, soberUser])
 
+  const inputStyles = {
+    input: {
+      background: "var(--bg-login-input)",
+      borderColor: "var(--border-login-input)"
+    }
+  }
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: not needed
   useEffect((): void => {
     if (openedLogin) {
-      nameField.validate().catch(error)
+      nameField.validate().catch(handleError)
+
+      emailField.validate().catch(handleError)
+
+      passField.validate().catch(handleError)
+
+      codeField.validate().catch(handleError)
     }
   }, [openedLogin])
 
+  const labels = {
+    [Mode.Forgot]: "Send Code",
+    [Mode.Login]: "Log In",
+    [Mode.Register]: "Register",
+    [Mode.Reset]: "Reset Password"
+  } as const
+
+  const label = labels[mode]
+
   return (
     <>
-      <Modal
-        closeOnClickOutside={!loggingIn}
-        closeOnEscape={!loggingIn}
-        onClose={handleNameCancel}
-        opened={openedLogin}>
-        <Stack align="center" gap="xl" p="md">
+      <Modal closeOnClickOutside={!loggingIn} closeOnEscape={!loggingIn} onClose={handleClose} opened={openedLogin}>
+        <Stack align="center" gap="lg">
           <Logo />
-          <Tooltip label="Name">
+          {isRegister && (
+            <Tooltip label="Name">
+              <TextInput
+                {...nameField.getInputProps()}
+                data-autofocus={true}
+                disabled={loggingIn}
+                leftSection={<IconUser size={20} />}
+                maxLength={MAX_LEN_STR}
+                onKeyDown={handleKeyDown}
+                placeholder="Enter name…"
+                required={true}
+                styles={inputStyles}
+                w="100%"
+              />
+            </Tooltip>
+          )}
+          <Tooltip label="Email">
             <TextInput
-              {...nameField.getInputProps()}
-              data-autofocus={true}
-              leftSection={<IconUser size={16} />}
-              maxLength={MAX_LEN_STR}
-              onKeyDown={handleNameChangeKeyDown}
-              placeholder="Enter name…"
+              {...emailField.getInputProps()}
+              autoComplete="email"
+              data-autofocus={!(isRegister || isReset)}
+              disabled={loggingIn || isReset}
+              leftSection={<IconMail size={20} />}
+              maxLength={MAX_LEN_EMAIL}
+              onKeyDown={handleKeyDown}
+              placeholder="Enter email…"
               required={true}
-              styles={{
-                input: {
-                  background: "var(--bg-login-input)",
-                  borderColor: "var(--border-login-input)"
-                }
-              }}
+              styles={inputStyles}
+              w="100%"
             />
           </Tooltip>
-          <Tooltip label="Log In">
-            <Button
-              bd={0}
-              bg="var(--gradient-primary)"
-              c="var(--text-dark)"
-              disabled={loggingIn || Boolean(nameField.error) || nameField.getValue().trim().length === 0}
-              fullWidth={true}
-              fw="bold"
-              loading={loggingIn}
-              onClick={handleNameConfirm}
-              size="sm"
-              styles={{
-                root: {
-                  boxShadow: "var(--shadow-login-button)"
-                }
-              }}>
-              Log In
-            </Button>
-          </Tooltip>
+          {isReset && (
+            <Stack align="center" gap="sm" w="100%">
+              <PinInput
+                {...codeField.getInputProps()}
+                autoFocus={true}
+                disabled={loggingIn}
+                error={Boolean(codeField.error)}
+                length={OTP_LEN}
+                oneTimeCode={true}
+                onKeyDown={handleKeyDown}
+                type="number"
+              />
+              {typeof codeField.error === "string" && <Input.Error>{codeField.error}</Input.Error>}
+            </Stack>
+          )}
+          {!isForgot && (
+            <Tooltip label={isReset ? "New Password" : "Password"}>
+              <PasswordInput
+                {...passField.getInputProps()}
+                autoComplete={isLogin ? "current-password" : "new-password"}
+                disabled={loggingIn}
+                leftSection={<IconLock size={20} />}
+                maxLength={MAX_LEN_STR}
+                onKeyDown={handleKeyDown}
+                placeholder={isReset ? "Enter new password…" : "Enter password…"}
+                required={true}
+                styles={inputStyles}
+                w="100%"
+              />
+            </Tooltip>
+          )}
+          <Group justify="space-between" w="90%">
+            {isLogin ? (
+              <>
+                <Tooltip label="Forgot Password">
+                  <Anchor
+                    c="var(--text-muted)"
+                    component="button"
+                    disabled={loggingIn}
+                    fz="sm"
+                    onClick={(): void => switchMode(Mode.Forgot)}
+                    type="button">
+                    Forgot Password?
+                  </Anchor>
+                </Tooltip>
+                <Tooltip label="Register">
+                  <Anchor
+                    c="var(--text-muted)"
+                    component="button"
+                    disabled={loggingIn}
+                    fz="sm"
+                    onClick={(): void => switchMode(Mode.Register)}
+                    type="button">
+                    Register
+                  </Anchor>
+                </Tooltip>
+              </>
+            ) : (
+              <Tooltip label="Back">
+                <Anchor
+                  c="var(--text-muted)"
+                  component="button"
+                  disabled={loggingIn}
+                  fz="sm"
+                  onClick={(): void => switchMode(Mode.Login)}
+                  type="button">
+                  <Group gap={4}>
+                    <IconArrowLeft size={20} />
+                    <span>Back to Login</span>
+                  </Group>
+                </Anchor>
+              </Tooltip>
+            )}
+          </Group>
+          <Group justify="flex-end" w="100%">
+            <Tooltip label="Cancel">
+              <Button
+                c="var(--text-primary)"
+                disabled={loggingIn}
+                leftSection={<IconX size={20} />}
+                onClick={handleClose}
+                style={{
+                  borderColor: "var(--accent-red)"
+                }}
+                variant="outline">
+                Cancel
+              </Button>
+            </Tooltip>
+            <Tooltip label={label}>
+              <Button
+                bg="var(--gradient-primary)"
+                c="var(--text-dark)"
+                disabled={isSubmitDisabled}
+                leftSection={isRegister ? <IconUserPlus size={20} /> : <IconLogin size={20} />}
+                loading={loggingIn}
+                onClick={handleConfirm}>
+                {label}
+              </Button>
+            </Tooltip>
+          </Group>
         </Stack>
       </Modal>
       <Modal closeOnClickOutside={!loggingOut} closeOnEscape={!loggingOut} onClose={closeLogout} opened={openedLogout}>
-        <FocusTrap.InitialFocus />
         <Stack>
           <Text c="var(--text-primary)" fw="bold" size="xl">
             Log out
           </Text>
           <Text c="var(--accent-red)">Are you sure you want to log out?</Text>
-          <Group justify="flex-end" mt="sm">
+          <Group justify="flex-end">
             <Tooltip label="Cancel">
               <Button
                 c="var(--text-primary)"
+                data-autofocus={true}
                 disabled={loggingOut}
                 leftSection={<IconX size={20} />}
                 onClick={closeLogout}
@@ -581,16 +961,13 @@ export const App = (): JSX.Element => {
         </Stack>
       </Modal>
       <AppShell
-        header={{
-          height: 60
-        }}
+        footer={{ height: 28 }}
+        header={{ height: 60 }}
         layout="alt"
         navbar={{
           breakpoint: "sm",
-          width: 260,
-          collapsed: {
-            mobile: !openedNav
-          }
+          collapsed: { mobile: !openedNav },
+          width: 260
         }}
         padding={0}>
         <AppShell.Navbar
@@ -605,7 +982,7 @@ export const App = (): JSX.Element => {
               {navItems.map((item: INav<Page>): JSX.Element => {
                 const Icon = item.icon
                 const isActive = page === item.value
-                const isHidden = item.value !== Page.Home && (!validUser || (substances?.length ?? 0) === 0)
+                const isHidden = item.value !== Page.Home && (!validToken || (substances?.length ?? 0) === 0)
 
                 return (
                   <Tooltip key={item.value} label={item.label}>
@@ -656,13 +1033,13 @@ export const App = (): JSX.Element => {
               <Burger color="var(--text-primary)" hiddenFrom="sm" onClick={toggleNav} opened={openedNav} size="sm" />
             </Group>
             <Group>
-              {validUser ? (
+              {validToken ? (
                 <Tooltip label="Log Out">
-                  <UserAvatar name={validUser} onClick={openLogout} />
+                  <UserAvatar name={user?.name ?? "User"} onClick={openLogout} />
                 </Tooltip>
               ) : (
                 <Tooltip label="Log In">
-                  <Avatar color="var(--text-secondary)" data-testid="login" onClick={handleLogin} size={32}>
+                  <Avatar color="var(--text-secondary)" data-testid="login" onClick={handleOpen} size={32}>
                     <IconUser size={24} />
                   </Avatar>
                 </Tooltip>
@@ -670,19 +1047,29 @@ export const App = (): JSX.Element => {
             </Group>
           </Group>
         </AppShell.Header>
-        <AppShell.Main bg="var(--bg-primary)" c="var(--text-primary)" mb="md" mih="100vh">
-          <Box
+        <AppShell.Main
+          bg="var(--bg-primary)"
+          c="var(--text-primary)"
+          display="flex"
+          style={{ flexDirection: "column" }}>
+          <Stack
+            flex={1}
             maw={1800}
             mx="auto"
-            p={{
+            pb="sm"
+            pt={{
               base: "md",
               md: "xl"
-            }}>
-            <Stack>
-              <Banner page={page} />
-              {renderPage()}
-            </Stack>
-          </Box>
+            }}
+            px={{
+              base: "md",
+              md: "xl"
+            }}
+            w="100%">
+            <Banner page={page} />
+            {renderPage()}
+            {Boolean(validToken) && <Quote />}
+          </Stack>
         </AppShell.Main>
         <AppShell.Footer
           bg="var(--bg-secondary)"

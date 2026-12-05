@@ -22,7 +22,7 @@ import { type ICost } from "../../../src/utils/interfaces/ICost.ts"
 import { defaultValues, type IDisplayStats } from "../../../src/utils/interfaces/IDisplay.ts"
 import { type ISubstance, SubstanceSchema } from "../../../src/utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../../../src/utils/interfaces/ISubstancesProps.ts"
-import { DATETIME_FORMAT, DateTimeSchema } from "../../../src/utils/schemas.ts"
+import { DATETIME_FORMAT, DATETIME_MANTINE, DateTimeSchema, StatsType } from "../../../src/utils/schemas.ts"
 import { getSubstance, toDisplay } from "../utils/helpers.ts"
 
 type MockComponent = Record<string, unknown>
@@ -53,11 +53,11 @@ mock.module(
   })
 )
 
-const date = dayjs(fake.date.past()).format(DATETIME_FORMAT.replace(".SSS", ""))
+const date = dayjs(fake.date.past()).format(DATETIME_MANTINE)
 
 interface IDateTimePickerMockProps {
   disabled?: boolean
-  onChange?: (value: string) => void
+  onChange?: (value: Nullable<string>) => void
   timePickerProps?: {
     leftSection?: JSX.Element
   }
@@ -67,6 +67,13 @@ const DateTimePicker = ({ disabled, onChange, timePickerProps, value }: IDateTim
   <div data-testid="date-time-picker">
     <button disabled={disabled} type="button">
       {value ? dayjs(value).format(DATETIME_FORMAT) : ""}
+    </button>
+    <button
+      onClick={(): void => {
+        onChange?.(null)
+      }}
+      type="button">
+      Trigger Null Date
     </button>
     <button
       onClick={(): void => {
@@ -87,7 +94,7 @@ const DateTimePicker = ({ disabled, onChange, timePickerProps, value }: IDateTim
         onChange?.(
           dayjs(value)
             .hour((dayjs(value).hour() + 1) % 24)
-            .format(DATETIME_FORMAT)
+            .format(DATETIME_MANTINE)
         )
       }}
       type="button">
@@ -171,14 +178,15 @@ beforeEach((): void => {
     date: pastDate.format(DATETIME_FORMAT),
     showCoin: true,
     showCost: true,
-    showTime: true
+    showTime: true,
+    statsType: StatsType.Alcohol
   })
 
   fetchResponse = substance
 
   lastRequest = null
 
-  currentUser = fake.person.firstName()
+  currentUser = fake.internet.jwt()
 
   setSelectedSubstance = mock((): undefined => undefined)
 
@@ -253,14 +261,22 @@ describe("Home", (): void => {
     expect(screen.queryByText("ESTIMATED SAVINGS")).toBeNull()
   })
 
-  test("displays coin button when showCoin is true and months > 0", (): void => {
+  test("displays coin button when alcohol, showCoin is true, and months > 0", (): void => {
     renderHome()
 
     expect(screen.getByTestId("coin")).toBeInTheDocument()
   })
 
+  test("hides coin button when statsType is not alcohol", (): void => {
+    renderHome({
+      selectedSubstance: getSubstance({ showCoin: true, statsType: StatsType.Smoking })
+    })
+
+    expect(screen.queryByTestId("coin")).toBeNull()
+  })
+
   test("hides coin button when showCoin is false", (): void => {
-    renderHome({ selectedSubstance: getSubstance({ showCoin: false }) })
+    renderHome({ selectedSubstance: getSubstance({ showCoin: false, statsType: StatsType.Alcohol }) })
 
     expect(screen.queryByTestId("coin")).toBeNull()
   })
@@ -288,9 +304,10 @@ describe("Home", (): void => {
   }
 
   test("changes date", async (): Promise<void> => {
+    const expectedDate = validate(dayjs(date).format(DATETIME_FORMAT), DateTimeSchema)
     const updated: ISubstance = {
       ...substance,
-      date
+      date: dayjs(date).format(DATETIME_FORMAT)
     }
 
     fetchResponse = updated
@@ -307,10 +324,11 @@ describe("Home", (): void => {
 
     expect(lastRequest?.url).toContain(`/api/${Endpoint.UpdateSubstance}/${substance.id}`)
     expect(lastRequest?.method).toBe(HttpMethod.PUT)
-    expect(await lastRequest?.json()).toStrictEqual(expect.objectContaining({ date }))
+    expect(await lastRequest?.json()).toStrictEqual(expect.objectContaining({ date: expectedDate }))
 
     await waitFor((): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
+      expect(hideNotificationMock).toHaveBeenCalledWith("setDate")
       expect(hideNotificationMock).toHaveBeenCalledWith("update")
       expect(showNotificationMock).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -325,7 +343,7 @@ describe("Home", (): void => {
   test("unchecks set time", async (): Promise<void> => {
     const updated: ISubstance = {
       ...substance,
-      date: dayjs(substance.date).startOf("day").format(DATETIME_FORMAT.replace("hh", "HH")),
+      date: dayjs(substance.date).startOf("day").format(DATETIME_FORMAT),
       showTime: false
     }
 
@@ -364,10 +382,6 @@ describe("Home", (): void => {
         showTime: false
       })
     )
-
-    await waitFor((): void => {
-      expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
-    })
   })
 
   test("checks set time", async (): Promise<void> => {
@@ -415,10 +429,6 @@ describe("Home", (): void => {
         showTime: true
       })
     )
-
-    await waitFor((): void => {
-      expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
-    })
   })
 
   test("does not update substance when user is null", async (): Promise<void> => {
@@ -432,11 +442,12 @@ describe("Home", (): void => {
     expect(setSelectedSubstance).not.toHaveBeenCalled()
   })
 
-  test("does not update substance when date validation fails", async (): Promise<void> => {
+  test("does not update substance when date validation fails or is null", async (): Promise<void> => {
     renderHome()
 
     const user = userEvent.setup()
 
+    await user.click(screen.getByRole("button", { name: "Trigger Null Date" }))
     await user.click(screen.getByRole("button", { name: "Trigger Invalid Date" }))
 
     expect(fetch).not.toHaveBeenCalled()

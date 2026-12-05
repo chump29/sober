@@ -12,9 +12,12 @@ describe("Logo", (): void => {
   test("displays logo and title", (): void => {
     const [firstWord, secondWord] = env.TITLE.split(" ", 2)
 
-    render(<Logo />, { wrapper: MantineProvider })
+    const { container } = render(<Logo />, { wrapper: MantineProvider })
 
-    expect(screen.getByRole("img")).toHaveAttribute("src", "/sober.webp")
+    const logo = container.querySelector("img")
+
+    expect(logo).not.toBeNull()
+    expect(logo?.getAttribute("src")).toBe("/sober.webp")
 
     if (!(firstWord && secondWord)) {
       throw new Error("Invalid title")

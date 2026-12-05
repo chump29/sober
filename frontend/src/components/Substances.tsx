@@ -16,14 +16,14 @@ import { useField } from "@mantine/form"
 import { useDisclosure, useLongPress, useMediaQuery } from "@mantine/hooks"
 import { hideNotification, showNotification } from "@mantine/notifications"
 
-import { error, info } from "@postfmly/logger"
+import { info } from "@postfmly/logger"
 import { type Nullable } from "@postfmly/types"
 
 import { titleCase } from "title-case"
 
 import { env } from "../env.ts"
 import { useAddSubstance, useDeleteSubstance, useUpdateSubstance } from "../hooks/mutate.ts"
-import { MAX_SUBSTANCES } from "../utils/index.ts"
+import { handleError, MAX_SUBSTANCES } from "../utils/index.ts"
 import { defaultSubstance, type ISubstance } from "../utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../utils/interfaces/ISubstancesProps.ts"
 import { MAX_LEN_STR } from "../utils/schemas.ts"
@@ -51,7 +51,7 @@ export const Substances = ({
 
   const isSubmitting = isAdding || isUpdating
 
-  const [isRenaming, setIsRenaming] = useState(false)
+  const [isRenaming, setIsRenaming] = useState<boolean>(false)
 
   const substanceNameField = useField<string>({
     initialValue: "",
@@ -85,7 +85,7 @@ export const Substances = ({
         title: "Add Substance Failed"
       })
 
-      error(message)
+      handleError(message)
 
       return false
     }
@@ -97,7 +97,7 @@ export const Substances = ({
       color: "var(--accent-green)",
       icon: <IconCheck color="var(--text-primary)" size={20} />,
       id: "update",
-      message: `${name} added`,
+      message: `${name} added.`,
       title: "Substance Added"
     })
 
@@ -109,7 +109,7 @@ export const Substances = ({
       color: "var(--accent-purple)",
       icon: <IconExclamationCircle color="var(--text-primary)" size={20} />,
       id: "setDate",
-      message: `Choose your sober date for ${name}`,
+      message: `Choose your sober date for ${name}.`,
       title: "Set Sober Date"
     })
 
@@ -161,7 +161,7 @@ export const Substances = ({
         title: "Rename Substance Failed"
       })
 
-      error(message)
+      handleError(message)
 
       return
     }
@@ -171,7 +171,7 @@ export const Substances = ({
       color: "var(--accent-green)",
       icon: <IconCheck color="var(--text-primary)" size={20} />,
       id: "update",
-      message: `${oldName} renamed to ${name}`,
+      message: `${oldName} renamed to ${name}.`,
       title: "Rename Substance"
     })
 
@@ -207,7 +207,7 @@ export const Substances = ({
       }
 
       if (!canAddSubstance()) {
-        error(`Maximum of ${MAX_SUBSTANCES} substances reached`)
+        handleError(`Maximum of ${MAX_SUBSTANCES} substances reached`)
 
         return
       }
@@ -223,7 +223,7 @@ export const Substances = ({
         info(`Added substance: ${name}`)
       }
     } catch (e: unknown) {
-      error(`Could not add ${name}`, e)
+      handleError(new Error(`Could not add ${name}`, { cause: e }))
     }
   }
 
@@ -261,7 +261,7 @@ export const Substances = ({
         title: "Remove Failed"
       })
 
-      error(message)
+      handleError(message)
 
       return
     }
@@ -279,7 +279,7 @@ export const Substances = ({
       color: "var(--accent-green)",
       icon: <IconCheck color="var(--text-primary)" size={20} />,
       id: "update",
-      message: `${name} removed`,
+      message: `${name} removed.`,
       title: "Remove Substance"
     })
 
@@ -312,7 +312,7 @@ export const Substances = ({
 
     openAdd()
 
-    substanceNameField.validate().catch(error)
+    substanceNameField.validate().catch(handleError)
   }
 
   const handleRename = (): void => {
@@ -399,6 +399,7 @@ export const Substances = ({
             <Tooltip label="Cancel">
               <Button
                 c="var(--text-primary)"
+                data-autofocus={true}
                 disabled={isRemoving}
                 leftSection={<IconX size={20} />}
                 onClick={closeRemove}

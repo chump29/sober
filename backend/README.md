@@ -4,14 +4,14 @@
 
 ---
 
-![FastAPI](https://img.shields.io/badge/FastAPI->=0.165.0-informational?style=plastic&logo=fastapi "FastAPI") &nbsp;
+![FastAPI](https://img.shields.io/badge/FastAPI->=0.165.2-informational?style=plastic&logo=fastapi "FastAPI") &nbsp;
 ![Peewee](https://img.shields.io/badge/Peewee->=4.5.3-informational?style=plastic "Peewee") &nbsp;
 ![Pydantic](https://img.shields.io/badge/Pydantic->=2.14.4-informational?style=plastic&logo=pydantic "Pydantic") &nbsp;
 ![SQLite](https://img.shields.io/badge/SQLite-3.53.4-informational?style=plastic&logo=sqlite "SQLite") &nbsp;
-![ty](https://img.shields.io/badge/ty->=1.0.0-informational?style=plastic&logo=ty "ty") &nbsp;
-![uv](https://img.shields.io/badge/uv-0.13.11-informational?style=plastic&logo=uv "uv")
+![ty](https://img.shields.io/badge/ty->=1.2.0-informational?style=plastic&logo=ty "ty") &nbsp;
+![uv](https://img.shields.io/badge/uv-0.13.13-informational?style=plastic&logo=uv "uv")
 
-![Coverage](https://img.shields.io/badge/Coverage-85.77%25-success?style=plastic "Coverage")
+![Coverage](https://img.shields.io/badge/Coverage-91.45%25-success?style=plastic "Coverage")
 
 ---
 
@@ -21,31 +21,32 @@
 
 ```mermaid
 flowchart LR
+api["`/api`"]
 port@{shape: brace, label: "&nbsp; FastAPI exposes port 5560"}
-api[["`/api`"]]
-get_substances[["`/substances`"]]
-add_substance[["`/add`"]]
-delete_substance[["`/delete/*{pk}*`"]]
-get_substance[["`/get/*{pk}*<sup>1</sup>`"]]
-update_substance[["`/update`"]]
-get_user[["`/user`"]]
-delete_user[["`/delete<sup>1</sup>`"]]
-evict_user[["`/evict<sup>1</sup>`"]]
-get_cache_stats[["`/cache<sup>1</sup>`"]]
-clear_cache_stats[["`/clear<sup>1</sup>`"]]
-get_version[["`/version`"]]
-api-->get_substances
-get_substances-->add_substance
-get_substances-->delete_substance
-get_substances-->get_substance
-get_substances-->update_substance
-api-->get_user
-get_user-->delete_user
-get_user-->evict_user
-get_cache_stats-->clear_cache_stats
+substances[["`/substances`"]]
+add[["`/add`"]]
+delete[["`/delete/*{pk}*`"]]
+update[["`/update`"]]
+auth["`/auth`"]
+forgot[["`/forgot`"]]
+login[["`/login`"]]
+register[["`/register`"]]
+reset[["`/reset`"]]
+user[["`/user`"]]
+evict[["`/evict`"]]
+version[["`/version`"]]
+api-->substances
+substances-->add
+substances-->delete
+substances-->update
+api-->auth
+auth-->forgot
+auth-->login
+auth-->register
+auth-->reset
+api-->user
+user-->evict
 ```
-
-###### <sup>1</sup> Not called by UI
 
 ---
 

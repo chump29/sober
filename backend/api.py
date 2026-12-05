@@ -6,21 +6,31 @@
 
 from contextlib import asynccontextmanager
 from decimal import Decimal
+from email.headerregistry import Address
+from email.message import EmailMessage
 from enum import CONTINUOUS, UNIQUE, IntEnum, auto, verify
-from os import path
+from hashlib import sha256
+from hmac import compare_digest, new as hmac_new
+from html import escape
+from os import urandom
 from pathlib import Path
-from re import compile as re_compile, fullmatch
+from secrets import randbelow
+from string import Template
 from threading import RLock
-from typing import TYPE_CHECKING, Annotated, Final, NoReturn, cast, final
+from typing import TYPE_CHECKING, Annotated, Final, NoReturn, TypedDict, final
+from uuid import uuid4
 
+from aiosmtplib import send
 from anyio import to_thread
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
 from cachetools import LRUCache, cached
-from cachetools.keys import hashkey
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path as FastAPIPath, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from guard import SecurityConfig
 from guard.middleware import SecurityMiddleware
-from jwt import InvalidTokenError, decode
+from jwt import InvalidTokenError, decode, encode
+from mjml import mjml_to_html
 from nh3 import clean
 from peewee import (
     AutoField,
@@ -29,6 +39,7 @@ from peewee import (
     DecimalField,
     ForeignKeyField,
     IntegerField,
+    IntegrityError,
     Model as DatabaseModel,
     SqliteDatabase,
 )
@@ -37,45 +48,47 @@ from playhouse.sqlite_ext import ISODateTimeField  # ty: ignore[missing-module-m
 from pluralizer import Pluralizer
 from pydantic import (
     AwareDatetime,
-    BaseModel as ValidationModel,
     ConfigDict,
+    EmailStr,
     Field,
     PlainSerializer,
+    SecretStr,
     StrictInt,
     StrictStr,
     TypeAdapter,
     ValidationError,
     field_validator,
 )
+from pydantic.main import BaseModel as DTOModel
 from rich.console import Console
 from rich.traceback import install as catch_exceptions
 from secure import ContentSecurityPolicy, Secure
 from secure.middleware import SecureASGIMiddleware
 from semver import Version
 from uvicorn import run
-from whenever import OffsetDateTime, ZonedDateTime
-from xxhash import xxh3_64_hexdigest as hashed
+from whenever import Instant, OffsetDateTime, ZonedDateTime
 
 from env import MAX_PORT, MIN_PORT, env
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator
+    from collections.abc import AsyncGenerator, Mapping
     from datetime import datetime
-    from re import Pattern
 
-    from cachetools import CacheInfo, _cached_wrapper_info
+_CONSOLE: Final[Console] = Console()
 
-CONSOLE: Final[Console] = Console()
 catch_exceptions()
 
-DB_STR: Final[str] = "./" + path.normpath(f"{env.SOBER_DB_PATH}/{env.SOBER_DB_FILE}")
+_DIR: Final[Path] = env.DB_PATH.resolve()
 
-if not DB_STR.startswith(env.SOBER_DB_PATH):
+_DB_PATH: Final[Path] = (_DIR / env.DB_FILE).resolve()
+
+if not _DB_PATH.is_relative_to(_DIR):
     MSG: Final[str] = "Invalid DB path"
+
     raise ValueError(MSG)
 
 DB: Final[SqliteDatabase] = SqliteDatabase(
-    DB_STR,
+    database=str(_DB_PATH),
     pragmas={
         "busy_timeout": 3000,
         "foreign_keys": True,
@@ -85,23 +98,13 @@ DB: Final[SqliteDatabase] = SqliteDatabase(
 )
 
 
-MAX_LEN_HASH: Final[int] = 16
-MAX_LEN_NAME: Final[int] = 64
-
-pluralizer: Final[Pluralizer] = Pluralizer()
-
-
-def _shorten(user: str) -> str:
-    """Return shortened SHA-256 string"""
-    return user[:7]
-
-
-class BaseModel(DatabaseModel):
+class DBModel(DatabaseModel):
     """Base database model"""
 
     class Meta:
         """Metadata"""
 
+        abstract = True
         database: SqliteDatabase = DB
 
 
@@ -140,17 +143,36 @@ def _format_datetime(date_time: datetime) -> str:
     return dt.format("MM/DD/YY '@' HH:mm:ss")
 
 
+def _shorten(user: str) -> str:
+    """Shorten UUID"""
+    return user[:7]
+
+
+_MAX_LEN_STR: Final[int] = 64
+
+_MAX_LEN_EMAIL: Final[int] = 254
+
+_MAX_LEN_UUID: Final[int] = 36
+
+
 @final
-class User(BaseModel):
+class User(DBModel):
     """User database model"""
 
     created = ISODateTimeField(default=_get_datetime_now)
+    email = CharField(max_length=_MAX_LEN_EMAIL, unique=True)
     id = AutoField()
-    user = CharField(max_length=MAX_LEN_HASH, unique=True)
+    name = CharField(max_length=_MAX_LEN_STR)
+    password = CharField()
+    # * NOTE: using CharField instead of UUID for convenience
+    user = CharField(max_length=_MAX_LEN_UUID, default=lambda: str(uuid4()), unique=True)
 
     def __str__(self: User) -> str:
         """Show User data as string"""
-        return f"user={_shorten(str(self.user))}, created={_format_datetime(self.created)}"
+        return (
+            f"name={self.name}, email={self.email}, user={_shorten(self.user)}, "
+            f"created={_format_datetime(self.created)}"
+        )
 
     def __repr__(self: User) -> str:
         """Show User data as string representation"""
@@ -169,7 +191,7 @@ class DecimalFieldToDecimal(DecimalField):
 
 
 @final
-class Substance(BaseModel):
+class Substance(DBModel):
     """Substance database model"""
 
     cost = DecimalFieldToDecimal(auto_round=True, decimal_places=2, default=Decimal)
@@ -177,23 +199,30 @@ class Substance(BaseModel):
     created_at = ISODateTimeField(default=_get_datetime_now)
     date = ISODateTimeField(default=_get_datetime_now)
     id = AutoField()
-    name = CharField(max_length=MAX_LEN_NAME)
+    name = CharField(max_length=_MAX_LEN_STR)
     show_coin = BooleanField(default=False)
     show_cost = BooleanField(default=False)
     show_decimals = BooleanField(default=True)
     show_time = BooleanField(default=True)
     stats_type = IntegerField(default=StatsType.NONE.value)
     updated_at = ISODateTimeField(default=_get_datetime_now)
-    user = ForeignKeyField(User, backref="substances", field=User.user, on_delete="CASCADE")
+    user_id = ForeignKeyField(
+        backref="substances",
+        column_name="user_id",
+        field=User.user,
+        model=User,
+        on_delete="CASCADE",
+    )
 
     def __str__(self: Substance) -> str:
         """Show Substance data as string"""
         return (
-            f"name={self.name}, "
+            f"name={self.name}, user={_shorten(self.__data__['user_id'])}, "
             f"created_at={_format_datetime(self.created_at)}, updated_at={_format_datetime(self.updated_at)}, "
             f"date={_format_datetime(self.date)}, "
             f"show_coin={self.show_coin}, show_cost={self.show_cost}, show_decimals={self.show_decimals}, "
-            f"show_time={self.show_time}, cost={self.cost}, cost_type={CostType(self.cost_type)}, stats_type={StatsType(self.stats_type)}"  # pylint: disable=line-too-long # noqa: E501
+            f"show_time={self.show_time}, cost={self.cost}, cost_type={CostType(self.cost_type)}, "
+            f"stats_type={StatsType(self.stats_type)}"
         )
 
     def __repr__(self: Substance) -> str:
@@ -201,16 +230,85 @@ class Substance(BaseModel):
         return str(self)
 
 
-Substance.add_index(Substance.user, Substance.name, unique=True)
+Substance.add_index(
+    Substance.user_id,
+    Substance.name,
+    unique=True,
+)
 
 
-class BaseValidation(ValidationModel):
+@final
+class OTP(DBModel):
+    """OTP database model"""
+
+    attempts = IntegerField(default=0)
+    hash = CharField(max_length=_MAX_LEN_STR)
+    expires = ISODateTimeField()
+    id = AutoField()
+    user_id = ForeignKeyField(
+        backref="otp",
+        column_name="user_id",
+        field=User.user,
+        model=User,
+        on_delete="CASCADE",
+        unique=True,
+    )
+
+    def __str__(self: OTP) -> str:
+        """Show OTP data as string"""
+        return (
+            f"attempts={self.attempts}, hash={_shorten(self.hash)}, "
+            f"expires={_format_datetime(self.expires)}, user={_shorten(self.__data__['user_id'])}"
+        )
+
+    def __repr__(self: OTP) -> str:
+        """Show OTP data as string representation"""
+        return str(self)
+
+
+class BaseValidation(DTOModel):
     """Base domain model"""
 
-    model_config = ConfigDict(extra="ignore", validate_by_name=True, frozen=True)
+    model_config = ConfigDict(
+        extra="ignore",
+        frozen=True,
+        validate_by_name=True,
+    )
+
+
+@final
+class UserDTO(BaseValidation):
+    """User domain model"""
+
+    email: EmailStr
+    name: StrictStr = Field(max_length=_MAX_LEN_STR)
+    user: StrictStr = Field(max_length=_MAX_LEN_UUID)
+
+    def __str__(self: UserDTO) -> str:
+        """Show UserDTO data as string"""
+        return f"email={self.email}, name={self.name}, user={_shorten(self.user)}"
+
+    def __repr__(self: UserDTO) -> str:
+        """Show UserDTO data as string representation"""
+        return str(self)
 
 
 type DecimalToFloat = Annotated[Decimal, PlainSerializer(float, return_type=float)]
+
+
+def sanitize(name: str) -> str:
+    """Sanitize name"""
+    return clean(name, tags=set()).replace("&amp;", "&").strip()
+
+
+def _log(msg: str, info: str | None = None) -> None:
+    """Log to console"""
+    if not env.DEBUG:
+        return
+
+    s: Final[str] = f"[bold green]{msg}[/bold green]"
+
+    _CONSOLE.log(s if not info else f"{s}: [cyan]{info}[/cyan]")
 
 
 @final
@@ -221,7 +319,7 @@ class SubstanceDTO(BaseValidation):
     cost_type: StrictInt = Field(alias="costType", gt=0, le=len(CostType))
     date: AwareDatetime
     id: StrictInt | None = Field(gt=0, default=None)
-    name: StrictStr = Field(max_length=MAX_LEN_NAME)
+    name: StrictStr = Field(max_length=_MAX_LEN_STR)
     show_coin: bool = Field(alias="showCoin")
     show_cost: bool = Field(alias="showCost")
     show_decimals: bool = Field(alias="showDecimals")
@@ -232,7 +330,7 @@ class SubstanceDTO(BaseValidation):
     @classmethod
     def sanitize_name(cls: type[SubstanceDTO], name: str) -> str:
         """Sanitize name"""
-        return clean(name, tags=set()).replace("&amp;", "&")
+        return sanitize(name)
 
     @field_validator("date")  # must be first decorator
     @classmethod
@@ -240,6 +338,9 @@ class SubstanceDTO(BaseValidation):
         """Check date"""
         if date > _get_datetime_now():
             msg: Final[str] = "Date cannot be in the future"
+
+            _log(msg, _format_datetime(date))
+
             raise ValueError(msg)
 
         return date
@@ -249,7 +350,8 @@ class SubstanceDTO(BaseValidation):
         return (
             f"name={self.name}, date={self.date}, "
             f"showCoin={self.show_coin}, showCost={self.show_cost}, showDecimals={self.show_decimals}, "
-            f"showTime={self.show_time}, cost={self.cost}, costType={CostType(self.cost_type).name.title()}, statsType={StatsType(self.stats_type).name.title()}"  # pylint: disable=line-too-long # noqa: E501
+            f"showTime={self.show_time}, cost={self.cost}, costType={CostType(self.cost_type).name.title()}, "
+            f"statsType={StatsType(self.stats_type).name.title()}"
         )
 
     def __repr__(self: SubstanceDTO) -> str:
@@ -257,27 +359,92 @@ class SubstanceDTO(BaseValidation):
         return str(self)
 
 
-def log(msg: str, info: str = "") -> None:
-    """Log to console"""
-    s: Final[str] = f"[bold green]{msg}[/bold green]"
-    CONSOLE.log(s if not info else f"{s}: [cyan]{info}[/cyan]")
+_MIN_LEN_STR: Final[int] = 8
 
 
-if not Path(env.SOBER_DB_PATH).resolve().exists():
-    if env.SOBER_DEBUG:
-        CONSOLE.print("📂 Creating path", env.SOBER_DB_PATH)
+class LoginData(BaseValidation):
+    """Login data"""
 
-    Path(env.SOBER_DB_PATH).mkdir(parents=True)
+    email: EmailStr
+    password: SecretStr = Field(min_length=_MIN_LEN_STR, max_length=_MAX_LEN_STR)
 
-if not Path(DB_STR).resolve().exists():
-    if env.SOBER_DEBUG:
-        CONSOLE.print("🛢️  Creating database", env.SOBER_DB_FILE)
+    def __str__(self: LoginData) -> str:
+        """Show LoginData data as string"""
+        return f"email={self.email}"
 
-    User.create_table()
+    def __repr__(self: LoginData) -> str:
+        """Show LoginData data as string representation"""
+        return str(self)
 
-    Substance.create_table()
-elif env.SOBER_DEBUG:
-    CONSOLE.print("🛢️  Using database", DB_STR)
+
+@final
+class RegisterData(LoginData):
+    """Registration data"""
+
+    name: StrictStr = Field(min_length=1, max_length=_MAX_LEN_STR)
+
+    @field_validator("name", mode="before")  # must be first decorator
+    @classmethod
+    def sanitize_name(cls: type[RegisterData], name: str) -> str:
+        """Sanitize display name"""
+        return sanitize(name)
+
+    def __str__(self: RegisterData) -> str:
+        """Show RegisterData data as string"""
+        return f"{super().__str__()}, name={self.name}"
+
+    def __repr__(self: RegisterData) -> str:
+        """Show RegisterData data as string representation"""
+        return str(self)
+
+
+@final
+class JWTResponse(BaseValidation):
+    """JWT Response"""
+
+    access_token: StrictStr = Field(min_length=1)
+    token_type: StrictStr = Field(default="Bearer")
+
+    def __str__(self: JWTResponse) -> str:
+        """Show JWTResponse data as string"""
+        return f"access_token={_shorten(self.access_token)}, token_type={self.token_type}"
+
+    def __repr__(self: JWTResponse) -> str:
+        """Show JWTResponse data as string representation"""
+        return str(self)
+
+
+@final
+class ForgotPasswordData(BaseValidation):
+    """Forgot password data"""
+
+    email: EmailStr
+
+    def __str__(self: ForgotPasswordData) -> str:
+        """Show ForgotPasswordData as string"""
+        return f"email={self.email}"
+
+    def __repr__(self: ForgotPasswordData) -> str:
+        """Show ForgotPasswordData as string representation"""
+        return str(self)
+
+
+_OTP_LEN: Final[int] = 6
+
+
+@final
+class ResetPasswordData(LoginData):
+    """Reset password data"""
+
+    code: StrictStr = Field(min_length=_OTP_LEN, max_length=_OTP_LEN, pattern=rf"^\d{{{_OTP_LEN}}}$")
+
+    def __str__(self: ResetPasswordData) -> str:
+        """Show ResetPasswordData as string"""
+        return super().__str__()
+
+    def __repr__(self: ResetPasswordData) -> str:
+        """Show ResetPasswordData as string representation"""
+        return str(self)
 
 
 @asynccontextmanager
@@ -285,39 +452,55 @@ async def lifespan(_: FastAPI) -> AsyncGenerator:
     """Handle FastAPI lifespan"""
 
     def _start_db() -> None:
+        found: Final[bool] = _DB_PATH.exists()
+
         DB.connect()
-        DB.create_tables([User, Substance])
+
+        DB.create_tables([User, Substance, OTP])
+
+        if env.DEBUG:
+            if not found:
+                _CONSOLE.print("🛠️  Created database:", env.DB_FILE)
+
+            _CONSOLE.print("🛢️  Using database:", str(_DB_PATH))
 
     def _stop_db() -> None:
         DB.execute_sql("PRAGMA wal_checkpoint(TRUNCATE);")
+
         DB.close()
 
-    CONSOLE.print("✨ Running local server…")
+    _CONSOLE.print("✨ Running local server…")
 
-    if env.SOBER_DEBUG:
-        CONSOLE.print("🐞 Debug is ON")
+    if env.DEBUG:
+        _CONSOLE.print("🐞 Debug is ON")
 
     await to_thread.run_sync(_start_db)
 
     yield
 
-    if env.SOBER_DEBUG:
-        CONSOLE.print("🛢️  Closing database")
+    if env.DEBUG:
+        _CONSOLE.print("🛢️  Closing database")
 
     await to_thread.run_sync(_stop_db)
 
-    if env.SOBER_DEBUG:
-        CONSOLE.print("🛑 Stopping server")
+    if env.DEBUG:
+        _CONSOLE.print("🛑 Stopping server")
 
 
-ROUTER: Final[FastAPI] = FastAPI(docs_url="/docs", openapi_url="/openapi.json", redoc_url="/redoc", lifespan=lifespan)
+ROUTER: Final[FastAPI] = FastAPI(
+    docs_url="/docs",
+    lifespan=lifespan,
+    openapi_url="/openapi.json",
+    redoc_url="/redoc",
+)
+
 ROUTER.add_middleware(
     SecurityMiddleware,
     config=SecurityConfig(
-        enable_redis=False,
-        whitelist=env.SOBER_IPS or None,
-        rate_limit=100,
         enable_penetration_detection=False,
+        enable_redis=False,
+        rate_limit=100,
+        whitelist=env.IPS,
     ),
 )
 ROUTER.add_middleware(
@@ -343,279 +526,509 @@ ROUTER.add_middleware(
 )
 
 
-API: Final[APIRouter] = APIRouter(prefix="/api")
+def _http_exception(
+    code: int,
+    msg: str | None = None,
+    headers: Mapping[str, str] | None = None,
+) -> NoReturn:
+    """Raise HTTP exception"""
+    raise HTTPException(
+        detail=msg,
+        headers=headers,
+        status_code=code,
+    )
 
-NA: Final[str] = "N/A"
 
-type Json = int | float | dict[str, Json] | list[str] | list[dict[str, Json]] | str | None
+_ALG: Final[str] = "HS256"
 
 
-def _verify_jwt(credentials: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]) -> str:
-    """Verify unsecured JWT"""
-
-    def _invalid_jwt() -> NoReturn:
-        """Invalid JWT"""
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
+def _verify_jwt(token: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]) -> User:
+    """Verify JWT"""
     try:
         payload = decode(
-            jwt=credentials.credentials,
+            jwt=token.credentials,
+            key=env.JWT_KEY,
+            algorithms=[_ALG],
             options={
                 "require": ["aud", "exp", "iat", "iss", "sub"],
                 "verify_aud": True,
                 "verify_exp": True,
                 "verify_iat": True,
                 "verify_iss": True,
-                "verify_signature": False,
                 "verify_sub": True,
             },
             leeway=5,
-            audience=env.SOBER_NAME,
-            issuer=env.SOBER_JWT_FRONTEND,
+            audience=env.NAME,
+            issuer=env.NAME,
         )
-
-        user = payload.get("sub")
-
-        if not isinstance(user, str) or not user.strip():
-            _invalid_jwt()
     except InvalidTokenError as e:
-        if env.SOBER_DEBUG:
-            CONSOLE.print(f"[bold][red]❌ JWT Error:[/bold] {e}[/red]")
+        if env.DEBUG:
+            _CONSOLE.print(f"[bold][red]❌ JWT Error:[/bold] {e}[/red]")
 
-        _invalid_jwt()
-    except HTTPException:
-        raise
-    except Exception:
-        if env.SOBER_DEBUG:
-            CONSOLE.print_exception()
+        _http_exception(
+            code=status.HTTP_401_UNAUTHORIZED,
+            msg=str(e),
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    else:
+        sub = payload.get("sub")
 
-        raise
+        if not isinstance(sub, str) or not sub.strip():
+            msg = "Invalid sub"
 
-    return user
+            _log(msg)
 
-
-def _parse_cached_user(key: tuple) -> str | None:
-    """Parse cached users"""
-    try:
-        return key[1][1]
-    except IndexError:
-        try:
-            return key[0]
-        except IndexError:
-            return None
-
-
-HASH: Final[Pattern[str]] = re_compile(r"[\da-f]{16}")
-
-
-def _is_hash(s: str) -> bool:
-    """Determine if hash"""
-    return bool(fullmatch(HASH, s))
-
-
-def _get_cache_users(func: _cached_wrapper_info) -> list[str]:
-    """Get cache users"""
-    if not func.cache:
-        return [NA]
-
-    found: Final[list[str]] = []
-
-    for key in func.cache:
-        if user := _parse_cached_user(key):
-            found.append(_shorten(user) if _is_hash(user) else user)
-
-    return found or [NA]
-
-
-def _get_cache_values(func: _cached_wrapper_info) -> list[str]:
-    """Get cache values"""
-    if not func.cache:
-        return [NA]
-
-    found: Final[dict[str, str]] = {}
-
-    for val in func.cache.values():
-        if not val:
-            continue
-
-        # Substance
-        if isinstance(val, list):
-            for v in val:
-                if v.name not in found:
-                    found[v.name] = f"{v.name} on {_format_datetime(v.date)}"
-
-        # User
-        elif val.user not in found:
-            found[val.user] = (
-                f"{_shorten(val.user) if _is_hash(val.user) else val.user} on {_format_datetime(val.created)}"
+            _http_exception(
+                code=status.HTTP_401_UNAUTHORIZED,
+                msg=msg,
+                headers={"WWW-Authenticate": "Bearer"},
             )
 
-    return list(found.values()) if found else [NA]
+        user: Final[User | None] = _get_user(sub)
+
+        if user is None:
+            msg = "User not found"
+
+            _log(msg, sub)
+
+            _http_exception(
+                code=status.HTTP_404_NOT_FOUND,
+                msg=msg,
+            )
+
+        return user
 
 
-def _create_cache_stats(func: _cached_wrapper_info) -> dict[str, Json]:
-    """Create cache stats"""
-    info: Final[CacheInfo] = func.cache_info()
-    return {
-        func.__name__: {
-            "Hits": info.hits,
-            "Misses": info.misses,
-            "Maximum Size": info.maxsize,
-            "Current Size": info.currsize,
-            "Cached Users": _get_cache_users(func),
-            "Cached Values": _get_cache_values(func),
-        },
-    }
-
-
-@ROUTER.get("/cache", response_model=Json, dependencies=[Depends(_verify_jwt)])
-async def get_cache_stats() -> Json:
-    """Get cache stats"""
-    try:
-        return [_create_cache_stats(_user_get_or_create), _create_cache_stats(get_substances)]
-    except Exception:
-        CONSOLE.print_exception()
-
-        return None
-
-
-@ROUTER.get("/cache/clear", response_model=str, dependencies=[Depends(_verify_jwt)])
-async def clear_cache_stats() -> str:
-    """Clear cache stats"""
-    _user_get_or_create.cache_clear()
-
-    get_substances.cache_clear()
-
-    return "Cache cleared"
-
-
-def _server_error() -> NoReturn:
-    """Raise 500 error"""
-    raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-
-@ROUTER.get("/version", response_model=str | None)
-@cached(cache=LRUCache(maxsize=1), info=True, lock=RLock())
+@ROUTER.get(
+    path="/version",
+    response_model=str | None,
+)
+@cached(
+    cache=LRUCache(maxsize=1),
+    info=True,
+    lock=RLock(),
+)
 def get_version() -> str | None:
     """Get version"""
 
-    def invalid_version(version: str) -> NoReturn:
+    def _invalid_version(version: str) -> NoReturn:
         """Invalid version"""
         msg: Final[str] = f"Invalid version: {version}"
+
         raise ValueError(msg)
 
     try:
-        if not Version.is_valid(env.SOBER_VERSION):
-            invalid_version(env.SOBER_VERSION)
+        if not Version.is_valid(env.VERSION):
+            _invalid_version(env.VERSION)
 
-        if env.SOBER_DEBUG:
-            log("Got version:", env.SOBER_VERSION)
+        _log("Got version", env.VERSION)
     except Exception:
-        CONSOLE.print_exception()
+        _CONSOLE.print_exception()
 
-        _server_error()
+        _http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-    return env.SOBER_VERSION
-
-
-def _get_user_hash(user: str) -> str:
-    """Get user hash"""
-    return hashed(user.encode())
+    return env.VERSION
 
 
-def _bad_request() -> NoReturn:
-    """Raise 400 error"""
-    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST)
+API: Final[APIRouter] = APIRouter(prefix="/api")
 
 
-@cached(cache=LRUCache(maxsize=2), key=lambda hashed_user, _=None: hashkey(hashed_user), info=True, lock=RLock())
-def _user_get_or_create(hashed_user: str, state: dict | None = None, /) -> User:
-    """Get or create user"""
-    data: Final = cast("tuple[User, bool]", User.get_or_create(user=hashed_user))
-    user, created = data
+class JWTPayload(TypedDict):
+    """JWT payload"""
 
-    if state is not None:
-        state["created"] = created  # mutate
-
-    return user
+    aud: str
+    exp: int
+    iat: int
+    iss: str
+    sub: str
 
 
-@API.get("/user", response_class=Response, response_model=None)
-def get_user(user: Annotated[str, Depends(_verify_jwt)]) -> Response:
-    """Get user"""
-    state: Final[dict[str, bool]] = {"created": False}
+def _create_jwt(user: str) -> str:
+    """Create JWT"""
+    now: Final[Instant] = Instant.now()
 
-    user_hash: Final[str] = _get_user_hash(user)
+    payload: Final[JWTPayload] = {
+        "aud": env.NAME,
+        "exp": now.add(hours=24).timestamp(),
+        "iat": now.timestamp(),
+        "iss": env.NAME,
+        "sub": user,
+    }
+
+    return encode(
+        algorithm=_ALG,
+        key=env.JWT_KEY,
+        payload={**payload},
+    )
+
+
+def _lower_strip(s: str) -> str:
+    """Lowercase and strip string"""
+    return s.lower().strip()
+
+
+_PH: Final[PasswordHasher] = PasswordHasher()
+
+
+@API.post(
+    path="/auth/register",
+    response_model=JWTResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def register_user(data: RegisterData) -> JWTResponse:
+    """Register user"""
+    email: Final[str] = _lower_strip(data.email)
+
+    user: Final[User | None] = await to_thread.run_sync(
+        lambda: User.get_or_none(User.email == email),
+    )
+
+    if user is not None:
+        msg: str = "Invalid registration"
+
+        _log(msg, str(data))
+
+        _http_exception(
+            code=status.HTTP_409_CONFLICT,
+            msg=msg,
+        )
+
+    password: Final[str] = await to_thread.run_sync(
+        _PH.hash,
+        data.password.get_secret_value(),
+    )
 
     try:
-        _user_get_or_create(user_hash, state)
+        u: Final[User] = await to_thread.run_sync(
+            lambda: User.create(
+                email=email,
+                name=data.name,
+                password=password,
+            ),
+        )
+    except IntegrityError:
+        msg = "Invalid registration"
 
+        _log(msg, str(data))
+
+        _http_exception(
+            code=status.HTTP_409_CONFLICT,
+            msg=msg,
+        )
     except Exception:
-        CONSOLE.print_exception()
+        _CONSOLE.print_exception()
 
-        _server_error()
+        _http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-    created = state["created"]
+    _log("Registered user", f"{data.name} ({data.email})")
 
-    if env.SOBER_DEBUG:
-        short_user: Final[str] = _shorten(user_hash)
+    return JWTResponse(access_token=_create_jwt(u.user))
 
-        if created:
-            log(f"Created user: {short_user}")
+
+_DUMMY_HASH: Final[str] = _PH.hash(urandom(16).hex())
+
+
+@API.post(
+    path="/auth/login",
+    response_model=JWTResponse,
+)
+async def login_user(data: LoginData) -> JWTResponse:
+    """Log in user"""
+    email: Final[str] = _lower_strip(data.email)
+
+    user: User | None = await to_thread.run_sync(
+        lambda: User.get_or_none(User.email == email),
+    )
+
+    try:
+        await to_thread.run_sync(
+            _PH.verify,
+            user.password if user else _DUMMY_HASH,
+            data.password.get_secret_value(),
+        )
+    except VerifyMismatchError:
+        user = None
+
+    if user is None:
+        msg: Final[str] = "Invalid credentials"
+
+        _log(msg, str(data))
+
+        _http_exception(
+            code=status.HTTP_401_UNAUTHORIZED,
+            msg=msg,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if _PH.check_needs_rehash(user.password):
+        user.password = await to_thread.run_sync(
+            _PH.hash,
+            data.password.get_secret_value(),
+        )
+
+        await to_thread.run_sync(user.save)
+
+    _log("Logged in", f"{user.name} ({user.email})")
+
+    return JWTResponse(access_token=_create_jwt(user.user))
+
+
+def _generate_otp() -> str:
+    """Generate OTP"""
+    return f"{randbelow(10**_OTP_LEN):0{_OTP_LEN}d}"
+
+
+def _hash_otp(user: str, code: str) -> str:
+    """Hash OTP"""
+    return hmac_new(
+        digestmod=sha256,
+        key=env.OTP_KEY.encode(),
+        msg=f"{user}:{code}".encode(),
+    ).hexdigest()
+
+
+_TEMPLATE: Final[Template] = Template(
+    mjml_to_html(Path(__file__).with_name("email.mjml").read_text()).html,
+)
+
+
+_OTP_TTL: Final[int] = 10
+
+
+async def _send_otp(to: str, name: str, code: str) -> None:
+    """Send OTP via SMTP"""
+    message: Final[EmailMessage] = EmailMessage()
+    message["From"] = Address(
+        display_name=env.MAIL_NAME,
+        addr_spec=env.MAIL_FROM,
+    )
+    message["To"] = to
+    message["Subject"] = f"Your {env.MAIL_NAME} OTP Code"
+
+    message.set_content(
+        f"Hi {name},\n\n"
+        f"Here's your verification code to reset your password: {code}\n\n"
+        f"This code expires in {_OTP_TTL} minutes. Please don't share it with anyone.\n\n"
+        "Didn't request a password reset? You can safely ignore this email.",
+    )
+
+    message.add_alternative(
+        _TEMPLATE.substitute(  # must be first parameter
+            name=escape(name),
+            code=escape(code),
+            ttl=_OTP_TTL,
+        ),
+        subtype="html",
+    )
+
+    await send(
+        message,  # must be first parameter
+        hostname="in-v3.mailjet.com",
+        password=env.MAILJET_PRIVATE,
+        port=587,
+        start_tls=True,
+        timeout=10,
+        username=env.MAILJET_PUBLIC,
+    )
+
+
+@API.post(
+    path="/auth/forgot",
+    response_class=Response,
+    response_model=None,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def forgot(data: ForgotPasswordData) -> None:
+    """Generate and send OTP"""
+    email: Final[str] = _lower_strip(data.email)
+
+    user: Final[User | None] = await to_thread.run_sync(
+        lambda: User.get_or_none(User.email == email),
+    )
+
+    if user is None:
+        _log("Forgot password (unknown email)", str(data))
+
+        return
+
+    code: Final[str] = _generate_otp()
+    code_hash: Final[str] = _hash_otp(user.user, code)
+    expires: Final[datetime] = ZonedDateTime.now("UTC").add(minutes=_OTP_TTL).to_stdlib()
+
+    def _upsert() -> None:
+        """Upsert into OTP"""
+        with DB.atomic():
+            if (existing := OTP.get_or_none(OTP.user_id == user.user)) is not None:
+                existing.delete_instance()
+
+            OTP.create(
+                expires=expires,
+                hash=code_hash,
+                user_id=user.user,
+            )
+
+    try:
+        await to_thread.run_sync(_upsert)
+
+        await _send_otp(
+            to=user.email,
+            name=user.name,
+            code=code,
+        )
+    except Exception:
+        _CONSOLE.print_exception()
+
+        _http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    _log("Sent OTP", f"{user.email}")
+
+
+_OTP_ATTEMPTS: Final[int] = 3
+
+
+_INVALID: Final[str] = "Invalid or expired code"
+
+
+@API.post(
+    path="/auth/reset",
+    response_class=Response,
+    response_model=None,
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def reset(data: ResetPasswordData) -> None:
+    """Reset OTP"""
+    email: Final[str] = _lower_strip(data.email)
+
+    user: Final[User | None] = await to_thread.run_sync(
+        lambda: User.get_or_none(User.email == email),
+    )
+
+    if user is None:
+        _log("Password reset (unknown email)", str(data))
+
+        _http_exception(
+            code=status.HTTP_400_BAD_REQUEST,
+            msg=_INVALID,
+        )
+
+    otp: Final[OTP | None] = await to_thread.run_sync(
+        lambda: OTP.get_or_none(OTP.user_id == user.user),
+    )
+
+    if otp is None:
+        _log("Password reset (no active OTP)", str(data))
+
+        _http_exception(
+            code=status.HTTP_400_BAD_REQUEST,
+            msg=_INVALID,
+        )
+
+    if otp.expires <= _get_datetime_now() or otp.attempts >= _OTP_ATTEMPTS:
+        await to_thread.run_sync(otp.delete_instance)
+
+        _log("Password reset (expired or locked OTP)", str(data))
+
+        _http_exception(
+            code=status.HTTP_400_BAD_REQUEST,
+            msg=_INVALID,
+        )
+
+    expected_hash: Final[str] = _hash_otp(user.user, data.code)
+
+    if not compare_digest(otp.hash, expected_hash):
+        otp.attempts += 1
+
+        if otp.attempts >= _OTP_ATTEMPTS:
+            await to_thread.run_sync(otp.delete_instance)
         else:
-            log(f"Found user: {short_user}")
+            await to_thread.run_sync(otp.save)
 
-    return Response(status_code=status.HTTP_201_CREATED) if created else Response()
+        _log("Password reset (wrong OTP)", f"{data!s}, attempts={otp.attempts}")
+
+        _http_exception(
+            code=status.HTTP_400_BAD_REQUEST,
+            msg=_INVALID,
+        )
+
+    user.password = await to_thread.run_sync(
+        _PH.hash,
+        data.password.get_secret_value(),
+    )
+
+    def _commit_reset() -> None:
+        with DB.atomic():
+            user.save()
+
+            otp.delete_instance()
+
+    try:
+        await to_thread.run_sync(_commit_reset)
+    except Exception:
+        _CONSOLE.print_exception()
+
+        _http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    _evict_user(user.user)
+
+    _log("Password reset completed", f"{user.name} ({user.email})")
 
 
-def _evict_user_hash(hashed_user: str) -> None:
-    """Evict hashed user from cache"""
-    key: Final[tuple[str]] = _user_get_or_create.cache_key(hashed_user)
-
-    if _user_get_or_create.cache_lock is not None:
-        with _user_get_or_create.cache_lock:
-            _user_get_or_create.cache.pop(key, None)
-
-        if env.SOBER_DEBUG:
-            log(f"{_shorten(hashed_user)} evicted")
+_CACHE_SIZE: Final[int] = 32
 
 
-@API.delete("/user/evict", response_class=Response, response_model=None)
-async def evict_user(user: Annotated[str, Depends(_verify_jwt)]) -> None:
+@cached(
+    cache=LRUCache(maxsize=_CACHE_SIZE),
+    info=True,
+    lock=RLock(),
+)
+def _get_user(user: str) -> User | None:
+    """Get user"""
+    return User.get_or_none(User.user == user)
+
+
+@API.get(
+    path="/user",
+    response_model=UserDTO,
+)
+def get_user(user: Annotated[User, Depends(_verify_jwt)]) -> UserDTO:
+    """Get user"""
+    return UserDTO(
+        email=user.email,
+        name=user.name,
+        user=user.user,
+    )
+
+
+def _evict_user(user: str) -> None:
     """Evict user from cache"""
-    _evict_user_hash(_get_user_hash(user))
+    key: Final[tuple[str]] = _get_user.cache_key(user)
+
+    if _get_user.cache_lock is not None:
+        with _get_user.cache_lock:
+            _get_user.cache.pop(key, None)
+
+        _log("Evicted", user)
+
+
+def _evict_substances(user: User) -> None:
+    """Evict user's substances from cache"""
+    key: Final[tuple[str]] = get_substances.cache_key(user)
+
+    if get_substances.cache_lock is not None:
+        with get_substances.cache_lock:
+            get_substances.cache.pop(key, None)
 
 
 @API.delete(
-    "/user/delete/{target_user}",
-    dependencies=[Depends(_verify_jwt)],
+    path="/user/evict",
     response_class=Response,
     response_model=None,
 )
-def delete_user(target_user: Annotated[str, FastAPIPath(min_length=1, max_length=MAX_LEN_NAME)]) -> None:
-    """Delete user"""
-    user_hash: Final[str] = _get_user_hash(target_user)
+async def evict_user(user: Annotated[User, Depends(_verify_jwt)]) -> None:
+    """Evict user from cache"""
+    _evict_user(user.user)
 
-    if (u := User.get_or_none(User.user == user_hash)) is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
-
-    try:
-        u.delete_instance()
-
-        _evict_user_hash(user_hash)
-
-        get_substances.cache_clear()
-
-        if env.SOBER_DEBUG:
-            log(f"Deleted user: {_shorten(user_hash)}")
-    except Exception:
-        CONSOLE.print_exception()
-
-        _bad_request()
+    _evict_substances(user)
 
 
 def _to_substance_dto(substance: Substance) -> SubstanceDTO:
@@ -623,119 +1036,145 @@ def _to_substance_dto(substance: Substance) -> SubstanceDTO:
     return SubstanceDTO(**model_to_dict(substance))
 
 
-@API.get("/substances", response_model=list[SubstanceDTO] | None)
+_PLURALIZER: Final[Pluralizer] = Pluralizer()
+
+
+@API.get(
+    path="/substances",
+    response_model=list[SubstanceDTO] | None,
+)
 @cached(
-    cache=LRUCache(maxsize=5),
-    key=lambda user, _=None: hashkey(_get_user_hash(user)),
+    cache=LRUCache(maxsize=_CACHE_SIZE),
     info=True,
+    key=lambda user: user.user,
     lock=RLock(),
 )
-def get_substances(user: Annotated[str, Depends(_verify_jwt)]) -> list[SubstanceDTO] | None:
+def get_substances(user: Annotated[User, Depends(_verify_jwt)]) -> list[SubstanceDTO] | None:
     """Get all substances"""
     try:
-        user_hash: Final[str] = _get_user_hash(user)
-
-        _user_get_or_create(user_hash)
-
-        substances: Final[list[Substance]] = list(Substance.select().where(Substance.user == user_hash))
-
-        if (count := len(substances)) == 0:
-            return None
-
-        if env.SOBER_DEBUG:
-            log(f"Getting {pluralizer.pluralize('substance', count, True)} for {_shorten(user_hash)}")
-
-        return [_to_substance_dto(substance) for substance in substances]
+        substances: Final[list[Substance]] = list(Substance.select().where(Substance.user_id == user.user))
     except Exception:
-        CONSOLE.print_exception()
+        _CONSOLE.print_exception()
 
+        _http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    if (count := len(substances)) == 0:
         return None
 
+    _log("Got", f"{_PLURALIZER.pluralize('substance', count, True)} [bold green]for[/bold green] {user.name}")
 
-@API.post("/substances/add", response_model=SubstanceDTO, status_code=status.HTTP_201_CREATED)
-def add_substance(substance: SubstanceDTO, user: Annotated[str, Depends(_verify_jwt)]) -> SubstanceDTO:
+    return [_to_substance_dto(substance) for substance in substances]
+
+
+@API.post(
+    path="/substances/add",
+    response_model=SubstanceDTO,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_substance(
+    substance: SubstanceDTO,
+    user: Annotated[User, Depends(_verify_jwt)],
+) -> SubstanceDTO:
     """Add substance"""
     try:
-        user_hash: Final[str] = _get_user_hash(user)
+        s: Final[Substance] = Substance.create(**substance.model_dump(exclude={"id"}), user_id=user.user)
+    except IntegrityError:
+        msg = "Substance already exists"
 
-        _user_get_or_create(user_hash, {})
+        _log(msg, substance.name)
 
-        if env.SOBER_DEBUG:
-            log(f"Adding substance for {_shorten(user_hash)}:", str(substance))
-
-        get_substances.cache_clear()
-
-        return _to_substance_dto(Substance.create(**substance.model_dump(exclude={"id"}), user=user_hash))
+        _http_exception(
+            code=status.HTTP_409_CONFLICT,
+            msg=msg,
+        )
     except Exception:
-        CONSOLE.print_exception()
+        _CONSOLE.print_exception()
 
-        _server_error()
+        _http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+    _log("Added substance", f"{s!s} [bold green]for[/bold green] {user.name}")
 
-@API.get("/substances/get/{pk}", response_model=SubstanceDTO)
-def get_substance(pk: Annotated[int, FastAPIPath(gt=0)], user: Annotated[str, Depends(_verify_jwt)]) -> SubstanceDTO:
-    """Get substance"""
-    if (substance := Substance.get_or_none(Substance.id == pk, Substance.user == _get_user_hash(user))) is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Substance not found")
+    _evict_substances(user)
 
-    if env.SOBER_DEBUG:
-        log("Getting substance ID", str(pk))
-
-    return _to_substance_dto(substance)
+    return _to_substance_dto(s)
 
 
-@API.delete("/substances/delete/{pk}", response_class=Response, response_model=None)
-def delete_substance(pk: Annotated[int, FastAPIPath(gt=0)], user: Annotated[str, Depends(_verify_jwt)]) -> None:
+@API.delete(
+    path="/substances/delete/{pk}",
+    response_class=Response,
+    response_model=None,
+)
+def delete_substance(
+    pk: Annotated[int, FastAPIPath(gt=0)],
+    user: Annotated[User, Depends(_verify_jwt)],
+) -> None:
     """Delete substance"""
-    user_hash: Final[str] = _get_user_hash(user)
+    if (substance := Substance.get_or_none(Substance.id == pk, Substance.user_id == user.user)) is None:
+        msg: Final[str] = "Substance not found"
 
-    if (substance := Substance.get_or_none(Substance.id == pk, Substance.user == user_hash)) is None:
-        if env.SOBER_DEBUG:
-            log("Could not delete ID", str(pk))
+        _log(msg, f"id={pk}, user={user.name}")
 
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Substance not found")
+        _http_exception(
+            code=status.HTTP_404_NOT_FOUND,
+            msg=msg,
+        )
 
     try:
-        if env.SOBER_DEBUG:
-            log(f"Deleting substance {substance.name} for {_shorten(user_hash)}")
-
-        get_substances.cache_clear()
-
         substance.delete_instance()
+
+        _log("Deleted substance", f"{substance.name} [bold green]for[/bold green] {user.name}")
+
+        _evict_substances(user)
     except Exception:
-        CONSOLE.print_exception()
+        _CONSOLE.print_exception()
 
-        _bad_request()
+        _http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
-@API.put("/substances/update/{pk}", response_model=SubstanceDTO)
+@API.put(
+    path="/substances/update/{pk}",
+    response_model=SubstanceDTO,
+)
 def update_substance(
     pk: Annotated[int, FastAPIPath(gt=0)],
     substance: SubstanceDTO,
-    user: Annotated[str, Depends(_verify_jwt)],
+    user: Annotated[User, Depends(_verify_jwt)],
 ) -> SubstanceDTO:
     """Update substance"""
-    user_hash: Final[str] = _get_user_hash(user)
-
-    if env.SOBER_DEBUG:
-        log(f"Updating substance for {_shorten(user_hash)}:", str(substance))
-
     try:
         rows: Final[list[Substance]] = (
             Substance.update(**substance.model_dump(exclude={"id"}), updated_at=_get_datetime_now())
-            .where((Substance.id == pk) & (Substance.user == user_hash))
+            .where(Substance.id == pk, Substance.user_id == user.user)
             .returning(Substance)
             .execute()
         )
-    except Exception:
-        CONSOLE.print_exception()
+    except IntegrityError:
+        msg: str = "Substance already exists"
 
-        _server_error()
+        _log(msg, substance.name)
+
+        _http_exception(
+            code=status.HTTP_409_CONFLICT,
+            msg=msg,
+        )
+    except Exception:
+        _CONSOLE.print_exception()
+
+        _http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     if not rows:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Substance not found")
+        msg = "Substance not found"
 
-    get_substances.cache_clear()
+        _log(msg, str(substance))
+
+        _http_exception(
+            code=status.HTTP_404_NOT_FOUND,
+            msg=msg,
+        )
+
+    _log("Updated substance", f"{substance!s} [bold green]for[/bold green] {user.name}")
+
+    _evict_substances(user)
 
     return _to_substance_dto(rows[0])
 
@@ -759,7 +1198,7 @@ def _validate_port(port: int) -> bool:
     try:
         TypeAdapter(Annotated[int, Field(ge=MIN_PORT, le=MAX_PORT, strict=True)]).validate_python(port)
     except ValidationError:
-        CONSOLE.print("[bold][red]❌ Validation Error:[/bold] Port must be 1024-65535[/red]")
+        _CONSOLE.print("[bold][red]❌ Validation Error:[/bold] Port must be 1024-65535[/red]")
 
         return False
 
@@ -769,20 +1208,21 @@ def _validate_port(port: int) -> bool:
 def _invalid_port(port: int) -> NoReturn:
     """Invalid port"""
     msg: Final[str] = f"Invalid port: {port}"
+
     raise ValueError(msg)
 
 
 try:
-    if not _validate_port(env.SOBER_API_PORT):
-        _invalid_port(env.SOBER_API_PORT)
-    elif env.SOBER_DEBUG:
-        log("Got port", str(env.SOBER_API_PORT))
+    if not _validate_port(env.API_PORT):
+        _invalid_port(env.API_PORT)
+
+    _log("Got port", str(env.API_PORT))
 except Exception as e:
-    CONSOLE.print_exception()
+    _CONSOLE.print_exception()
 
     raise SystemExit(1) from e
 
 get_version()  # precache
 
 if __name__ == "__main__":
-    run("api:ROUTER", host="0.0.0.0", port=env.SOBER_API_PORT, reload=env.SOBER_DEBUG)  # noqa: S104
+    run("api:ROUTER", host="0.0.0.0", port=env.API_PORT, reload=env.DEBUG)  # noqa: S104

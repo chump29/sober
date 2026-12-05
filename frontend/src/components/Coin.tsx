@@ -102,13 +102,13 @@ const AACoin = ({ numeral }: { numeral: string }): JSX.Element => (
 
 export const Coin = memo(({ closeCoin, months, openCoin, openedCoin, years }: ICoinProps): JSX.Element => {
   const { label, value } =
-    years > 0
+    Math.trunc(years) > 0
       ? { label: pluralize("Year", years, true), value: years }
       : { label: pluralize("Month", months, true), value: months }
 
   let numeral: string
   try {
-    numeral = romans.romanize(value).toString() // * NOTE: 4,000 years max limit
+    numeral = romans.romanize(Math.trunc(value)).toString() // * NOTE: 4,000 years max limit
   } catch {
     numeral = ""
   }
@@ -120,7 +120,7 @@ export const Coin = memo(({ closeCoin, months, openCoin, openedCoin, years }: IC
           <Stack align="center">
             <Group justify="flex-end" w="100%">
               <Tooltip label="Close">
-                <Button data-testid="close" onClick={closeCoin} p="xs" variant="transparent">
+                <Button aria-label="Close" data-testid="close" onClick={closeCoin} p="xs" variant="transparent">
                   <IconX size={20} />
                 </Button>
               </Tooltip>

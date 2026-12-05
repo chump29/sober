@@ -37,7 +37,7 @@ import { DateTimePicker } from "@mantine/dates"
 import { useDisclosure } from "@mantine/hooks"
 import { hideNotification, showNotification } from "@mantine/notifications"
 
-import { error, info } from "@postfmly/logger"
+import { info } from "@postfmly/logger"
 import { type Nullable } from "@postfmly/types"
 
 import { default as dayjs } from "dayjs"
@@ -57,7 +57,7 @@ import {
   useWeeks,
   useYears
 } from "../utils/displayStore.ts"
-import { currencyFormatter, Metric, validate } from "../utils/index.ts"
+import { currencyFormatter, handleError, Metric, validate } from "../utils/index.ts"
 import { type IDisplayStats } from "../utils/interfaces/IDisplay.ts"
 import { type IMetric } from "../utils/interfaces/IMetric.ts"
 import { type ISubstance } from "../utils/interfaces/ISubstance.ts"
@@ -67,8 +67,10 @@ import {
   DATETIME_FORMAT_OUTPUT,
   DATETIME_FORMAT_SHORT_OUTPUT,
   DATETIME_MANTINE,
-  DateTimeSchema
+  DateTimeSchema,
+  StatsType
 } from "../utils/schemas.ts"
+
 import "@mantine/dates/styles.css"
 import "./Home.css"
 
@@ -143,6 +145,7 @@ export const Home = ({
     const formattedDate = dayjs(datetime).format(DATETIME_FORMAT) // convert from DATETIME_MANTINE
 
     const date = validate(formattedDate, DateTimeSchema)
+
     if (!date) {
       return
     }
@@ -163,7 +166,7 @@ export const Home = ({
         title: "Update Failed"
       })
 
-      error(message)
+      handleError(message)
 
       return
     }
@@ -172,12 +175,14 @@ export const Home = ({
 
     hideNotification("setDate") // from Substances
 
+    const message = options.isReset === undefined ? "Updated" : "Reset"
+
     hideNotification("update") // only show single notification
     showNotification({
       color: "var(--accent-green)",
       icon: <IconCheck color="var(--text-primary)" size={20} />,
       id: "update",
-      message: `${options.isReset === undefined ? "Updated" : "Reset"} sober date to ${dayjs(datetime).format(DATETIME_FORMAT_OUTPUT)} for ${selectedSubstance.name}`,
+      message: `${message} sober date to ${dayjs(datetime).format(DATETIME_FORMAT_OUTPUT)} for ${selectedSubstance.name}.`,
       title: "Saved"
     })
 
@@ -232,6 +237,7 @@ export const Home = ({
             <Tooltip label="Cancel">
               <Button
                 c="var(--text-primary)"
+                data-autofocus={true}
                 disabled={isUpdating}
                 leftSection={<IconX size={20} />}
                 onClick={closeReset}
@@ -450,15 +456,17 @@ export const Home = ({
             </Group>
           </Paper>
         )}
-        {selectedSubstance.showCoin === true && stats.months > 0 && (
-          <Coin
-            closeCoin={closeCoin}
-            months={Math.trunc(stats.months)}
-            openCoin={openCoin}
-            openedCoin={openedCoin}
-            years={Math.trunc(stats.years)}
-          />
-        )}
+        {selectedSubstance.statsType === StatsType.Alcohol &&
+          selectedSubstance.showCoin === true &&
+          stats.months > 0 && (
+            <Coin
+              closeCoin={closeCoin}
+              months={Math.trunc(stats.months)}
+              openCoin={openCoin}
+              openedCoin={openedCoin}
+              years={Math.trunc(stats.years)}
+            />
+          )}
       </Stack>
     </>
   )

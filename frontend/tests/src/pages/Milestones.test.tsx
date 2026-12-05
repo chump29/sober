@@ -17,7 +17,7 @@ import { TIME } from "../../../src/utils/calc.ts"
 import { FACTOR, Milestone } from "../../../src/utils/index.ts"
 import { type ISubstance } from "../../../src/utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../../../src/utils/interfaces/ISubstancesProps.ts"
-import { DATETIME_FORMAT, DATETIME_FORMAT_MILESTONE } from "../../../src/utils/schemas.ts"
+import { DATETIME_FORMAT, DATETIME_FORMAT_MILESTONE, DATETIME_FORMAT_SHORT } from "../../../src/utils/schemas.ts"
 import { getSubstance, toDisplay } from "../utils/helpers.ts"
 
 const Substances = (): JSX.Element => <div data-testid="substances" />
@@ -31,14 +31,12 @@ mock.module(
 const TOTAL_MILESTONES = 9
 
 let substance: ISubstance
-let refreshSubstances: ReturnType<typeof mock>
 let setSelectedSubstance: ReturnType<typeof mock>
 let currentUser: Nullable<string>
 
 const renderMilestones = (overrides: Partial<ISubstancesProps> = {}): void => {
   const props = {
     allSubstances: [substance],
-    refreshSubstances,
     selectedSubstance: substance,
     setSelectedSubstance,
     substances: [toDisplay(substance)],
@@ -56,8 +54,7 @@ beforeEach((): void => {
     date: dayjs().subtract(DAYS_45, "days").format(DATETIME_FORMAT)
   })
 
-  currentUser = fake.person.firstName()
-  refreshSubstances = mock((): Promise<undefined> => Promise.resolve(undefined))
+  currentUser = fake.internet.jwt()
   setSelectedSubstance = mock((): undefined => undefined)
 })
 
@@ -69,6 +66,7 @@ describe("Milestones", (): void => {
     expect(screen.getByTestId("substances")).toBeInTheDocument()
     expect(screen.getByText("YOUR JOURNEY")).toBeInTheDocument()
     expect(screen.getByText("Every milestone is worth celebrating")).toBeInTheDocument()
+    expect(screen.getByText(`Started on ${dayjs(substance.date).format(DATETIME_FORMAT_SHORT)}`)).toBeInTheDocument()
   })
 
   test("displays milestones", (): void => {
@@ -88,7 +86,7 @@ describe("Milestones", (): void => {
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0")
     expect(screen.getAllByText("Upcoming")).toHaveLength(TOTAL_MILESTONES)
     expect(screen.queryByText("Completed")).toBeNull()
-    expect(screen.getByText(`Target ${startDate.add(1, "day").format(DATETIME_FORMAT_MILESTONE)}`)).toBeInTheDocument()
+    expect(screen.getByText(`Target: ${startDate.add(1, "day").format(DATETIME_FORMAT_MILESTONE)}`)).toBeInTheDocument()
   })
 
   test("displays partial milestones", (): void => {
@@ -102,9 +100,11 @@ describe("Milestones", (): void => {
     expect(screen.getByText(`${expectedPct}%`)).toBeInTheDocument()
     expect(screen.getAllByText("Completed")).toHaveLength(completedCount)
     expect(screen.getAllByText("Upcoming")).toHaveLength(TOTAL_MILESTONES - completedCount)
-    expect(screen.getByText(`Reached ${startDate.add(1, "day").format(DATETIME_FORMAT_MILESTONE)}`)).toBeInTheDocument()
     expect(
-      screen.getByText(`Reached ${startDate.add(TIME.DAYS_PER_FORTNIGHT, "days").format(DATETIME_FORMAT_MILESTONE)}`)
+      screen.getByText(`Reached: ${startDate.add(1, "day").format(DATETIME_FORMAT_MILESTONE)}`)
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(`Reached: ${startDate.add(TIME.DAYS_PER_FORTNIGHT, "days").format(DATETIME_FORMAT_MILESTONE)}`)
     ).toBeInTheDocument()
   })
 
@@ -125,6 +125,6 @@ describe("Milestones", (): void => {
 
     renderMilestones({ selectedSubstance: getSubstance({ date: jan31.format(DATETIME_FORMAT) }) })
 
-    expect(screen.getByText("Reached Feb 28, 2026")).toBeInTheDocument()
+    expect(screen.getByText("Reached: Feb 28, 2026")).toBeInTheDocument()
   })
 })

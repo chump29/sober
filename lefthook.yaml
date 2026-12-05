@@ -22,6 +22,10 @@ pre-commit:
             glob: "**/*.{css,html,json,md,ts,tsx,yaml}"
             run: ./node_modules/.bin/biome ci --no-errors-on-unmatched --error-on-warnings {staged_files}
 
+          - name: CSV
+            glob: "**/*.csv"
+            run: bun run --bun csval {staged_files} csval.json
+
           - name: Deps
             glob: "{package.json,bun.lock}"
             run: bun run deps

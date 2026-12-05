@@ -5,11 +5,9 @@ import { type ISubstance } from "./ISubstance.ts"
 
 export interface IDisplayActions {
   getSelectedSubstanceNow: () => ISubstance
-  getUserNow: () => Nullable<string>
 
   setDisplay: (date: Nullish<string>) => void
   setSelectedSubstance: (data: ISubstance) => void
-  setUser: (data: Nullable<string>) => void
 }
 
 export interface IDisplayStats {
@@ -27,7 +25,6 @@ export interface IDisplay extends IDisplayStats {
   actions: IDisplayActions
   cost: Nullable<ICost>
   selectedSubstance: ISubstance
-  user: Nullable<string>
 }
 
 export const defaultValues: IDisplayStats = {

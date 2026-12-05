@@ -25,6 +25,7 @@
 @import "@mantine/core/styles/ActionIcon.css";
 
 /* Components */
+@import "@mantine/core/styles/Anchor.css";
 @import "@mantine/core/styles/AppShell.css";
 @import "@mantine/core/styles/Avatar.css";
 @import "@mantine/core/styles/Burger.css";
@@ -39,6 +40,8 @@
 @import "@mantine/core/styles/NavLink.css";
 @import "@mantine/core/styles/Notification.css";
 @import "@mantine/core/styles/NumberInput.css";
+@import "@mantine/core/styles/PasswordInput.css";
+@import "@mantine/core/styles/PinInput.css";
 @import "@mantine/core/styles/Progress.css";
 @import "@mantine/core/styles/RollingNumber.css";
 @import "@mantine/core/styles/SegmentedControl.css";
@@ -88,4 +91,25 @@
   svg {
     color: var(--accent-green);
   }
+}
+
+.mantine-Input-input:-webkit-autofill,
+.mantine-Input-input:-webkit-autofill:hover,
+.mantine-Input-input:-webkit-autofill:focus,
+.mantine-Input-input:-webkit-autofill:active,
+.mantine-Input-input input:-webkit-autofill,
+.mantine-Input-input input:-webkit-autofill:hover,
+.mantine-Input-input input:-webkit-autofill:focus,
+.mantine-Input-input input:-webkit-autofill:active {
+  font-weight: bold !important;
+  color: var(--text-dark) !important;
+  -webkit-text-fill-color: var(--text-dark) !important;
+  caret-color: var(--text-dark) !important;
+}
+
+.mantine-Input-wrapper:has(input:-webkit-autofill) .mantine-Input-section,
+.mantine-Input-wrapper:has(input:-webkit-autofill) .mantine-PasswordInput-visibilityToggle {
+  --section-color: var(--text-dark) !important;
+  --ai-color: var(--text-dark) !important;
+  color: var(--text-dark) !important;
 }

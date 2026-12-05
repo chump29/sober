@@ -1,3 +1,5 @@
+// cSpell: ignore gaba
+
 // biome-ignore-all lint/style/useComponentExportOnlyModules: mocks
 
 import { beforeEach, describe, expect, mock, test } from "bun:test"
@@ -117,14 +119,12 @@ mock.module(
 )
 
 let substance: ISubstance
-let refreshSubstances: ReturnType<typeof mock>
 let setSelectedSubstance: ReturnType<typeof mock>
 let currentUser: Nullable<string>
 
 const renderStats = (overrides: Partial<ISubstancesProps> = {}): void => {
   const props = {
     allSubstances: [substance],
-    refreshSubstances,
     selectedSubstance: substance,
     setSelectedSubstance,
     substances: [toDisplay(substance)],
@@ -157,8 +157,7 @@ beforeEach((): void => {
 
   savingsMock = getSavings()
 
-  currentUser = fake.person.firstName()
-  refreshSubstances = mock((): Promise<undefined> => Promise.resolve(undefined))
+  currentUser = fake.internet.jwt()
   setSelectedSubstance = mock((): undefined => undefined)
 })
 
@@ -191,7 +190,7 @@ describe("Stats", (): void => {
     expect(screen.queryByTestId("line-chart")).toBeNull()
   })
 
-  test("displays healing in progress, days = 0", (): void => {
+  test("displays recovery begins today when days = 0", (): void => {
     statsMock = {
       ...statsMock,
       days: 0
@@ -203,7 +202,7 @@ describe("Stats", (): void => {
 
     renderStats()
 
-    expect(screen.getByText("Healing in progress…")).toBeInTheDocument()
+    expect(screen.getByText("Your recovery begins today…")).toBeInTheDocument()
     expect(
       screen.queryByText(
         "Illustrative population-level estimates, not measured individual recovery or a clinical prediction."
@@ -342,10 +341,11 @@ describe("Stats", (): void => {
     expect(screen.getAllByText(rePercent)).toHaveLength(LEN)
   })
 
-  test("displays healing in progress, StatsType.None", (): void => {
+  test("hides health card when StatsType.None", (): void => {
     renderStats({ selectedSubstance: getSubstance({ statsType: StatsType.None }) })
 
-    expect(screen.getByText("Healing in progress…")).toBeInTheDocument()
+    expect(screen.queryByText("POTENTIAL HEALTH GAIN")).toBeNull()
+    expect(screen.queryByText("Your recovery begins today…")).toBeNull()
   })
 
   test("verifies decimals", (): void => {
@@ -361,5 +361,43 @@ describe("Stats", (): void => {
     const NUM_DIGITS = 8
 
     expect(screen.getByText(`Based on $${num.toFixed(NUM_DIGITS)} per Day`)).toBeInTheDocument()
+  })
+
+  test.each([
+    {
+      bars: ["THC Clearance", "Sleep Architecture", "Cognitive Focus", "Overall Recovery"],
+      days: 100,
+      statsType: StatsType.Cannabis
+    },
+    {
+      bars: ["Physical Stabilization", "Sleep Regulation", "Mood & Endorphins", "Overall Recovery"],
+      days: 150,
+      statsType: StatsType.Opioids
+    },
+    {
+      bars: ["Withdrawal Stabilization", "Sleep Restoration", "Anxiety & GABA Balance", "Overall Recovery"],
+      days: 200,
+      statsType: StatsType.Sedatives
+    },
+    {
+      bars: ["Cardiovascular Relief", "Sleep & Energy", "Dopamine Recovery", "Overall Recovery"],
+      days: 200,
+      statsType: StatsType.Stimulants
+    }
+  ])("displays $statsType bars", ({ bars, days, statsType }): void => {
+    statsMock = {
+      ...statsMock,
+      days
+    }
+
+    renderStats({ selectedSubstance: getSubstance({ statsType }) })
+
+    for (const bar of bars) {
+      expect(screen.getByText(bar)).toBeInTheDocument()
+    }
+
+    const LEN = 4
+
+    expect(screen.getAllByText(rePercent)).toHaveLength(LEN)
   })
 })
