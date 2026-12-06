@@ -1,5 +1,4 @@
 #!/usr/bin/env -S docker build . --tag sober-backend --file
-# docker build --no-cache --progress plain . --tag sober-backend --file
 
 ARG PYTHON_VERSION="3.15"
 

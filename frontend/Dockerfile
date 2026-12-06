@@ -1,5 +1,4 @@
 #!/usr/bin/env -S docker image build . --tag sober-frontend --file
-# docker image build --no-cache --progress plain . --tag sober-frontend --file
 
 FROM oven/bun:alpine AS build
 

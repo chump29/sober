@@ -796,6 +796,7 @@ export const App = (): JSX.Element => {
             <Tooltip label="Name">
               <TextInput
                 {...nameField.getInputProps()}
+                autoFocus={isRegister}
                 data-autofocus={true}
                 disabled={loggingIn}
                 leftSection={<IconUser size={20} />}
@@ -812,6 +813,7 @@ export const App = (): JSX.Element => {
             <TextInput
               {...emailField.getInputProps()}
               autoComplete="email"
+              autoFocus={!(isRegister || isReset)}
               data-autofocus={!(isRegister || isReset)}
               disabled={loggingIn || isReset}
               leftSection={<IconMail size={20} />}
