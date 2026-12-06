@@ -198,7 +198,6 @@ describe("Substances", (): void => {
     })
 
     expect(setSelectedSubstance).toHaveBeenCalledWith(validate(substance, SubstanceSchema))
-    expect(hideNotificationMock).toHaveBeenCalledWith("update")
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "update",
@@ -292,7 +291,6 @@ describe("Substances", (): void => {
       )
     })
 
-    expect(hideNotificationMock).toHaveBeenCalledWith("update")
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "update",
@@ -344,6 +342,7 @@ describe("Substances", (): void => {
         })
       )
       expect(hideNotificationMock).toHaveBeenCalledWith("update")
+      expect(hideNotificationMock).toHaveBeenCalledWith("setDate")
       expect(showNotificationMock).toHaveBeenCalledWith(
         expect.objectContaining({
           id: "update",

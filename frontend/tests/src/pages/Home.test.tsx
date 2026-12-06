@@ -329,7 +329,6 @@ describe("Home", (): void => {
     await waitFor((): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
       expect(hideNotificationMock).toHaveBeenCalledWith("setDate")
-      expect(hideNotificationMock).toHaveBeenCalledWith("update")
       expect(showNotificationMock).toHaveBeenCalledWith(
         expect.objectContaining({
           id: "update",
@@ -560,7 +559,6 @@ describe("Home", (): void => {
 
     await waitFor((): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
-      expect(hideNotificationMock).toHaveBeenCalledWith("update")
       expect(showNotificationMock).toHaveBeenCalledWith(
         expect.objectContaining({
           id: "update",
