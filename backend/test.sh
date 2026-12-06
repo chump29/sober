@@ -2,6 +2,11 @@
 
 export DB_FILE=sober.test.db
 
+export JWT_KEY="${JWT_KEY:-test-jwt-secret-key-for-ci-only-32chars}"
+export OTP_KEY="${OTP_KEY:-test-otp-secret-key-for-ci-only-32chars}"
+export MAILJET_PUBLIC="${MAILJET_PUBLIC:-test-mailjet-public-key}"
+export MAILJET_PRIVATE="${MAILJET_PRIVATE:-test-mailjet-private-key}"
+
 _quiet=false
 
 while getopts "q" flag; do
