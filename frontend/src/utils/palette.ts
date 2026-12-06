@@ -1,0 +1,29 @@
+import { colord, extend } from "colord"
+import { default as oklch } from "colord/plugins/oklch"
+
+import { getRandomElement } from "./index.ts"
+
+extend([oklch])
+
+// * NOTE: from theme.css
+const ACCENT_COLORS = [
+  "--accent-blue",
+  "--accent-cyan",
+  "--accent-green",
+  "--accent-orange",
+  "--accent-purple",
+  "--accent-red"
+] as const
+
+const FALLBACK_COLOR = "oklch(62.33% 0.2056 256.33deg)" // --accent-blue
+
+type AccentVar = (typeof ACCENT_COLORS)[number]
+
+const resolveHex = (cssVar: AccentVar): string =>
+  colord(getComputedStyle(document.documentElement).getPropertyValue(cssVar).trim() || FALLBACK_COLOR).toHex()
+
+const getAllColors = (): string[] => ACCENT_COLORS.map(resolveHex)
+
+const getRandomColor = (): string => resolveHex(getRandomElement(ACCENT_COLORS) ?? "--accent-blue")
+
+export { getAllColors, getRandomColor }

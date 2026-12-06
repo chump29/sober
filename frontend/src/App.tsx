@@ -1,9 +1,10 @@
-import { type JSX, type KeyboardEvent, lazy, Suspense, useEffect, useMemo, useState } from "react"
+import { type JSX, type KeyboardEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 
 import {
   IconArrowLeft,
   IconChartBar,
   IconCheck,
+  IconConfetti,
   IconExclamationCircle,
   IconHeartHandshake,
   IconHome,
@@ -50,6 +51,8 @@ import { type Nullable, type Optional } from "@postfmly/types"
 
 import { default as pluralize } from "@jarrodek/pluralize"
 import { parse as ms } from "@lukeed/ms"
+import { default as confetti } from "canvas-confetti"
+import { default as dayjs } from "dayjs"
 import { dequal as equal } from "dequal/lite"
 import { useSWRConfig } from "swr"
 import { default as useSWR } from "swr/immutable"
@@ -64,16 +67,20 @@ import { Substances } from "./components/Substances.tsx"
 import { UserAvatar } from "./components/UserAvatar.tsx"
 import { env } from "./env.ts"
 import { fetchClient } from "./services/fetchClient.ts"
+import { getMilestones } from "./utils/calc.ts"
 import { displayStoreActions, useSelectedSubstance } from "./utils/displayStore.ts"
 import { Endpoint, HttpMethod, handleError, Mode, Page, validate } from "./utils/index.ts"
 import { type IFetchClientSettings } from "./utils/interfaces/IFetchClientSettings.ts"
+import { type IMilestone, type IMilestoneReached } from "./utils/interfaces/IMilestone.ts"
 import { type INav } from "./utils/interfaces/INav.ts"
 import { type IStatePanel } from "./utils/interfaces/IStatePanel.ts"
 import { defaultSubstance, type ISubstance, SubstanceSchema } from "./utils/interfaces/ISubstance.ts"
 import { type ISubstanceDisplay } from "./utils/interfaces/ISubstanceDisplay.ts"
 import { type ISubstancesProps } from "./utils/interfaces/ISubstancesProps.ts"
+import { getAllColors } from "./utils/palette.ts"
 import {
   BooleanSchema,
+  DATETIME_FORMAT_MILESTONE,
   EmailSchema,
   type IForgot,
   type ILogin,
@@ -504,7 +511,9 @@ export const App = (): JSX.Element => {
         const userKey = [Endpoint.User, data.access_token] as const
         const substancesKey = [Endpoint.Substances, data.access_token] as const
         await Promise.all([
-          updateCache(userKey, { email, name, user: data.access_token } satisfies IUser, { revalidate: false }),
+          updateCache(userKey, { email, name, seen: dayjs().utc().format(), user: data.access_token } satisfies IUser, {
+            revalidate: false
+          }),
           updateCache(substancesKey, [] satisfies ISubstance[], { revalidate: false })
         ])
 
@@ -777,6 +786,87 @@ export const App = (): JSX.Element => {
       codeField.validate().catch(handleError)
     }
   }, [openedLogin])
+
+  const celebratedRef = useRef<boolean>(false)
+
+  useEffect((): void => {
+    if (!validToken) {
+      celebratedRef.current = false
+
+      return
+    }
+
+    if (celebratedRef.current || !user || !substances || substances.length === 0) {
+      return
+    }
+
+    const now = dayjs()
+
+    const seen = dayjs(user.seen)
+
+    const milestones = substances
+      .flatMap((s: ISubstance): IMilestoneReached[] =>
+        getMilestones(s.date, now)
+          .filter((m: IMilestone): boolean => m.completed && m.targetDate.isAfter(seen))
+          .map(
+            (m: IMilestone): IMilestoneReached => ({
+              date: m.targetDate,
+              label: m.label,
+              value: s.name
+            })
+          )
+      )
+      .sort(
+        (a: IMilestoneReached, b: IMilestoneReached): number =>
+          a.date.unix() - b.date.unix() || a.value.localeCompare(b.value)
+      )
+
+    if (milestones.length === 0) {
+      return
+    }
+
+    confetti({
+      colors: getAllColors(),
+      disableForReducedMotion: true,
+      origin: { y: 0.6 },
+      particleCount: 70,
+      spread: 65
+    })?.catch(handleError)
+
+    const [first] = milestones
+
+    if (first) {
+      showNotification({
+        color: "var(--accent-orange)",
+        icon: <IconConfetti color="var(--text-primary)" size={20} />,
+        message: (
+          <Stack gap={2}>
+            {milestones.map(
+              (m: IMilestoneReached): JSX.Element => (
+                <Text key={`${m.value}-${m.label}`} size="sm">
+                  <Text fw="bold" span={true}>
+                    {m.value}
+                  </Text>
+                  : {m.label} ({m.date.format(DATETIME_FORMAT_MILESTONE)})
+                </Text>
+              )
+            )}
+          </Stack>
+        ),
+        title: "Milestone Reached"
+      })
+    }
+
+    if (env.DEBUG) {
+      info(
+        `Milestones reached: ${milestones
+          .map((m: IMilestoneReached): string => `${m.value}: ${m.label} (${m.date.format(DATETIME_FORMAT_MILESTONE)})`)
+          .join(", ")}`
+      )
+    }
+
+    celebratedRef.current = true
+  }, [validToken, user, substances])
 
   const labels = {
     [Mode.Forgot]: "Send Code",

@@ -292,6 +292,7 @@ type IReset = InferOutput<typeof ResetSchema>
 const UserSchema = strictObject({
   email: EmailSchema,
   name: NameSchema,
+  seen: DateTimeSchema,
   user: StringSchema
 })
 

@@ -3,29 +3,13 @@ import { type JSX, useMemo } from "react"
 import { Paper, Stack, Text, Title } from "@mantine/core"
 
 import { default as GeoPattern } from "@fnet/geopattern"
-import { colord, extend } from "colord"
-import { default as oklch } from "colord/plugins/oklch"
 
-import { getRandomElement, Page } from "../utils/index.ts"
+import { Page } from "../utils/index.ts"
 import { type IBannerProps } from "../utils/interfaces/IBannerProps.ts"
-
-extend([oklch])
+import { getRandomColor } from "../utils/palette.ts"
 
 // * NOTE: uses (new Date()).toString() by default
-const pattern = (oklchColor: string): string =>
-  GeoPattern.generate(undefined, { color: colord(oklchColor).toHex() }).toDataUrl()
-
-// * NOTE: from theme.css
-const palette = [
-  "--accent-blue",
-  "--accent-cyan",
-  "--accent-green",
-  "--accent-orange",
-  "--accent-purple",
-  "--accent-red"
-] as const
-
-const randomColor = getRandomElement(palette) ?? "--accent-blue"
+const pattern = (color: string): string => GeoPattern.generate(undefined, { color }).toDataUrl()
 
 const quotes: Record<Page, [string, string]> = {
   home: ["Progress, Not Perfection", "One second, one minute, one hour, one day at a time."],
@@ -35,14 +19,7 @@ const quotes: Record<Page, [string, string]> = {
 }
 
 export const Banner = ({ page }: IBannerProps): JSX.Element => {
-  const bannerPattern = useMemo(
-    (): string =>
-      pattern(
-        getComputedStyle(document.documentElement).getPropertyValue(randomColor).trim() ||
-          "oklch(62.33% 0.2056 256.33deg)" // --accent-blue
-      ),
-    []
-  )
+  const bannerPattern = useMemo((): string => pattern(getRandomColor()), [])
 
   const [title, subtitle] = quotes[page] ?? quotes[Page.Home]
 

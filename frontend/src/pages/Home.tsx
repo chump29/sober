@@ -124,7 +124,8 @@ export const Home = ({
   const { isMutating: isUpdating, trigger: update } = useUpdateSubstance(user)
 
   const handleResetDate = async (): Promise<void> => {
-    await handleChangeDate(dayjs().format(DATETIME_MANTINE), { isReset: true, isShowTime: true })
+    // * NOTE: add 1 second skew
+    await handleChangeDate(dayjs().subtract(1, "second").format(DATETIME_MANTINE), { isReset: true, isShowTime: true })
 
     closeReset()
   }
@@ -232,6 +233,9 @@ export const Home = ({
               {selectedSubstance.name}
             </Text>
             ?
+          </Text>
+          <Text c="var(--text-secondary)" size="sm">
+            This will reset your sober date and all related stats to the current date and time.
           </Text>
           <Group justify="flex-end" mt="sm">
             <Tooltip label="Cancel">

@@ -10,6 +10,7 @@ import { fakerEN_US as fake } from "@faker-js/faker"
 import { parse as ms } from "@lukeed/ms"
 import { render, screen, waitFor } from "@testing-library/react"
 import { type UserEvent, userEvent } from "@testing-library/user-event"
+import { default as dayjs } from "dayjs"
 import { default as fetchMock } from "jest-fetch-mock"
 import { match, P } from "ts-pattern"
 
@@ -47,6 +48,14 @@ const fetch = fetchMock.enableMocks().mockResponse(
 )
 
 type MockComponent = Record<string, unknown>
+
+const confettiMock = mock((): Promise<null> => Promise.resolve(null))
+mock.module(
+  "canvas-confetti",
+  (): MockComponent => ({
+    default: confettiMock
+  })
+)
 
 const showNotificationMock = mock((): void => undefined)
 mock.module(
@@ -229,9 +238,11 @@ beforeEach(async (): Promise<void> => {
   localStorage.clear()
 
   token = fake.internet.jwt()
+
   userProfile = {
     email: fake.internet.email(),
     name: fake.person.firstName(),
+    seen: dayjs().utc().format(),
     user: token
   }
 
@@ -389,7 +400,7 @@ describe("App", (): void => {
     )
     expect(updateCacheMock).toHaveBeenCalledWith(
       [Endpoint.User, token],
-      { email: userProfile.email, name: userProfile.name, user: token },
+      { email: userProfile.email, name: userProfile.name, seen: expect.any(String), user: token },
       { revalidate: false }
     )
     expect(updateCacheMock).toHaveBeenCalledWith([Endpoint.Substances, token], [], { revalidate: false })
@@ -747,5 +758,38 @@ describe("App", (): void => {
     await waitFor((): void => {
       expect(localStorage.getItem("soberUser")).toBeNull()
     })
+  })
+
+  test("triggers confetti and notification when milestones are reached since last visit", async (): Promise<void> => {
+    const startDate = dayjs().subtract(2, "days").utc().format()
+
+    const subB = validate({ ...substance, date: startDate, name: `${fake.lorem.word()}1` }, SubstanceSchema)
+    const subA = validate({ ...substance, date: startDate, name: `${fake.lorem.word()}2` }, SubstanceSchema)
+
+    if (!(subA && subB)) {
+      throw new Error("Invalid test substances")
+    }
+
+    substances = [subB, subA]
+
+    userProfile = {
+      ...userProfile,
+      seen: dayjs()
+        .subtract(fake.number.int({ max: 48, min: 24 }), "hours")
+        .utc()
+        .format()
+    }
+
+    await doLogin()
+
+    await waitFor((): void => {
+      expect(confettiMock).toHaveBeenCalledTimes(1)
+    })
+
+    expect(showNotificationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Milestone Reached"
+      })
+    )
   })
 })

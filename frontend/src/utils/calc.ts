@@ -2,8 +2,9 @@ import { type Dayjs, default as dayjs } from "dayjs"
 import { type Duration } from "dayjs/plugin/duration"
 import { match } from "ts-pattern"
 
-import { round, roundDown } from "./index.ts"
+import { Milestone, round, roundDown } from "./index.ts"
 import { type IDisplayStats } from "./interfaces/IDisplay.ts"
+import { type IMilestone, type IMilestoneDefinition } from "./interfaces/IMilestone.ts"
 import { type ISavings } from "./interfaces/ISavings.ts"
 import { CostType } from "./schemas.ts"
 
@@ -23,7 +24,7 @@ const getDiff = (date: string, now: Dayjs = dayjs()): Duration => {
   return dayjs.duration(start.isValid() ? Math.max(0, now.diff(start)) : 0) // clamped at 0
 }
 
-export const TIME = {
+const TIME = {
   DAYS_2MO: DAYS_PER_MONTH * 2,
   DAYS_3MO: DAYS_PER_MONTH * THREE_MONTHS,
   DAYS_6MO: DAYS_PER_MONTH * SIX_MONTHS,
@@ -39,7 +40,7 @@ export const TIME = {
   MONTHS_PER_YEAR
 } as const
 
-export const calculateStats = (date: string, hasDecimals: boolean, now: Dayjs = dayjs()): IDisplayStats => {
+const calculateStats = (date: string, hasDecimals: boolean, now: Dayjs = dayjs()): IDisplayStats => {
   const diff = getDiff(date, now)
 
   const days = diff.asDays()
@@ -59,7 +60,7 @@ export const calculateStats = (date: string, hasDecimals: boolean, now: Dayjs = 
   }
 }
 
-export const calculateSavings = (date: string, cost: number, costType: CostType, now: Dayjs = dayjs()): ISavings => {
+const calculateSavings = (date: string, cost: number, costType: CostType, now: Dayjs = dayjs()): ISavings => {
   const c = Math.max(0, cost) // clamped at 0
 
   const dailyCost = match<CostType, number>(costType)
@@ -83,3 +84,45 @@ export const calculateSavings = (date: string, cost: number, costType: CostType,
     year: dailyCost * TIME.DAYS_PER_YEAR
   }
 }
+
+const FIVE_YEARS = 5
+
+const milestoneDefinitions: IMilestoneDefinition[] = [
+  { days: 1, label: Milestone.Day },
+  { days: TIME.DAYS_PER_WEEK, label: Milestone.Week },
+  { days: TIME.DAYS_PER_FORTNIGHT, label: Milestone.Fortnight },
+  { label: Milestone.Month, months: 1 },
+  { label: Milestone.Months3, months: 3 },
+  { label: Milestone.Months6, months: 6 },
+  { label: Milestone.Year, months: TIME.MONTHS_PER_YEAR },
+  { label: Milestone.Years2, months: TIME.MONTHS_PER_YEAR * 2 },
+  { label: Milestone.Years5, months: TIME.MONTHS_PER_YEAR * FIVE_YEARS }
+] as const
+
+const getMilestones = (date: string, now: Dayjs): IMilestone[] => {
+  const startDate = dayjs(date)
+
+  return milestoneDefinitions.map((milestone: IMilestoneDefinition): IMilestone => {
+    if (milestone.days === undefined) {
+      const targetDate = startDate.add(milestone.months, "months")
+
+      return {
+        completed: !now.isBefore(targetDate),
+        label: milestone.label,
+        months: milestone.months,
+        targetDate
+      } satisfies IMilestone
+    }
+
+    const targetDate = startDate.add(milestone.days, "days")
+
+    return {
+      completed: !now.isBefore(targetDate),
+      days: milestone.days,
+      label: milestone.label,
+      targetDate
+    } satisfies IMilestone
+  })
+}
+
+export { calculateSavings, calculateStats, getMilestones, TIME }

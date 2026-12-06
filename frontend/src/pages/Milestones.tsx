@@ -11,55 +11,15 @@ import {
 
 import { Box, Group, Paper, Progress, SimpleGrid, Stack, Text, Title } from "@mantine/core"
 
-import { type Dayjs, default as dayjs } from "dayjs"
+import { default as dayjs } from "dayjs"
 
 import { Substances } from "../components/Substances.tsx"
-import { TIME } from "../utils/calc.ts"
+import { getMilestones } from "../utils/calc.ts"
 import { useMinutes } from "../utils/displayStore.ts"
-import { FACTOR, Milestone } from "../utils/index.ts"
-import { type IMilestone, type IMilestoneDefinition } from "../utils/interfaces/IMilestone.ts"
+import { FACTOR } from "../utils/index.ts"
+import { type IMilestone } from "../utils/interfaces/IMilestone.ts"
 import { type ISubstancesProps } from "../utils/interfaces/ISubstancesProps.ts"
 import { DATETIME_FORMAT_MILESTONE, DATETIME_FORMAT_SHORT } from "../utils/schemas.ts"
-
-const FIVE_YEARS = 5
-
-const milestoneDefinitions: IMilestoneDefinition[] = [
-  { days: 1, label: Milestone.Day },
-  { days: TIME.DAYS_PER_WEEK, label: Milestone.Week },
-  { days: TIME.DAYS_PER_FORTNIGHT, label: Milestone.Fortnight },
-  { label: Milestone.Month, months: 1 },
-  { label: Milestone.Months3, months: 3 },
-  { label: Milestone.Months6, months: 6 },
-  { label: Milestone.Year, months: TIME.MONTHS_PER_YEAR },
-  { label: Milestone.Years2, months: TIME.MONTHS_PER_YEAR * 2 },
-  { label: Milestone.Years5, months: TIME.MONTHS_PER_YEAR * FIVE_YEARS }
-] as const
-
-const getMilestones = (date: string, now: Dayjs): IMilestone[] => {
-  const startDate = dayjs(date)
-
-  return milestoneDefinitions.map((milestone: IMilestoneDefinition): IMilestone => {
-    if (milestone.days === undefined) {
-      const targetDate = startDate.add(milestone.months, "months")
-
-      return {
-        completed: !now.isBefore(targetDate),
-        label: milestone.label,
-        months: milestone.months,
-        targetDate
-      } satisfies IMilestone
-    }
-
-    const targetDate = startDate.add(milestone.days, "days")
-
-    return {
-      completed: !now.isBefore(targetDate),
-      days: milestone.days,
-      label: milestone.label,
-      targetDate
-    } satisfies IMilestone
-  })
-}
 
 const MilestoneItem = ({ completed, label, targetDate }: IMilestone): JSX.Element => {
   const Icon = completed ? IconLockOpen2 : IconLock

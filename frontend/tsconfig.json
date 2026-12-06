@@ -2,6 +2,6 @@
   "exclude": ["dist", "node_modules"],
   "extends": "./node_modules/@postfmly/config/tsconfig.json",
   "compilerOptions": {
-    "types": ["bun", "node", "react", "react-dom"]
+    "types": ["bun", "canvas-confetti", "node", "react", "react-dom"]
   }
 }

@@ -41,6 +41,7 @@ Scenario: Register, login, fetch, and evict user via HTTP
 		When /api/user is called twice with the access token
 		Then HTTP status 200 is returned
 			And user data is cached
+			And seen timestamp advances
 		When /api/user/evict is called with the access token
 		Then HTTP status 200 is returned
 			And user data is not found in cache

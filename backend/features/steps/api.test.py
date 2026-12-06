@@ -17,7 +17,18 @@ from loadfig import pyproject as load_pyproject
 from whenever import Instant
 
 # pylint: disable=import-private-name
-from api import OTP, Substance, SubstanceDTO, User, _create_jwt, _get_user, get_favicon, get_substances, get_version
+from api import (
+    OTP,
+    Substance,
+    SubstanceDTO,
+    User,
+    UserDTO,
+    _create_jwt,
+    _get_user,
+    get_favicon,
+    get_substances,
+    get_version,
+)
 from env import env
 
 if TYPE_CHECKING:
@@ -141,7 +152,7 @@ def http_user_invalid_token(context: Context) -> None:
 @when("/api/user is called with a token for a nonexistent user")
 def http_user_missing_sub(context: Context) -> None:
     """Call /api/user with valid JWT for missing user UUID"""
-    token: Final[str] = _create_jwt(str(uuid4()))
+    token: Final[str] = _create_jwt(uuid4().hex)
     context.response = context.http_client.get("/api/user", headers=_auth_headers(token))
 
 
@@ -222,7 +233,7 @@ def verify_access_token(context: Context) -> None:
 def http_get_user_twice(context: Context) -> None:
     """Fetch /api/user twice to populate and hit cache"""
     _get_user.cache_clear()
-    context.http_client.get("/api/user", headers=_auth_headers(context.access_token))
+    context.first_user_response = context.http_client.get("/api/user", headers=_auth_headers(context.access_token))
     context.response = context.http_client.get("/api/user", headers=_auth_headers(context.access_token))
 
 
@@ -232,6 +243,22 @@ def verify_user_cached(_: Context) -> None:
     cache: Final[CacheInfo] = _get_user.cache_info()
     assert cache.hits == 1, f"Expected 1 user cache hit, got {cache.hits}"
     assert cache.misses == 1, f"Expected 1 user cache miss, got {cache.misses}"
+
+
+@then("seen timestamp advances")
+def verify_seen_advances(context: Context) -> None:
+    """Verify GET /api/user returns previous seen_at and updates it"""
+    first_body: Final[dict[str, str]] = context.first_user_response.json()
+    second_body: Final[dict[str, str]] = context.response.json()
+    assert first_body.get("seen"), "Missing seen timestamp on first /api/user call"
+    assert second_body.get("seen"), "Missing seen timestamp on second /api/user call"
+    assert second_body["seen"] > first_body["seen"], (
+        f"Expected seen timestamp to advance ({first_body['seen']} -> {second_body['seen']})"
+    )
+
+    dto: Final[UserDTO] = UserDTO.model_validate(second_body)
+    assert str(dto) == repr(dto), "Invalid UserDTO repr"
+    assert second_body["email"] in str(dto), "Missing email in UserDTO string"
 
 
 @when("/api/user/evict is called with the access token")

@@ -1,5 +1,7 @@
 import { type Dayjs } from "dayjs"
 
+import { type ISelectOption } from "./ISelectOption.ts"
+
 // * NOTE: leaving I prefix even though types
 
 export type IMilestoneDefinition =
@@ -17,4 +19,8 @@ export type IMilestoneDefinition =
 export type IMilestone = IMilestoneDefinition & {
   completed: boolean
   targetDate: Dayjs
+}
+
+export interface IMilestoneReached extends ISelectOption {
+  date: Dayjs
 }

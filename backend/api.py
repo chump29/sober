@@ -5,6 +5,7 @@
 """API Service"""
 
 from contextlib import asynccontextmanager
+from datetime import timedelta
 from decimal import Decimal
 from email.headerregistry import Address
 from email.message import EmailMessage
@@ -152,26 +153,27 @@ _MAX_LEN_STR: Final[int] = 64
 
 _MAX_LEN_EMAIL: Final[int] = 254
 
-_MAX_LEN_UUID: Final[int] = 36
+_MAX_LEN_UUID: Final[int] = 32
 
 
 @final
 class User(DBModel):
     """User database model"""
 
-    created = ISODateTimeField(default=_get_datetime_now)
+    created_at = ISODateTimeField(default=_get_datetime_now)
     email = CharField(max_length=_MAX_LEN_EMAIL, unique=True)
     id = AutoField()
+    seen_at = ISODateTimeField(default=_get_datetime_now)
     name = CharField(max_length=_MAX_LEN_STR)
     password = CharField()
-    # * NOTE: using CharField instead of UUID for convenience
-    user = CharField(max_length=_MAX_LEN_UUID, default=lambda: str(uuid4()), unique=True)
+    # * NOTE: using CharField instead of UUIDField for convenience
+    user = CharField(max_length=_MAX_LEN_UUID, default=lambda: uuid4().hex, unique=True)
 
     def __str__(self: User) -> str:
         """Show User data as string"""
         return (
             f"name={self.name}, email={self.email}, user={_shorten(self.user)}, "
-            f"created={_format_datetime(self.created)}"
+            f"created_at={_format_datetime(self.created_at)}, seen_at={_format_datetime(self.seen_at)}"
         )
 
     def __repr__(self: User) -> str:
@@ -282,11 +284,12 @@ class UserDTO(BaseValidation):
 
     email: EmailStr
     name: StrictStr = Field(max_length=_MAX_LEN_STR)
+    seen: AwareDatetime
     user: StrictStr = Field(max_length=_MAX_LEN_UUID)
 
     def __str__(self: UserDTO) -> str:
         """Show UserDTO data as string"""
-        return f"email={self.email}, name={self.name}, user={_shorten(self.user)}"
+        return f"email={self.email}, name={self.name}, seen={_format_datetime(self.seen)}, user={_shorten(self.user)}"
 
     def __repr__(self: UserDTO) -> str:
         """Show UserDTO data as string representation"""
@@ -309,6 +312,9 @@ def _log(msg: str, info: str | None = None) -> None:
     s: Final[str] = f"[bold green]{msg}[/bold green]"
 
     _CONSOLE.log(s if not info else f"{s}: [cyan]{info}[/cyan]")
+
+
+_SKEW: Final[timedelta] = timedelta(seconds=5)
 
 
 @final
@@ -334,9 +340,9 @@ class SubstanceDTO(BaseValidation):
 
     @field_validator("date")  # must be first decorator
     @classmethod
-    def date_lte(cls: type[SubstanceDTO], date: datetime) -> datetime:
+    def date_lte(cls: type[SubstanceDTO], date: AwareDatetime) -> AwareDatetime:
         """Check date"""
-        if date > _get_datetime_now():
+        if date > _get_datetime_now() + _SKEW:
             msg: Final[str] = "Date cannot be in the future"
 
             _log(msg, _format_datetime(date))
@@ -994,9 +1000,15 @@ def _get_user(user: str) -> User | None:
 )
 def get_user(user: Annotated[User, Depends(_verify_jwt)]) -> UserDTO:
     """Get user"""
+    last_seen: Final[datetime] = user.seen_at
+
+    user.seen_at = _get_datetime_now()
+    user.save(only=[User.seen_at])
+
     return UserDTO(
         email=user.email,
         name=user.name,
+        seen=last_seen,
         user=user.user,
     )
 
