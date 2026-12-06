@@ -454,6 +454,8 @@ async def lifespan(_: FastAPI) -> AsyncGenerator:
     def _start_db() -> None:
         found: Final[bool] = _DB_PATH.exists()
 
+        _DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+
         DB.connect()
 
         DB.create_tables([User, Substance, OTP])
