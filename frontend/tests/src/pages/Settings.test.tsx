@@ -22,11 +22,9 @@ import { CostType, StatsType } from "../../../src/utils/schemas.ts"
 import { getSubstance, toDisplay } from "../utils/helpers.ts"
 
 const showNotificationMock = mock((): void => undefined)
-const hideNotificationMock = mock((): void => undefined)
 mock.module(
   "@mantine/notifications",
   (): Record<string, unknown> => ({
-    hideNotification: hideNotificationMock,
     showNotification: showNotificationMock
   })
 )
@@ -146,7 +144,6 @@ describe("Settings", (): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
     })
 
-    expect(hideNotificationMock).toHaveBeenCalledWith("update")
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "update",
@@ -203,7 +200,6 @@ describe("Settings", (): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
     })
 
-    expect(hideNotificationMock).toHaveBeenCalledWith("update")
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "update",
@@ -245,7 +241,6 @@ describe("Settings", (): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
     })
 
-    expect(hideNotificationMock).toHaveBeenCalledWith("update")
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "update",
@@ -287,7 +282,6 @@ describe("Settings", (): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
     })
 
-    expect(hideNotificationMock).toHaveBeenCalledWith("update")
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "update",
@@ -352,7 +346,6 @@ describe("Settings", (): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
     })
 
-    expect(hideNotificationMock).toHaveBeenCalledWith("update")
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "update",
@@ -409,7 +402,6 @@ describe("Settings", (): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
     })
 
-    expect(hideNotificationMock).toHaveBeenCalledWith("update")
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "update",

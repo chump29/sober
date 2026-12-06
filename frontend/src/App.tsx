@@ -44,7 +44,7 @@ import {
 } from "@mantine/core"
 import { useField } from "@mantine/form"
 import { useDisclosure, useLocalStorage } from "@mantine/hooks"
-import { hideNotification, showNotification } from "@mantine/notifications"
+import { showNotification } from "@mantine/notifications"
 
 import { info } from "@postfmly/logger"
 import { type Nullable, type Optional } from "@postfmly/types"
@@ -1114,7 +1114,6 @@ export const App = (): JSX.Element => {
                     origin: { y: 0.7 },
                     particleCount: 70
                   })
-                  hideNotification("textMsg")
                   showNotification({
                     color: "var(--accent-orange)",
                     icon: <IconConfetti color="var(--text-dark)" size={20} />,

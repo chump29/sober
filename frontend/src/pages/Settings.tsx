@@ -3,7 +3,7 @@ import { type ChangeEvent, type JSX, useState } from "react"
 import { IconCheck, IconExclamationCircle, IconSettings } from "@tabler/icons-react"
 
 import { Box, Center, Group, NumberInput, Paper, Select, Stack, Switch, Text, Title, Tooltip } from "@mantine/core"
-import { hideNotification, showNotification } from "@mantine/notifications"
+import { showNotification } from "@mantine/notifications"
 
 import { info } from "@postfmly/logger"
 import { type Nullable, type Optional } from "@postfmly/types"
@@ -92,7 +92,6 @@ export const Settings = ({
 
     setSelectedSubstance(data)
 
-    hideNotification("update") // only show single notification
     showNotification({
       color: "var(--accent-green)",
       icon: <IconCheck color="var(--text-primary)" size={20} />,

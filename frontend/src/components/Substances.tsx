@@ -92,7 +92,6 @@ export const Substances = ({
 
     setSelectedSubstance(data)
 
-    hideNotification("update") // only show single notification
     showNotification({
       color: "var(--accent-green)",
       icon: <IconCheck color="var(--text-primary)" size={20} />,
@@ -166,7 +165,6 @@ export const Substances = ({
       return
     }
 
-    hideNotification("update") // only show single notification
     showNotification({
       color: "var(--accent-green)",
       icon: <IconCheck color="var(--text-primary)" size={20} />,
@@ -274,7 +272,6 @@ export const Substances = ({
 
     setSelectedSubstance(remainingSubstances[0] ?? defaultSubstance)
 
-    hideNotification("update") // only show single notification
     showNotification({
       color: "var(--accent-green)",
       icon: <IconCheck color="var(--text-primary)" size={20} />,

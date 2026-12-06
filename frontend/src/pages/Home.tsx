@@ -178,7 +178,6 @@ export const Home = ({
 
     const message = options.isReset === undefined ? "Updated" : "Reset"
 
-    hideNotification("update") // only show single notification
     showNotification({
       color: "var(--accent-green)",
       icon: <IconCheck color="var(--text-primary)" size={20} />,
