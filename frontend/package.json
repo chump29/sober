@@ -96,7 +96,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "csval": "^3.0.2",
-    "cve-lite-cli": "^1.45.0",
+    "cve-lite-cli": "^1.46.0",
     "fdir-size": "^1.0.3",
     "jest-fetch-mock": "^4.2.0",
     "lcov-total": "^2.1.1",

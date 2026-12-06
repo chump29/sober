@@ -44,7 +44,7 @@ import {
 } from "@mantine/core"
 import { useField } from "@mantine/form"
 import { useDisclosure, useLocalStorage } from "@mantine/hooks"
-import { showNotification } from "@mantine/notifications"
+import { hideNotification, showNotification } from "@mantine/notifications"
 
 import { info } from "@postfmly/logger"
 import { type Nullable, type Optional } from "@postfmly/types"
@@ -828,9 +828,8 @@ export const App = (): JSX.Element => {
     confetti({
       colors: getAllColors(),
       disableForReducedMotion: true,
-      origin: { y: 0.6 },
-      particleCount: 70,
-      spread: 65
+      origin: { y: 0.7 },
+      particleCount: 70
     })?.catch(handleError)
 
     const [first] = milestones
@@ -838,7 +837,7 @@ export const App = (): JSX.Element => {
     if (first) {
       showNotification({
         color: "var(--accent-orange)",
-        icon: <IconConfetti color="var(--text-primary)" size={20} />,
+        icon: <IconConfetti color="var(--text-dark)" size={20} />,
         message: (
           <Stack gap={2}>
             {milestones.map(
@@ -1102,6 +1101,43 @@ export const App = (): JSX.Element => {
                   </Tooltip>
                 )
               })}
+              {/* // ! FOR TESTING */}
+              <NavLink
+                c="var(--accent-orange)"
+                label="YAY"
+                leftSection={<IconStar size={24} />}
+                onClick={(): void => {
+                  closeNav()
+                  confetti({
+                    colors: getAllColors(),
+                    disableForReducedMotion: true,
+                    origin: { y: 0.7 },
+                    particleCount: 70
+                  })
+                  hideNotification("textMsg")
+                  showNotification({
+                    color: "var(--accent-orange)",
+                    icon: <IconConfetti color="var(--text-dark)" size={20} />,
+                    id: "testMsg",
+                    message: (
+                      <Text size="sm">
+                        <Text fw="bold" span={true}>
+                          100 Years
+                        </Text>
+                        : Sleeping ({dayjs().utc().format(DATETIME_FORMAT_MILESTONE)})
+                      </Text>
+                    ),
+                    title: "Milestone Reached"
+                  })
+                }}
+                p="12px 14px"
+                styles={{
+                  label: {
+                    fontWeight: "bold"
+                  }
+                }}
+              />
+              {/* // ! FOR TESTING */}
             </Stack>
             <Box mt="auto">
               <Divider color="var(--border-default)" mb="md" />

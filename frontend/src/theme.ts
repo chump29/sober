@@ -77,6 +77,11 @@ export const theme: MantineThemeOverride = createTheme({
         withBorder: true
       },
       styles: {
+        icon: {
+          "& svg": {
+            strokeWidth: 2.2
+          }
+        },
         root: {
           backgroundColor: "var(--bg-primary)",
           borderColor: "var(--text-primary)",

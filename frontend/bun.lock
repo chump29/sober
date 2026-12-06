@@ -48,7 +48,7 @@
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.3.1",
         "csval": "^3.0.2",
-        "cve-lite-cli": "^1.45.0",
+        "cve-lite-cli": "^1.46.0",
         "fdir-size": "^1.0.3",
         "jest-fetch-mock": "^4.2.0",
         "lcov-total": "^2.1.1",
@@ -477,7 +477,7 @@
 
     "csval": ["csval@3.0.2", "https://npm.postfmly.com/csval/-/csval-3.0.2.tgz", { "dependencies": { "ajv": "^8.20.0", "commander": "^15.0.0", "papaparse": "^5.5.3" }, "bin": { "csval": "src/cli.js" } }, "sha512-ZyCnJfpKcj239USnn0cw4RidL7UimTR5PgZEKwEJx9hC8pQD6yuj93OktocPhxGan8i+UPSHEywID6bDouf5TQ=="],
 
-    "cve-lite-cli": ["cve-lite-cli@1.45.0", "https://npm.postfmly.com/cve-lite-cli/-/cve-lite-cli-1.45.0.tgz", { "dependencies": { "fflate": "^0.8.3", "semver": "^7.8.5", "yaml": "^2.7.1", "yarn-lockfile": "^1.1.0" }, "bin": { "cve-lite": "dist/index.js" } }, "sha512-qkvUWScZxNwajJP6AHaIwl224OQe79CyYF1mMiejGSmF4mjPOBkRBTWzxhjPw3gIP01tLmhrWXDD3vJqr1mwVg=="],
+    "cve-lite-cli": ["cve-lite-cli@1.46.0", "https://npm.postfmly.com/cve-lite-cli/-/cve-lite-cli-1.46.0.tgz", { "dependencies": { "fflate": "^0.8.3", "semver": "^7.8.5", "yaml": "^2.7.1", "yarn-lockfile": "^1.1.0" }, "bin": { "cve-lite": "dist/index.js" } }, "sha512-4OmluTgm1/mq4B8yTGZC5psEY4kNmPfndYCq41NXmlLfyZLtMltlc/XqZiAnfpVvX5n0Vqx8jHnNSBWQAh1ALA=="],
 
     "d3-array": ["d3-array@3.2.5", "https://npm.postfmly.com/d3-array/-/d3-array-3.2.5.tgz", { "dependencies": { "internmap": "1 - 2" } }, "sha512-Th8qGXoBalmWsstpkuhmBuTsBQIFqYOJtjlBvNVvBfJ8E3uYusBUwUR8HU20U0qKKQkgCvKyR1YjiozWadk5QA=="],
 
