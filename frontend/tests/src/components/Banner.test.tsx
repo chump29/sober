@@ -37,7 +37,9 @@ beforeEach((): void => {
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
 describe("Banner", (): void => {
   test.each(pages)("renders for %s", (page: Page, title: string, subtitle: string): void => {
-    render(<Banner page={page} />, { wrapper: MantineProvider })
+    // ! FOR TESTING
+    //render(<Banner page={page} />, { wrapper: MantineProvider })
+    render(<Banner page={page} useNew={false} />, { wrapper: MantineProvider })
 
     expect(screen.getByRole("heading", { name: title })).toBeInTheDocument()
     expect(screen.getByText(subtitle)).toBeInTheDocument()

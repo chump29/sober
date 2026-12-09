@@ -4,9 +4,7 @@ import { default as path } from "node:path"
 import { type Optional } from "@postfmly/types"
 
 import { default as react } from "@vitejs/plugin-react"
-import { default as getDirSize } from "fdir-size"
 import { type Rule, type Selector, type SelectorComponent } from "lightningcss"
-import { default as prettyBytes } from "pretty-bytes"
 import { default as removeAttributes } from "rollup-plugin-jsx-remove-attributes"
 import { defineConfig } from "vite"
 import { ViteMinifyPlugin as minifyHtml } from "vite-plugin-minify"
@@ -169,17 +167,6 @@ export default defineConfig({
           })
 
         await Promise.all(tasks)
-      }
-    },
-    {
-      enforce: "post",
-      name: "size",
-      async closeBundle(): Promise<void> {
-        console.info(
-          `\nTotal Size: ${prettyBytes(await getDirSize("dist"), {
-            maximumFractionDigits: 2
-          })}`
-        )
       }
     }
   ]

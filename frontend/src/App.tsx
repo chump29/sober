@@ -53,9 +53,11 @@ import { type Nullable, type Optional } from "@postfmly/types"
 
 import { default as pluralize } from "@jarrodek/pluralize"
 import { parse as ms } from "@lukeed/ms"
+import { balloons } from "balloons-js"
 import { default as confetti } from "canvas-confetti"
 import { default as dayjs } from "dayjs"
 import { dequal as equal } from "dequal/lite"
+import { default as JSConfetti } from "js-confetti"
 import { useSWRConfig } from "swr"
 import { default as useSWR } from "swr/immutable"
 import { titleCase } from "title-case"
@@ -186,6 +188,9 @@ export const App = (): JSX.Element => {
 
   const [loggingIn, setLoggingIn] = useState<boolean>(false)
   const [loggingOut, setLoggingOut] = useState<boolean>(false)
+
+  // ! FOR TESTING
+  const [useNew, setUseNew] = useState<boolean>(false)
 
   const [soberUser, setSoberUser, resetSoberUser] = useLocalStorage<Optional<string>>({
     defaultValue: undefined,
@@ -1106,6 +1111,109 @@ export const App = (): JSX.Element => {
                   </Tooltip>
                 )
               })}
+              {/* ! FOR TESTING */}
+              {validToken ? (
+                <>
+                  <Tooltip label="Click Me #1">
+                    <NavLink
+                      c="var(--accent-orange)"
+                      label="YAY¹"
+                      leftSection={<IconStar size={24} />}
+                      onClick={(): void => {
+                        closeNav()
+                        confetti({
+                          colors: getAllColors(),
+                          disableForReducedMotion: true,
+                          origin: { y: 0.7 },
+                          particleCount: 70
+                        })
+                      }}
+                      p="12px 14px"
+                      styles={{
+                        label: {
+                          fontWeight: "bold"
+                        }
+                      }}
+                    />
+                  </Tooltip>
+                  <Tooltip label="Click Me #2">
+                    <NavLink
+                      c="var(--accent-orange)"
+                      label="YAY²"
+                      leftSection={<IconStar size={24} />}
+                      onClick={(): void => {
+                        closeNav()
+                        new JSConfetti().addConfetti({ confettiColors: getAllColors() }).catch(handleError)
+                      }}
+                      p="12px 14px"
+                      styles={{
+                        label: {
+                          fontWeight: "bold"
+                        }
+                      }}
+                    />
+                  </Tooltip>
+                  <Tooltip label="Click Me #3">
+                    <NavLink
+                      c="var(--accent-orange)"
+                      label="YAY³"
+                      leftSection={<IconStar size={24} />}
+                      onClick={(): void => {
+                        closeNav()
+                        balloons().catch(handleError)
+                      }}
+                      p="12px 14px"
+                      styles={{
+                        label: {
+                          fontWeight: "bold"
+                        }
+                      }}
+                    />
+                  </Tooltip>
+                  <Tooltip label="Click Me #4">
+                    <NavLink
+                      c="var(--accent-orange)"
+                      label="YAY⁴"
+                      leftSection={<IconStar size={24} />}
+                      onClick={(): void => {
+                        closeNav()
+                        confetti({
+                          colors: getAllColors(),
+                          disableForReducedMotion: true,
+                          origin: { y: 0.7 },
+                          particleCount: 70
+                        })
+                        new JSConfetti().addConfetti({ confettiColors: getAllColors() }).catch(handleError)
+                        balloons().catch(handleError)
+                      }}
+                      p="12px 14px"
+                      styles={{
+                        label: {
+                          fontWeight: "bold"
+                        }
+                      }}
+                    />
+                  </Tooltip>
+                  <Tooltip label="Toggle Banner">
+                    <NavLink
+                      c="var(--accent-orange)"
+                      label="BANNER"
+                      leftSection={<IconStar size={24} />}
+                      onClick={(): void => {
+                        closeNav()
+                        setUseNew(!useNew)
+                      }}
+                      p="12px 14px"
+                      styles={{
+                        label: {
+                          fontWeight: "bold"
+                        }
+                      }}
+                    />
+                  </Tooltip>
+                </>
+              ) : null}
+              {/* ! FOR TESTING */}
             </Stack>
             <Box mt="auto">
               <Divider color="var(--border-default)" mb="md" />
@@ -1186,7 +1294,7 @@ export const App = (): JSX.Element => {
               md: "xl"
             }}
             w="100%">
-            <Banner page={page} />
+            <Banner page={page} useNew={useNew} />
             {renderPage()}
             {Boolean(validToken) && <Quote />}
           </Stack>
