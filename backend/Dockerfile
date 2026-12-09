@@ -34,7 +34,7 @@ RUN apk add --no-cache tzdata sqlite
 WORKDIR /backend
 
 COPY --from=build /backend/.venv /backend/.venv
-COPY --from=build /backend/api.py /backend/env.py /backend/pyproject.toml /backend/email.mjml /backend/
+COPY --from=build /backend/*.py /backend/pyproject.toml /backend/email.mjml /backend/
 
 COPY --chmod=755 healthcheck.sh /usr/local/bin/healthcheck.sh
 
