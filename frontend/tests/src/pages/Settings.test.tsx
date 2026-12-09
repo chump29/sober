@@ -12,13 +12,13 @@ import { fakerEN_US as fake } from "@faker-js/faker"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { type UserEvent, userEvent } from "@testing-library/user-event"
 import { default as fetchMock } from "jest-fetch-mock"
-import { type Cache, SWRConfig } from "swr"
+import { type Cache, SWRConfig, unstable_serialize } from "swr"
 import { match, P } from "ts-pattern"
 
 import { Endpoint, getKeyByValue, HttpMethod, validate } from "../../../src/utils/index.ts"
 import { type ISubstance, SubstanceSchema } from "../../../src/utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../../../src/utils/interfaces/ISubstancesProps.ts"
-import { CostType, StatsType } from "../../../src/utils/schemas.ts"
+import { CostType, type IUser, StatsType, UserSchema } from "../../../src/utils/schemas.ts"
 import { getSubstance, toDisplay } from "../utils/helpers.ts"
 
 const showNotificationMock = mock((): void => undefined)
@@ -41,6 +41,8 @@ let substance: ISubstance
 let setSelectedSubstance: ReturnType<typeof mock>
 let currentUser: Nullable<string>
 let fetchResponse: Nullable<ISubstance>
+let userProfile: Nullable<IUser> = null
+let userFetchResponse: Nullable<IUser> = null
 let lastRequest: Nullable<Request> = null
 
 const fetch = fetchMock.enableMocks().mockResponse((req: Request): Response => {
@@ -49,6 +51,9 @@ const fetch = fetchMock.enableMocks().mockResponse((req: Request): Response => {
   return match<string, Response>(new URL(req.url).pathname)
     .with(P.string.includes(Endpoint.UpdateSubstance), () =>
       fetchResponse === null ? new Response(null, { status: 404 }) : Response.json(fetchResponse)
+    )
+    .with(P.string.endsWith(Endpoint.UpdateUser), () =>
+      userFetchResponse === null ? new Response(null, { status: 404 }) : Response.json(userFetchResponse)
     )
     .otherwise((s: string): never => {
       throw new Error(`Invalid API call: ${s}`)
@@ -69,9 +74,14 @@ const renderSettings = async (overrides: Partial<ISubstancesProps> = {}): Promis
     ...overrides
   }
 
+  const cache: Cache = new Map()
+  if (props.user && userProfile) {
+    cache.set(unstable_serialize([Endpoint.User, props.user]), { data: userProfile })
+  }
+
   await act((): Promise<void> => {
     render(
-      <SWRConfig value={{ provider: (): Cache => new Map() }}>
+      <SWRConfig value={{ provider: (): Cache => cache }}>
         <Settings {...props} />
       </SWRConfig>,
       { wrapper: MantineProvider }
@@ -81,10 +91,11 @@ const renderSettings = async (overrides: Partial<ISubstancesProps> = {}): Promis
   })
 }
 
-const reCostPer = /Cost Per/u
-const reShowCoin = /Show Coin/u
-const reShowDecimals = /Show Decimals/u
-const reShowCost = /Show Cost/u
+const reCostPer = /Cost Per/v
+const reShowCoin = /Show Coin/v
+const reShowDecimals = /Show Decimals/v
+const reShowCost = /Show Cost/v
+const reAvatarSeed = /^[\da-f]{32}$/v
 
 beforeEach((): void => {
   substance = getSubstance({
@@ -101,6 +112,19 @@ beforeEach((): void => {
 
   currentUser = fake.internet.jwt()
   setSelectedSubstance = mock((): undefined => undefined)
+
+  const baseUser = validate(
+    {
+      avatarSeed: null,
+      email: fake.internet.email(),
+      name: fake.person.firstName(),
+      seen: new Date().toISOString(),
+      user: currentUser
+    },
+    UserSchema
+  )
+  userProfile = baseUser
+  userFetchResponse = baseUser
 })
 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
@@ -474,5 +498,133 @@ describe("Settings", (): void => {
     )
 
     expect(input).toHaveValue(`$ ${substance.cost.toFixed(2)}`)
+  })
+
+  test("displays empty avatar seed and disables Clear when seed is null", async (): Promise<void> => {
+    await renderSettings()
+
+    expect(screen.getByLabelText("Avatar Seed")).toHaveValue("")
+    expect(screen.getByRole("button", { name: "Randomize" })).toBeEnabled()
+    expect(screen.getByRole("button", { name: "Clear" })).toBeDisabled()
+  })
+
+  test("randomizes avatar seed", async (): Promise<void> => {
+    const generatedSeed = crypto.randomUUID().replaceAll("-", "")
+    const updatedUser = validate(
+      {
+        ...userProfile,
+        avatarSeed: generatedSeed
+      },
+      UserSchema
+    )
+
+    userFetchResponse = updatedUser
+
+    await renderSettings()
+
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole("button", { name: "Randomize" }))
+
+    await waitFor((): void => {
+      expect(fetch).toHaveBeenCalledTimes(1)
+    })
+
+    expect(lastRequest?.url).toContain(`/api/${Endpoint.UpdateUser}`)
+    expect(lastRequest?.method).toBe(HttpMethod.PUT)
+    expect(await lastRequest?.json()).toStrictEqual({
+      avatarSeed: expect.stringMatching(reAvatarSeed)
+    })
+
+    await waitFor((): void => {
+      expect(screen.getByLabelText("Avatar Seed")).toHaveValue(generatedSeed)
+    })
+
+    expect(screen.getByRole("button", { name: "Clear" })).toBeEnabled()
+    expect(showNotificationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "update",
+        message: "Avatar Seed randomized.",
+        title: "Setting Updated"
+      })
+    )
+  })
+
+  test("clears avatar seed", async (): Promise<void> => {
+    const existingSeed = crypto.randomUUID().replaceAll("-", "")
+
+    userProfile = validate(
+      {
+        ...userProfile,
+        avatarSeed: existingSeed
+      },
+      UserSchema
+    )
+
+    userFetchResponse = validate(
+      {
+        ...userProfile,
+        avatarSeed: null
+      },
+      UserSchema
+    )
+
+    await renderSettings()
+
+    expect(screen.getByLabelText("Avatar Seed")).toHaveValue(existingSeed)
+
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole("button", { name: "Clear" }))
+
+    await waitFor((): void => {
+      expect(fetch).toHaveBeenCalledTimes(1)
+    })
+
+    expect(await lastRequest?.json()).toStrictEqual({})
+
+    await waitFor((): void => {
+      expect(screen.getByLabelText("Avatar Seed")).toHaveValue("")
+    })
+
+    expect(screen.getByRole("button", { name: "Clear" })).toBeDisabled()
+    expect(showNotificationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "update",
+        message: "Avatar Seed cleared.",
+        title: "Setting Updated"
+      })
+    )
+  })
+
+  test("shows error notification when avatar seed update fails", async (): Promise<void> => {
+    userFetchResponse = null
+
+    await renderSettings()
+
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole("button", { name: "Randomize" }))
+
+    await waitFor((): void => {
+      expect(fetch).toHaveBeenCalledTimes(1)
+    })
+
+    expect(showNotificationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "Could not update Avatar Seed",
+        title: "Setting Update Failed"
+      })
+    )
+  })
+
+  test("does not update avatar seed when user is null", async (): Promise<void> => {
+    await renderSettings({ user: null })
+
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole("button", { name: "Randomize" }))
+
+    expect(fetch).not.toHaveBeenCalled()
   })
 })

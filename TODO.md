@@ -21,24 +21,6 @@
 
 ---
 
-- [ ] **Avatar Customization (`landscape` + Shuffle Seed)** <sup>*2-3hrs [UI/API/DB]*</sup>
-- **Frontend (`UserAvatar.tsx`):** Switch DiceBear style to `landscape` (with `animation: true` and theme-matched `backgroundColor` palette) and overlay the user's first initial with high contrast.
-- **Backend (`User` model & `PATCH /api/user`):** Add optional `avatar_seed` field (defaulting to `user.name` when `null`).
-- **Frontend (`Settings.tsx`):** Add a live avatar preview and a **"Shuffle Avatar"** button that generates a new random seed and saves it to the user profile.
-
----
-
-- [x] **Milestone Confetti (`canvas-confetti`)** <sup>*1-2hrs [UI/API/DB]*</sup>
-- Track `User.last_visited` (return previous timestamp on `GET /api/user`, then update to `now`).
-- Trigger subtle theme-colored confetti on app load if `now >= milestoneDate && milestoneDate > previousLastVisited` (respecting `prefers-reduced-motion`).
-
----
-
-- [ ] **Crisis & Support Helpline Popup (`tel:` links)** <sup>*30mins [UI]*</sup>
-- Add a subtle **"Get Support"** button (accessible logged in or out) opening a modal with clickable `tel:` / `sms:` links and visible numbers for **988** (Suicide & Crisis Lifeline), **SAMHSA** (`1-800-662-4357`), and **Crisis Text Line** (`741741`).
-
----
-
 - [ ] **Serene Craving Countdown (`3–5 min` Grounding Screen)** <sup>*1-2hrs [UI]*</sup>
 - Full-screen dark overlay with a `3` or `5` minute countdown, slow fading breathing prompts (`4-4-4-4`), and a subtle **"End Early"** button.
 

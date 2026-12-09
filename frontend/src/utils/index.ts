@@ -114,6 +114,7 @@ const Endpoint = {
   Reset: "auth/reset",
   Substances: "substances",
   UpdateSubstance: "substances/update",
+  UpdateUser: "user/update",
   User: "user",
   Version: "version"
 } as const

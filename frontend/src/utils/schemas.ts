@@ -20,9 +20,11 @@ import {
   minLength,
   minValue,
   nonEmpty,
+  nullish,
   number,
   optional,
   pipe,
+  regex,
   strictObject,
   string,
   transform,
@@ -115,8 +117,8 @@ const UrlSchema = pipe(StringSchema, url())
 
 type UrlSchema = typeof UrlSchema
 
-const MIN_TIMEOUT = ms(".2s")
-const MAX_TIMEOUT = ms("60s")
+const MIN_TIMEOUT = ms("1s")
+const MAX_TIMEOUT = ms("2m")
 
 /**
  * Validate API timeout
@@ -288,8 +290,30 @@ const ResetSchema = strictObject({
 // * NOTE: leaving I prefix even though type
 type IReset = InferOutput<typeof ResetSchema>
 
+/**
+ * UUIDv4 length
+ * @summary Without dashes
+ */
+const UUID_LEN = 32
+
+/**
+ * UUIDv4 regex
+ * @summary Without dashes
+ * @see {@link https://www.rfc-editor.org/info/rfc9562/#section-5.4 UUID Version 4}
+ */
+const UUID_REGEX = /^[\da-f]{12}4[\da-f]{3}[89ab][\da-f]{15}$/iv
+
+/**
+ * Validate avatar seed
+ * @summary Non-empty string, length = {@link UUID_LEN}
+ */
+const AvatarSeedSchema = optional(pipe(StringSchema, length(UUID_LEN), regex(UUID_REGEX)))
+
+type AvatarSeedSchema = typeof AvatarSeedSchema
+
 /** Validate an {@link IUser} object */
 const UserSchema = strictObject({
+  avatarSeed: nullish(AvatarSeedSchema),
   email: EmailSchema,
   name: NameSchema,
   seen: DateTimeSchema,
@@ -314,7 +338,18 @@ const QuoteSchema = strictObject({
 // * NOTE: leaving I prefix even though type
 type IQuote = InferOutput<typeof QuoteSchema>
 
+/**
+ * Validate user update
+ */
+const UpdateUserSchema = strictObject({
+  avatarSeed: AvatarSeedSchema
+})
+
+// * NOTE: leaving I prefix even though type
+type IUpdateUser = InferOutput<typeof UpdateUserSchema>
+
 export {
+  AvatarSeedSchema,
   BooleanSchema,
   CostSchema,
   CostType,
@@ -335,6 +370,7 @@ export {
   type IQuote,
   type IRegister,
   type IReset,
+  type IUpdateUser,
   type IUser,
   JWTSchema,
   LoginSchema,
@@ -353,6 +389,7 @@ export {
   StatsTypeSchema,
   StringSchema,
   TimeoutSchema,
+  UpdateUserSchema,
   UrlSchema,
   UserSchema
 }

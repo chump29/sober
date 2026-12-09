@@ -77,15 +77,15 @@
     transparent 20px
   );
 
-  --shadow-avatar: 0 0 1px oklch(0 0 0 / 90%), 0 1px 3px oklch(0 0 0 / 60%);
+  --shadow-avatar: 0 1px 2px oklch(0 0 0 / 85%), 0 0 6px oklch(0 0 0 / 60%);
   --shadow-coin:
     0 0 0 3px oklch(41.13% 0.1265 74.32), 0 0 0 6px oklch(76.54% 0.134 82.52), 0 12px 35px oklch(0% 0 0 / 45%),
     0 0 35px oklch(79.79% 0.183 205.88 / 16%), inset 0 0 12px oklch(100% 0 0 / 70%);
-  --shadow-coin-branches: 0 1px 0 oklch(95.7% 0.068 94.78), 0 2px 2px oklch(29% 0.062 60.78 / 0.7);
+  --shadow-coin-branches: 0 1px 0 oklch(95.7% 0.068 94.78), 0 2px 2px oklch(29% 0.062 60.78 / 70%);
   --shadow-coin-ring: inset 0 2px 5px oklch(100% 0 0 / 50%), 0 1px 2px oklch(27.42% 0.0827 65.51 / 40%);
   --shadow-coin-text:
-    0 -1px 1px oklch(96.5% 0.052 92.51 / 0.95), 0 1px 0 oklch(91.4% 0.089 87.05 / 0.75),
-    0 2px 1px oklch(42.8% 0.106 72.84 / 0.85), 0 3px 3px oklch(29% 0.062 60.78 / 0.55);
+    0 -1px 1px oklch(96.5% 0.052 92.51 / 95%), 0 1px 0 oklch(91.4% 0.089 87.05 / 75%),
+    0 2px 1px oklch(42.8% 0.106 72.84 / 85%), 0 3px 3px oklch(29% 0.062 60.78 / 55%);
   --shadow-login-button: 0 5px 20px oklch(80.69% 0.1375 203.67deg / 12%);
   --shadow-modal: 0 0 45px oklch(58.8625% 0.225816 258.7831deg / 14%);
   --shadow-paper: 0 4px 18px oklch(0% 0 0deg / 16%);

@@ -3,24 +3,27 @@ import { type JSX, useMemo } from "react"
 import { Avatar, Box, Text } from "@mantine/core"
 
 import { Avatar as DiceBear, Style } from "@dicebear/core/lite"
-import { default as waves } from "@dicebear/styles/waves.json" with { type: "json" }
+import { default as landscape } from "@dicebear/styles/landscape.json" with { type: "json" }
 
 import { type IUserAvatarProps } from "../utils/interfaces/IUserAvatarProps.ts"
+import { getAllColors } from "../utils/palette.ts"
 
-const style = new Style(waves)
+const style = new Style(landscape)
 
-export const UserAvatar = ({ name, ...others }: IUserAvatarProps): JSX.Element => {
+export const UserAvatar = ({ name, seed, ...others }: IUserAvatarProps): JSX.Element => {
   const cleanName = name.trim()
+
+  const userSeed = seed ?? cleanName
 
   const src = useMemo(
     (): string =>
       new DiceBear(style, {
-        layerVariant: ["calm"],
-        rotationVariant: ["free"],
-        seed: cleanName || "User",
+        animation: true,
+        backgroundColor: getAllColors(),
+        seed: userSeed,
         size: 32
       }).toDataUri(),
-    [cleanName]
+    [userSeed]
   )
 
   return (

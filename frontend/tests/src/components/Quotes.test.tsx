@@ -6,8 +6,8 @@ import { fireEvent, render, screen } from "@testing-library/react"
 
 import { Quote } from "../../../src/components/Quote.tsx"
 
-const reQuote = /“.*”/u
-const reAuthor = /– .+/u
+const reQuote = /“.*”/v
+const reAuthor = /– .+/v
 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
 describe("Quote", (): void => {

@@ -178,7 +178,7 @@ export const Coin = memo(({ closeCoin, months, openCoin, openedCoin, years }: IC
               </Box>
             }
             onClick={openCoin}
-            size="lg"
+            size="md"
             w="min(100%, 270px)">
             Show AA Coin
           </Button>

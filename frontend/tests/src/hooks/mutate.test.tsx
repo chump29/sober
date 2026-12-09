@@ -13,11 +13,12 @@ import { type Cache, SWRConfig, default as useSWR } from "swr"
 import { match, P } from "ts-pattern"
 import { array } from "valibot"
 
-import { useAddSubstance, useDeleteSubstance, useUpdateSubstance } from "../../../src/hooks/mutate.ts"
+import { useAddSubstance, useDeleteSubstance, useUpdateSubstance, useUpdateUser } from "../../../src/hooks/mutate.ts"
 import { fetchClient } from "../../../src/services/fetchClient.ts"
 import { Endpoint, HttpMethod, HttpStatus, validate } from "../../../src/utils/index.ts"
 import { type IFetchClientSettings } from "../../../src/utils/interfaces/IFetchClientSettings.ts"
 import { type ISubstance, SubstanceSchema } from "../../../src/utils/interfaces/ISubstance.ts"
+import { type IUser, UserSchema } from "../../../src/utils/schemas.ts"
 import { getSubstance } from "../utils/helpers.ts"
 
 const InternalServerError = 500
@@ -26,6 +27,10 @@ const NotFound = 404
 let initialSubstances: ISubstance[] = []
 
 let apiResponse: Nullable<ISubstance> = null
+
+let initialUser: Nullable<IUser> = null
+
+let userApiResponse: Nullable<IUser> = null
 
 let deleteStatus: number = HttpStatus.OK
 
@@ -45,6 +50,12 @@ const fetch = fetchMock.enableMocks().mockResponse((req: Request): Response => {
       apiResponse === null ? new Response(null, { status: NotFound }) : Response.json(apiResponse)
     )
     .with(P.string.includes(Endpoint.DeleteSubstance), () => new Response(null, { status: deleteStatus }))
+    .with(P.string.endsWith(Endpoint.User), () =>
+      initialUser === null ? new Response(null, { status: NotFound }) : Response.json(initialUser)
+    )
+    .with(P.string.endsWith(Endpoint.UpdateUser), () =>
+      userApiResponse === null ? new Response(null, { status: NotFound }) : Response.json(userApiResponse)
+    )
     .otherwise((s: string): never => {
       throw new Error(`Invalid API call: ${s}`)
     })
@@ -64,6 +75,16 @@ const substancesFetcher = async ([, jwt]: readonly [typeof Endpoint.Substances, 
     array(SubstanceSchema)
   )) ?? []
 
+const userFetcher = async ([, jwt]: readonly [typeof Endpoint.User, string]): Promise<Nullable<IUser>> =>
+  await fetchClient(
+    {
+      endpoint: Endpoint.User,
+      method: HttpMethod.GET,
+      token: jwt
+    } satisfies IFetchClientSettings,
+    UserSchema
+  )
+
 const toValidated = (s: ISubstance): ISubstance => {
   const validated = validate(s, SubstanceSchema)
   if (!validated) {
@@ -75,12 +96,33 @@ const toValidated = (s: ISubstance): ISubstance => {
 
 let token: string
 
+const createTestUser = (avatarSeed: Nullable<string> = null): IUser => {
+  const validated = validate(
+    {
+      avatarSeed,
+      email: fake.internet.email(),
+      name: fake.person.firstName(),
+      seen: new Date().toISOString(),
+      user: token
+    },
+    UserSchema
+  )
+
+  if (!validated) {
+    throw new Error("Invalid test user")
+  }
+
+  return validated
+}
+
 beforeEach((): void => {
   token = fake.internet.jwt()
 
   initialSubstances = []
-
   apiResponse = null
+
+  initialUser = null
+  userApiResponse = null
 
   deleteStatus = HttpStatus.OK
 
@@ -333,6 +375,82 @@ describe("mutate hooks", (): void => {
       const { result } = renderHook(() => useDeleteSubstance(null), { wrapper: Wrapper })
 
       expect(result.current.trigger(1)).rejects.toThrow("Can’t trigger the mutation: missing key.")
+      expect(fetch).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("useUpdateUser", (): void => {
+    test("updates user in SWR cache without re-fetching", async (): Promise<void> => {
+      const existing = createTestUser(null)
+
+      const newSeed = crypto.randomUUID().replaceAll("-", "")
+
+      const updated: IUser = { ...existing, avatarSeed: newSeed }
+
+      initialUser = existing
+
+      userApiResponse = updated
+
+      const { result } = renderHook(
+        () => ({
+          mutation: useUpdateUser(token),
+          swr: useSWR([Endpoint.User, token], userFetcher)
+        }),
+        { wrapper: Wrapper }
+      )
+
+      await waitFor((): void => {
+        expect(result.current.swr.data).toStrictEqual(existing)
+      })
+
+      expect(fetch).toHaveBeenCalledTimes(1)
+
+      await act(async (): Promise<void> => {
+        const res = await result.current.mutation.trigger({ avatarSeed: newSeed })
+
+        expect(res).toStrictEqual(updated)
+      })
+
+      expect(fetch).toHaveBeenCalledTimes(2)
+      expect(lastRequest?.url).toContain(`/api/${Endpoint.UpdateUser}`)
+      expect(lastRequest?.method).toBe(HttpMethod.PUT)
+      expect(lastRequest?.headers.get("Authorization")).toBe(`Bearer ${token}`)
+      expect(await lastRequest?.json()).toStrictEqual({ avatarSeed: newSeed })
+      expect(result.current.swr.data).toStrictEqual(updated)
+    })
+
+    test("preserves existing user cache when update fails", async (): Promise<void> => {
+      const existing = createTestUser(crypto.randomUUID().replaceAll("-", ""))
+
+      initialUser = existing
+
+      userApiResponse = null
+
+      const { result } = renderHook(
+        () => ({
+          mutation: useUpdateUser(token),
+          swr: useSWR([Endpoint.User, token], userFetcher)
+        }),
+        { wrapper: Wrapper }
+      )
+
+      await waitFor((): void => {
+        expect(result.current.swr.data).toStrictEqual(existing)
+      })
+
+      await act(async (): Promise<void> => {
+        const res = await result.current.mutation.trigger({})
+
+        expect(res).toBeNull()
+      })
+
+      expect(result.current.swr.data).toStrictEqual(existing)
+    })
+
+    test("does not fetch when token is null", (): void => {
+      const { result } = renderHook(() => useUpdateUser(null), { wrapper: Wrapper })
+
+      expect(result.current.trigger({})).rejects.toThrow("Can’t trigger the mutation: missing key.")
       expect(fetch).not.toHaveBeenCalled()
     })
   })

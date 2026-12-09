@@ -9,17 +9,16 @@ import {
   RegisterSchema,
   ResetSchema,
   StringSchema,
-  TimeoutSchema
+  UpdateUserSchema
 } from "../schemas.ts"
 import { SubstanceSchema } from "./ISubstance.ts"
 
 /** Validate an {@link IFetchClientSettings} object */
 const FetchClientSettingsSchema = strictObject({
-  body: optional(union([SubstanceSchema, LoginSchema, RegisterSchema, ForgotSchema, ResetSchema])),
+  body: optional(union([ForgotSchema, LoginSchema, RegisterSchema, ResetSchema, SubstanceSchema, UpdateUserSchema])),
   endpoint: EndpointSchema,
   id: optional(IdSchema),
   method: MethodSchema,
-  timeout: optional(TimeoutSchema),
   token: optional(StringSchema)
 })
 

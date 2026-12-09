@@ -93,7 +93,7 @@ const renderSubstances = (overrides: Partial<ISubstancesProps> = {}): RenderResu
   )
 }
 
-const reRename = /to rename/u
+const reRename = /to rename/v
 
 beforeEach((): void => {
   isTouch = false

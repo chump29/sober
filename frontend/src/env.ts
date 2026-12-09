@@ -10,7 +10,7 @@ import { TimeoutSchema } from "./utils/schemas.ts"
 const timeoutValidator = makeExactValidator((s: string): number => parse(TimeoutSchema, Number(s)))
 
 const originalEnv = cleanEnv(import.meta.env, {
-  API_TIMEOUT: timeoutValidator({ default: ms("2s") }),
+  API_TIMEOUT: timeoutValidator({ default: ms("30s") }),
   TEST_FULL: bool({ default: false }),
   VITE_API_URL: url({ default: "" }), // * NOTE: set in .env.local
   VITE_DEBUG: bool({ default: false, testDefault: true }), // * NOTE: set in .env.local

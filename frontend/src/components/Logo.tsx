@@ -4,7 +4,7 @@ import { Group, Image, Text } from "@mantine/core"
 
 import { env } from "../env.ts"
 
-const spaceRegex = /\s+/u
+const spaceRegex = /\s+/v
 
 export const Logo = (): JSX.Element => {
   const [first, ...rest] = env.TITLE.trim().split(spaceRegex)

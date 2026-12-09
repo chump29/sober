@@ -1,9 +1,9 @@
 Feature: API tests
 
-Scenario: Stringify a SubstanceDTO
-	Given that a SubstanceDTO should stringify
-		When a SubstanceDTO is output
-		Then SubstanceDTO should be a string
+Scenario: Stringify DTOs and DB models
+	Given that DTOs and DB models should stringify
+		When DTOs and DB models are output
+		Then all DTOs and DB models should stringify cleanly
 
 Scenario: Get version
 	Given a request for the version
@@ -23,10 +23,12 @@ Scenario: Reject unauthenticated and invalid JWT requests
 		Then HTTP status 401 is returned
 		When /api/user is called with an invalid token
 		Then HTTP status 401 is returned
+		When /api/user is called with an empty sub token
+		Then HTTP status 401 is returned
 		When /api/user is called with a token for a nonexistent user
 		Then HTTP status 404 is returned
 
-Scenario: Register, login, fetch, and evict user via HTTP
+Scenario: Register, login, fetch, update, and evict user via HTTP
 	Given an HTTP test client
 		When /api/auth/register is called with valid data
 		Then HTTP status 201 is returned
@@ -42,16 +44,34 @@ Scenario: Register, login, fetch, and evict user via HTTP
 		Then HTTP status 200 is returned
 			And user data is cached
 			And seen timestamp advances
+		When /api/user/update is called with a new avatarSeed
+		Then HTTP status 200 is returned
+			And updated user avatarSeed is returned
+		When /api/user/update is called to clear avatarSeed
+		Then HTTP status 200 is returned
+			And cleared user avatarSeed is returned
 		When /api/user/evict is called with the access token
 		Then HTTP status 200 is returned
 			And user data is not found in cache
+		When /api/user/update is called after the user is deleted from DB
+		Then HTTP status 404 is returned
 
 Scenario: Forgot and reset password via OTP
 	Given an HTTP test client
 		When /api/auth/forgot is called for an unknown email
 		Then HTTP status 202 is returned
 			And no OTP email is sent
+		When /api/auth/reset is called for an unknown email
+		Then HTTP status 400 is returned
+		When /api/auth/reset is called for a user with no active OTP
+		Then HTTP status 400 is returned
 		When /api/auth/forgot is called for the registered user
+		Then HTTP status 202 is returned
+			And an OTP email is sent
+		When the OTP is expired and /api/auth/reset is called
+		Then HTTP status 400 is returned
+			And the OTP record is locked and deleted
+		When /api/auth/forgot is called again for the registered user
 		Then HTTP status 202 is returned
 			And an OTP email is sent
 		When /api/auth/reset is called with a wrong OTP 3 times
@@ -64,6 +84,9 @@ Scenario: Forgot and reset password via OTP
 		Then HTTP status 204 is returned
 		When /api/auth/login is called with the new password
 		Then HTTP status 200 is returned
+		When /api/auth/forgot is called and SMTP fails
+		Then HTTP status 202 is returned
+
 
 Scenario: Substance CRUD and caching via HTTP
 	Given an HTTP test client
@@ -87,6 +110,8 @@ Scenario: Enforce per-user unique substance name, reject future dates, and isola
 		When a substance is added via HTTP
 		Then HTTP status 201 is returned
 		When the same substance name is added again for the same user via HTTP
+		Then HTTP status 409 is returned
+		When a second substance is updated to match the first substance name via HTTP
 		Then HTTP status 409 is returned
 		When the same substance name is added for another user via HTTP
 		Then HTTP status 201 is returned

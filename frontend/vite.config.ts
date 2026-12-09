@@ -11,7 +11,7 @@ import { default as removeAttributes } from "rollup-plugin-jsx-remove-attributes
 import { defineConfig } from "vite"
 import { ViteMinifyPlugin as minifyHtml } from "vite-plugin-minify"
 
-const cssRegex = /<link rel="stylesheet"[^>]*href="[^"]*mantine-(?:charts|dates)[^"]*\.css"[^>]*>/gu
+const cssRegex = /<link rel="stylesheet"[^>]*href="[^"]*mantine-(?:charts|dates)[^"]*\.css"[^>]*>/gv
 
 export default defineConfig({
   build: {
@@ -60,7 +60,7 @@ export default defineConfig({
             {
               name: "vendor",
               priority: 10,
-              test: /node_modules/u
+              test: /node_modules/v
             }
           ]
         }

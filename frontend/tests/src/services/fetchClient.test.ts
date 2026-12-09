@@ -28,7 +28,7 @@ const fetch = fetchMock.enableMocks().mockResponse(
       .exhaustive()
 )
 
-const deleteRegex = /\/api\/substances\/delete\/1$/u
+const deleteRegex = /\/api\/substances\/delete\/1$/v
 
 beforeEach((): void => {
   mode = "empty"

@@ -26,7 +26,7 @@ port@{shape: brace, label: "&nbsp; FastAPI exposes port $_backendPort"}
 substances[["`/substances`"]]
 add[["`/add`"]]
 delete[["`/delete/*{pk}*`"]]
-update[["`/update`"]]
+update_substance[["`/update`"]]
 auth["`/auth`"]
 forgot[["`/forgot`"]]
 login[["`/login`"]]
@@ -34,11 +34,12 @@ register[["`/register`"]]
 reset[["`/reset`"]]
 user[["`/user`"]]
 evict[["`/evict`"]]
+update_user[["`/update`"]]
 version[["`/version`"]]
 api-->substances
 substances-->add
 substances-->delete
-substances-->update
+substances-->update_substance
 api-->auth
 auth-->forgot
 auth-->login
@@ -46,6 +47,7 @@ auth-->register
 auth-->reset
 api-->user
 user-->evict
+user-->update_user
 ```
 
 ---

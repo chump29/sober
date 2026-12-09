@@ -30,7 +30,7 @@ import { MAX_LEN_STR } from "../utils/schemas.ts"
 
 import "./Substances.css"
 
-const spaceRegex = /\s+/gu
+const spaceRegex = /\s+/gv
 
 const formatName = (s: string): string => titleCase(s.trim().replace(spaceRegex, " "))
 

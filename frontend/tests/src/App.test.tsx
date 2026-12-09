@@ -6,6 +6,8 @@ import { act, type JSX } from "react"
 
 import { createTheme, MantineProvider, Modal } from "@mantine/core"
 
+import { type Nullable } from "@postfmly/types"
+
 import { fakerEN_US as fake } from "@faker-js/faker"
 import { parse as ms } from "@lukeed/ms"
 import { render, screen, waitFor } from "@testing-library/react"
@@ -17,6 +19,7 @@ import { match, P } from "ts-pattern"
 import { Endpoint, HttpMethod, handleError, Page, validate } from "../../src/utils/index.ts"
 import { type IDisplayActions } from "../../src/utils/interfaces/IDisplay.ts"
 import { type ISubstance, SubstanceSchema } from "../../src/utils/interfaces/ISubstance.ts"
+import { type ISupportProps } from "../../src/utils/interfaces/ISupportProps.ts"
 import { type IUser, OTP_LEN } from "../../src/utils/schemas.ts"
 import { getSubstance } from "./utils/helpers.ts"
 
@@ -218,6 +221,16 @@ mock.module(
   })
 )
 
+const Support = ({ closeSupport, openedSupport }: ISupportProps): Nullable<JSX.Element> =>
+  openedSupport ? (
+    <div data-testid="support">
+      <button onClick={closeSupport} type="button">
+        Close Support
+      </button>
+    </div>
+  ) : null
+mock.module("../../src/components/Support.tsx", (): MockComponent => ({ Support }))
+
 const theme = createTheme({
   components: {
     Modal: Modal.extend({
@@ -240,6 +253,7 @@ beforeEach(async (): Promise<void> => {
   token = fake.internet.jwt()
 
   userProfile = {
+    avatarSeed: null,
     email: fake.internet.email(),
     name: fake.person.firstName(),
     seen: dayjs().utc().format(),
@@ -775,7 +789,7 @@ describe("App", (): void => {
     userProfile = {
       ...userProfile,
       seen: dayjs()
-        .subtract(fake.number.int({ max: 48, min: 24 }), "hours")
+        .subtract(fake.number.int({ max: 48, min: 25 }), "hours")
         .utc()
         .format()
     }
@@ -791,5 +805,32 @@ describe("App", (): void => {
         title: "Milestone Reached"
       })
     )
+  })
+
+  test("opens and closes support modal when logged out and logged in", async (): Promise<void> => {
+    const user = userEvent.setup()
+
+    expect(screen.queryByTestId("support")).toBeNull()
+
+    const [desktopSupportBtn] = screen.getAllByRole("button", { name: "Get Support" })
+    if (!desktopSupportBtn) {
+      throw new Error("Expected Get Support button")
+    }
+
+    await user.click(desktopSupportBtn)
+    expect(screen.getByTestId("support")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Close Support" }))
+    expect(screen.queryByTestId("support")).toBeNull()
+
+    await doLogin(user)
+
+    const [loggedInSupportBtn] = screen.getAllByRole("button", { name: "Get Support" })
+    if (!loggedInSupportBtn) {
+      throw new Error("Expected Get Support button when logged in")
+    }
+
+    await user.click(loggedInSupportBtn)
+    expect(screen.getByTestId("support")).toBeInTheDocument()
   })
 })

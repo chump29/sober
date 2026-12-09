@@ -165,8 +165,8 @@ const renderHome = (overrides: Partial<ISubstancesProps> = {}): void => {
   )
 }
 
-const reBasedOn = /Based on/u
-const reCostType = /per (?:day|week|month|year)/u
+const reBasedOn = /Based on/v
+const reCostType = /per (?:day|week|month|year)/v
 let yearRegex: RegExp
 
 beforeEach((): void => {

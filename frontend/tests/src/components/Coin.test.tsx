@@ -36,7 +36,7 @@ const renderCoin = (overrides: Partial<ICoinProps> = {}): void => {
   )
 }
 
-const reShowCoin = /show aa coin/iu
+const reShowCoin = /show aa coin/iv
 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
 describe("Coin", (): void => {

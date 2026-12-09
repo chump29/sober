@@ -17,7 +17,7 @@
 
       <mj-section background-color="#1683ff" border-radius="20px 20px 0 0" padding="20px 24px">
         <mj-column>
-          <mj-text color="#00152c" align="center" font-size="22px" font-weight="700" padding="0">
+          <mj-text color="#00152c" align="center" font-size="22px" font-weight="bold" padding="0">
             Password Reset Code
           </mj-text>
         </mj-column>
@@ -33,7 +33,7 @@
 
           <mj-table padding="8px 24px 24px">
             <tr>
-              <td align="center" style="background-color: #01214a; border: 1px solid #07508a; border-radius: 12px; padding: 18px; font-size: 26px; font-weight: 700; color: #00d9e8; letter-spacing: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
+              <td align="center" style="background-color: #01214a; border: 1px solid #07508a; border-radius: 12px; padding: 18px; font-size: 26px; font-weight: bold; color: #00d9e8; letter-spacing: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
                 ${code}
               </td>
             </tr>

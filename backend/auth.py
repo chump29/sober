@@ -1,0 +1,229 @@
+"""Authorization"""
+
+from email.headerregistry import Address
+from email.message import EmailMessage
+from hashlib import sha256
+from hmac import new as hmac_new
+from html import escape
+from os import urandom
+from pathlib import Path
+from secrets import randbelow
+from string import Template
+from threading import RLock
+from typing import Annotated, Any, Final, TypedDict, cast
+
+from aiosmtplib import send
+from argon2 import PasswordHasher
+from cachetools import LRUCache, cached
+from fastapi import Depends, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jwt import InvalidTokenError, decode, encode
+from mjml import mjml_to_html
+from whenever import Instant
+
+from db import User
+from env import env
+from utils import CACHE_SIZE, CONSOLE, OTP_LEN, http_exception, log
+
+# region Constants
+
+
+_ALG: Final[str] = "HS256"
+
+# ^ OOO
+PH: Final[PasswordHasher] = PasswordHasher()
+
+DUMMY_HASH: Final[str] = PH.hash(urandom(16).hex())
+
+OTP_ATTEMPTS: Final[int] = 3
+
+OTP_TTL: Final[int] = 10
+
+# endregion
+
+# region Caching
+
+
+@cached(
+    cache=LRUCache(maxsize=CACHE_SIZE),
+    info=True,
+    lock=RLock(),
+)
+def _get_cached_user(user: str) -> User | None:
+    """Get user"""
+    return User.get_or_none(User.user == user)
+
+
+def evict_cached_user(user: str) -> None:
+    """Evict user from cache"""
+    key: Final[tuple[str]] = _get_cached_user.cache_key(user)
+
+    if _get_cached_user.cache_lock is not None:
+        with _get_cached_user.cache_lock:
+            _get_cached_user.cache.pop(key, None)
+
+        if env.DEBUG:
+            log("Evicted", user)
+
+
+# endregion
+
+# region JWT
+
+
+class JWTPayload(TypedDict):
+    """JWT payload"""
+
+    aud: str
+    exp: int
+    iat: int
+    iss: str
+    sub: str
+
+
+def create_jwt(user: str) -> str:
+    """Create JWT"""
+    now: Final[Instant] = Instant.now()
+
+    payload: Final[JWTPayload] = {
+        "aud": env.NAME,
+        "exp": now.add(hours=24).timestamp(),
+        "iat": now.timestamp(),
+        "iss": env.NAME,
+        "sub": user,
+    }
+
+    return encode(
+        algorithm=_ALG,
+        key=env.JWT_KEY,
+        payload={**payload},
+    )
+
+
+def verify_jwt(token: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]) -> User:
+    """Verify JWT"""
+    try:
+        payload: Final[dict[str, Any]] = decode(
+            jwt=token.credentials,
+            key=env.JWT_KEY,
+            algorithms=[_ALG],
+            options={
+                "require": ["aud", "exp", "iat", "iss", "sub"],
+                "verify_aud": True,
+                "verify_exp": True,
+                "verify_iat": True,
+                "verify_iss": True,
+                "verify_sub": True,
+            },
+            leeway=5,
+            audience=env.NAME,
+            issuer=env.NAME,
+        )
+    except InvalidTokenError as e:
+        if env.DEBUG:
+            CONSOLE.print(f"[bold][red]❌ JWT Error:[/bold] {e}[/red]")
+
+        http_exception(
+            code=status.HTTP_401_UNAUTHORIZED,
+            msg=str(e),
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    else:
+        raw_sub: Final[Any] = payload.get("sub")
+
+        if not isinstance(raw_sub, str) or not raw_sub.strip():
+            msg = "Invalid sub"
+
+            log(msg)
+
+            http_exception(
+                code=status.HTTP_401_UNAUTHORIZED,
+                msg=msg,
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+        sub: Final[str] = cast("str", raw_sub)
+
+        user: Final[User | None] = _get_cached_user(sub)
+
+        if user is None:
+            msg = "User not found"
+
+            log(msg, sub)
+
+            http_exception(
+                code=status.HTTP_404_NOT_FOUND,
+                msg=msg,
+            )
+
+        return user
+
+
+# endregion
+
+# region OTP
+
+
+def generate_otp() -> str:
+    """Generate OTP"""
+    return f"{randbelow(10**OTP_LEN):0{OTP_LEN}d}"
+
+
+def hash_otp(user: str, code: str) -> str:
+    """Hash OTP"""
+    return hmac_new(
+        digestmod=sha256,
+        key=env.OTP_KEY.encode(),
+        msg=f"{user}:{code}".encode(),
+    ).hexdigest()
+
+
+_TEMPLATE: Final[Template] = Template(
+    mjml_to_html(Path(__file__).with_name("email.mjml").read_text()).html,
+)
+
+
+async def send_otp(to: str, name: str, code: str) -> None:
+    """Send OTP via SMTP"""
+    message: Final[EmailMessage] = EmailMessage()
+    message["From"] = Address(
+        display_name=env.MAIL_NAME,
+        addr_spec=env.MAIL_FROM,
+    )
+    message["To"] = to
+    message["Subject"] = f"Your {env.MAIL_NAME} OTP Code"
+
+    message.set_content(
+        f"Hi {name},\n\n"
+        f"Here's your verification code to reset your password: {code}\n\n"
+        f"This code expires in {OTP_TTL} minutes. Please don't share it with anyone.\n\n"
+        "Didn't request a password reset? You can safely ignore this email.",
+    )
+
+    message.add_alternative(
+        _TEMPLATE.substitute(  # must be first parameter
+            name=escape(name),
+            code=escape(code),
+            ttl=OTP_TTL,
+        ),
+        subtype="html",
+    )
+
+    try:
+        await send(
+            message,  # must be first parameter
+            hostname="in-v3.mailjet.com",
+            password=env.MAILJET_PRIVATE,
+            port=587,
+            start_tls=True,
+            timeout=10,
+            username=env.MAILJET_PUBLIC,
+        )
+    except Exception:
+        CONSOLE.print_exception()
+    else:
+        if env.DEBUG:
+            log("Sent OTP", to)
+
+
+# endregion

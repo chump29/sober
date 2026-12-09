@@ -1,4 +1,4 @@
-import { describe, expect, mock, test } from "bun:test"
+import { beforeEach, describe, expect, mock, test } from "bun:test"
 
 import { type JSX } from "react"
 
@@ -21,7 +21,7 @@ const MockDiceBear = mock(
 
 const MockStyle = mock((): MockComponent => ({ isMockStyle: true }))
 
-mock.module("@dicebear/styles/waves.json", (): MockComponent => ({ default: { mockStyle: true } }))
+mock.module("@dicebear/styles/landscape.json", (): MockComponent => ({ default: { mockStyle: true } }))
 
 mock.module(
   "@dicebear/core/lite",
@@ -41,6 +41,11 @@ type TUserAvatarTestProps = IUserAvatarProps & {
 
 const renderAvatar = (props: TUserAvatarTestProps): RenderResult =>
   render(<UserAvatar {...props} />, { wrapper: MantineProvider })
+
+beforeEach((): void => {
+  MockDiceBear.mockClear()
+  mockToDataUri.mockClear()
+})
 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
 describe("UserAvatar", () => {
@@ -62,11 +67,28 @@ describe("UserAvatar", () => {
 
     expect(MockDiceBear).toHaveBeenCalledTimes(1)
     expect(MockDiceBear).toHaveBeenCalledWith(expect.anything(), {
-      layerVariant: ["calm"],
-      rotationVariant: ["free"],
+      animation: true,
+      backgroundColor: expect.any(Array),
       seed: name,
       size: 32
     })
+  })
+
+  test("uses custom seed prop instead of name when provided", (): void => {
+    const name = fake.person.firstName()
+
+    const seed = crypto.randomUUID().replaceAll("-", "")
+
+    renderAvatar({ name, seed })
+
+    expect(MockDiceBear).toHaveBeenCalledTimes(1)
+    expect(MockDiceBear).toHaveBeenCalledWith(expect.anything(), {
+      animation: true,
+      backgroundColor: expect.any(Array),
+      seed,
+      size: 32
+    })
+    expect(screen.getByText(name.charAt(0).toUpperCase())).toBeInTheDocument()
   })
 
   test("displays the uppercase first initial of the name with aria-hidden", (): void => {
@@ -97,10 +119,12 @@ describe("UserAvatar", () => {
     expect(avatarWrapper).toHaveClass(customClass)
   })
 
-  test("memoizes the dicebear uri and only recalculates when the name changes", (): void => {
+  test("memoizes the dicebear uri and only recalculates when the name or seed changes", (): void => {
     const firstName = fake.person.firstName()
 
     const secondName = `${firstName}_updated`
+
+    const customSeed = crypto.randomUUID().replaceAll("-", "")
 
     const { rerender } = renderAvatar({ name: firstName })
 
@@ -113,6 +137,12 @@ describe("UserAvatar", () => {
     rerender(<UserAvatar name={secondName} />)
 
     expect(MockDiceBear).toHaveBeenCalledTimes(2)
+
+    rerender(<UserAvatar name={secondName} seed={customSeed} />)
+
+    const TIMES = 3
+
+    expect(MockDiceBear).toHaveBeenCalledTimes(TIMES)
   })
 
   test("handles an empty string name gracefully without crashing", (): void => {
@@ -122,6 +152,6 @@ describe("UserAvatar", () => {
 
     expect(avatarImg).toBeInTheDocument()
     expect(screen.getByText("?")).toBeInTheDocument()
-    expect(MockDiceBear).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ seed: "User" }))
+    expect(MockDiceBear).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ seed: "" }))
   })
 })

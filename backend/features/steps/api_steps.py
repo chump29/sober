@@ -5,6 +5,7 @@
 """CRUD and Auth tests"""
 
 from asyncio import run as run_async
+from re import search
 from typing import TYPE_CHECKING, Final
 from uuid import uuid4
 
@@ -14,24 +15,30 @@ from environment import get_new_substance
 from fake import fake
 from fastapi import status
 from loadfig import pyproject as load_pyproject
-from whenever import Instant
+from pydantic import SecretStr
+from whenever import Instant, ZonedDateTime
+
+from api import get_favicon, get_substances, get_version
 
 # pylint: disable=import-private-name
-from api import (
-    OTP,
-    Substance,
+from auth import _get_cached_user, create_jwt
+from db import OTP, Substance, User
+from dto import (
+    ForgotPasswordData,
+    JWTResponse,
+    LoginData,
+    RegisterData,
+    ResetPasswordData,
     SubstanceDTO,
-    User,
+    UpdateUserData,
     UserDTO,
-    _create_jwt,
-    _get_user,
-    get_favicon,
-    get_substances,
-    get_version,
 )
 from env import env
+from utils import get_datetime_now
 
 if TYPE_CHECKING:
+    from email.message import EmailMessage
+
     from behave.runner import Context
     from cachetools import CacheInfo
 
@@ -41,27 +48,63 @@ def _auth_headers(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-# region Stringify a SubstanceDTO
+# region Stringify DTOs and DB models
 
 
-@given("that a SubstanceDTO should stringify")
-def stringify_substance_dto(_: Context) -> None:
-    """Stringify a SubstanceDTO"""
+@given("that DTOs and DB models should stringify")
+def stringify_models(_: Context) -> None:
+    """Prepare DTO and DB model stringify checks"""
 
 
-@when("a SubstanceDTO is output")
-def output_substance_dto(context: Context) -> None:
-    """Output a SubstanceDTO"""
-    dto: Final[SubstanceDTO] = get_new_substance()
-    context.substance_dto = str(dto)
-    assert repr(dto) == context.substance_dto, "Invalid SubstanceDTO repr"
+@when("DTOs and DB models are output")
+def output_models(context: Context) -> None:
+    """Instantiate DTOs and DB models and verify str/repr parity"""
+    now = get_datetime_now()
+    uid = uuid4().hex
+    email = fake.email()
+    pwd = SecretStr(fake.password())
+
+    items: list[object] = [
+        get_new_substance(),
+        LoginData(email=email, password=pwd),
+        ForgotPasswordData(email=email),
+        JWTResponse(access_token=uid),
+        RegisterData(email=email, name=fake.first_name(), password=pwd),
+        ResetPasswordData(code="123456", email=email, password=pwd),
+        UpdateUserData(avatarSeed=uid),
+        User(
+            created_at=now,
+            email=email,
+            name=fake.first_name(),
+            password=pwd.get_secret_value(),
+            seen_at=now,
+            user=uid,
+        ),
+        Substance(
+            created_at=now,
+            date=now,
+            name=fake.word(),
+            updated_at=now,
+            user_id=uid,
+        ),
+        OTP(
+            attempts=0,
+            expires=now,
+            hash="deadbeef",
+            user_id=uid,
+        ),
+    ]
+
+    context.stringified_items = [str(item) for item in items]
+    for item, rendered in zip(items, context.stringified_items, strict=True):
+        assert repr(item) == rendered, f"Invalid repr for {type(item).__name__}"
 
 
-@then("SubstanceDTO should be a string")
-def substance_dto_string(context: Context) -> None:
-    """SubstanceDTO should be a string"""
-    assert context.substance_dto, "Invalid SubstanceDTO string"
-    assert isinstance(context.substance_dto, str), "Invalid SubstanceDTO type"
+@then("all DTOs and DB models should stringify cleanly")
+def verify_models_stringified(context: Context) -> None:
+    """Verify every DTO and DB model produced a non-empty string"""
+    assert context.stringified_items, "No items stringified"
+    assert all(isinstance(s, str) and len(s) > 0 for s in context.stringified_items), "Empty string output"
 
 
 # endregion
@@ -149,10 +192,17 @@ def http_user_invalid_token(context: Context) -> None:
     )
 
 
+@when("/api/user is called with an empty sub token")
+def http_user_empty_sub(context: Context) -> None:
+    """Call /api/user with valid JWT containing whitespace-only sub"""
+    token: Final[str] = create_jwt("   ")
+    context.response = context.http_client.get("/api/user", headers=_auth_headers(token))
+
+
 @when("/api/user is called with a token for a nonexistent user")
 def http_user_missing_sub(context: Context) -> None:
     """Call /api/user with valid JWT for missing user UUID"""
-    token: Final[str] = _create_jwt(uuid4().hex)
+    token: Final[str] = create_jwt(uuid4().hex)
     context.response = context.http_client.get("/api/user", headers=_auth_headers(token))
 
 
@@ -166,7 +216,7 @@ def verify_http_status(context: Context, code: int) -> None:
 
 # endregion
 
-# region Register, login, fetch, and evict user
+# region Register, login, fetch, update, and evict user
 
 
 @when("/api/auth/register is called with valid data")
@@ -232,15 +282,15 @@ def verify_access_token(context: Context) -> None:
 @when("/api/user is called twice with the access token")
 def http_get_user_twice(context: Context) -> None:
     """Fetch /api/user twice to populate and hit cache"""
-    _get_user.cache_clear()
+    _get_cached_user.cache_clear()
     context.first_user_response = context.http_client.get("/api/user", headers=_auth_headers(context.access_token))
     context.response = context.http_client.get("/api/user", headers=_auth_headers(context.access_token))
 
 
 @then("user data is cached")
 def verify_user_cached(_: Context) -> None:
-    """Verify _get_user LRUCache hit"""
-    cache: Final[CacheInfo] = _get_user.cache_info()
+    """Verify _get_cached_user LRUCache hit"""
+    cache: Final[CacheInfo] = _get_cached_user.cache_info()
     assert cache.hits == 1, f"Expected 1 user cache hit, got {cache.hits}"
     assert cache.misses == 1, f"Expected 1 user cache miss, got {cache.misses}"
 
@@ -261,6 +311,47 @@ def verify_seen_advances(context: Context) -> None:
     assert second_body["email"] in str(dto), "Missing email in UserDTO string"
 
 
+_AVATAR_SEED: Final[str] = "avatarSeed"
+
+
+@when("/api/user/update is called with a new avatarSeed")
+def http_update_user(context: Context) -> None:
+    """Update user avatarSeed via HTTP"""
+    context.new_avatar_seed = uuid4().hex
+    context.response = context.http_client.put(
+        "/api/user/update",
+        headers=_auth_headers(context.access_token),
+        json={_AVATAR_SEED: context.new_avatar_seed},
+    )
+
+
+@then("updated user avatarSeed is returned")
+def verify_updated_user(context: Context) -> None:
+    """Verify updated UserDTO contains new avatarSeed"""
+    body: Final[dict[str, str]] = context.response.json()
+    assert body.get(_AVATAR_SEED) == context.new_avatar_seed, (
+        f"Expected avatarSeed {context.new_avatar_seed}, got {body.get(_AVATAR_SEED)}"
+    )
+
+
+@when("/api/user/update is called to clear avatarSeed")
+def http_clear_user_avatar_seed(context: Context) -> None:
+    """Clear user avatarSeed via HTTP"""
+    context.response = context.http_client.put(
+        "/api/user/update",
+        headers=_auth_headers(context.access_token),
+        json={},
+    )
+
+
+@then("cleared user avatarSeed is returned")
+def verify_cleared_user(context: Context) -> None:
+    """Verify updated UserDTO returns null avatarSeed"""
+    body: Final[dict[str, object]] = context.response.json()
+    assert _AVATAR_SEED in body, "Missing avatarSeed key in UserDTO"
+    assert body[_AVATAR_SEED] is None, f"Expected None avatarSeed, got {body[_AVATAR_SEED]}"
+
+
 @when("/api/user/evict is called with the access token")
 def http_evict_user(context: Context) -> None:
     """Evict user from cache"""
@@ -269,11 +360,31 @@ def http_evict_user(context: Context) -> None:
 
 @then("user data is not found in cache")
 def verify_user_evicted(context: Context) -> None:
-    """Verify user UUID was evicted from _get_user cache"""
+    """Verify user UUID was evicted from _get_cached_user cache"""
     user: Final[User | None] = User.get_or_none(User.email == context.user_email.lower().strip())
     assert user is not None, "User missing in DB"
-    key: Final[tuple[str]] = _get_user.cache_key(user.user)
-    assert key not in _get_user.cache, "User was not evicted from cache"
+    key: Final[tuple[str]] = _get_cached_user.cache_key(user.user)
+    assert key not in _get_cached_user.cache, "User was not evicted from cache"
+
+
+@when("/api/user/update is called after the user is deleted from DB")
+def http_update_deleted_user(context: Context) -> None:
+    """Populate user cache, delete DB row, and call /api/user/update to hit 404"""
+    temp_email: Final[str] = fake.email()
+    token: Final[str] = _register_and_get_token(context, temp_email)
+
+    # Populate _get_cached_user so verify_jwt succeeds
+    warm = context.http_client.get("/api/user", headers=_auth_headers(token))
+    assert warm.status_code == status.HTTP_200_OK
+
+    # Delete user directly from DB while cache still holds the User object
+    User.delete().where(User.email == temp_email.lower().strip()).execute()  # pylint: disable=no-value-for-parameter
+
+    context.response = context.http_client.put(
+        "/api/user/update",
+        headers=_auth_headers(token),
+        json={_AVATAR_SEED: uuid4().hex},
+    )
 
 
 # endregion
@@ -284,20 +395,46 @@ def verify_user_evicted(context: Context) -> None:
 @when("/api/auth/forgot is called for an unknown email")
 def http_forgot_unknown(context: Context) -> None:
     """Call /api/auth/forgot for unregistered email"""
-    context.send_otp_mock.reset_mock()
+    context.send_smtp_mock.reset_mock()
     context.response = context.http_client.post("/api/auth/forgot", json={"email": fake.email()})
 
 
 @then("no OTP email is sent")
 def verify_no_otp_sent(context: Context) -> None:
-    """Verify _send_otp was not called"""
-    assert context.send_otp_mock.await_count == 0, "Expected no OTP email to be sent"
+    """Verify SMTP send was not called"""
+    assert context.send_smtp_mock.await_count == 0, "Expected no OTP email to be sent"
+
+
+@when("/api/auth/reset is called for an unknown email")
+def http_reset_unknown_email(context: Context) -> None:
+    """Call /api/auth/reset for an email with no account"""
+    context.response = context.http_client.post(
+        "/api/auth/reset",
+        json={
+            "code": "123456",
+            "email": fake.email(),
+            "password": fake.password(),
+        },
+    )
+
+
+@when("/api/auth/reset is called for a user with no active OTP")
+def http_reset_no_active_otp(context: Context) -> None:
+    """Call /api/auth/reset when user has not requested an OTP"""
+    context.response = context.http_client.post(
+        "/api/auth/reset",
+        json={
+            "code": "123456",
+            "email": context.user_email,
+            "password": fake.password(),
+        },
+    )
 
 
 @when("/api/auth/forgot is called for the registered user")
 def http_forgot_registered(context: Context) -> None:
     """Call /api/auth/forgot for existing user"""
-    context.send_otp_mock.reset_mock()
+    context.send_smtp_mock.reset_mock()
     context.response = context.http_client.post("/api/auth/forgot", json={"email": context.user_email})
 
 
@@ -309,13 +446,33 @@ def http_forgot_again(context: Context) -> None:
 
 @then("an OTP email is sent")
 def verify_otp_sent(context: Context) -> None:
-    """Capture generated OTP from mocked _send_otp"""
-    assert context.send_otp_mock.await_count == 1, "Expected _send_otp to be called once"
-    kwargs: Final[dict[str, str]] = context.send_otp_mock.await_args.kwargs
-    context.otp_code = kwargs["code"]
-    otp_len: Final[int] = 6
-    assert len(context.otp_code) == otp_len, f"Invalid OTP: {context.otp_code}"
-    assert context.otp_code.isdigit(), f"Invalid OTP: {context.otp_code}"
+    """Extract generated OTP from intercepted EmailMessage"""
+    assert context.send_smtp_mock.await_count == 1, "Expected SMTP send to be called once"
+    message: Final[EmailMessage] = context.send_smtp_mock.await_args.args[0]
+    plain_part = message.get_body(preferencelist=("plain",))
+    assert plain_part is not None, "Missing plain-text OTP email body"
+
+    match = search(r"\b(\d{6})\b", plain_part.get_content())
+    assert match is not None, "Could not find 6-digit OTP in email body"
+    context.otp_code = match.group(1)
+
+
+@when("the OTP is expired and /api/auth/reset is called")
+def http_reset_expired_otp(context: Context) -> None:
+    """Expire OTP in DB and attempt reset"""
+    user: Final[User | None] = User.get_or_none(User.email == context.user_email.lower().strip())
+    assert user is not None
+    past = ZonedDateTime.now("UTC").subtract(minutes=30).to_stdlib()
+    OTP.update(expires=past).where(OTP.user_id == user.user).execute()  # pylint: disable=no-value-for-parameter
+
+    context.response = context.http_client.post(
+        "/api/auth/reset",
+        json={
+            "code": context.otp_code,
+            "email": context.user_email,
+            "password": fake.password(),
+        },
+    )
 
 
 @when("/api/auth/reset is called with a wrong OTP 3 times")
@@ -369,6 +526,17 @@ def http_login_new_password(context: Context) -> None:
     )
 
 
+@when("/api/auth/forgot is called and SMTP fails")
+def http_forgot_smtp_error(context: Context) -> None:
+    """Call /api/auth/forgot when SMTP raises an exception in background task"""
+    context.send_smtp_mock.reset_mock()
+    context.send_smtp_mock.side_effect = RuntimeError("SMTP connection failed")
+    try:
+        context.response = context.http_client.post("/api/auth/forgot", json={"email": context.user_email})
+    finally:
+        context.send_smtp_mock.side_effect = None
+
+
 # endregion
 
 # region Substance CRUD, caching, and isolation
@@ -378,7 +546,11 @@ def _register_and_get_token(context: Context, email: str) -> str:
     """Helper to register a user via HTTP and return access_token"""
     res = context.http_client.post(
         "/api/auth/register",
-        json={"email": email, "name": fake.first_name(), "password": fake.password()},
+        json={
+            "email": email,
+            "name": fake.first_name(),
+            "password": fake.password(),
+        },
     )
     assert res.status_code == status.HTTP_201_CREATED, f"Failed registering helper user: {res.text}"
     return res.json()["access_token"]
@@ -478,6 +650,29 @@ def http_add_duplicate_substance(context: Context) -> None:
         "/api/substances/add",
         headers=_auth_headers(context.primary_token),
         json=context.http_payload,
+    )
+
+
+@when("a second substance is updated to match the first substance name via HTTP")
+def http_update_duplicate_substance(context: Context) -> None:
+    """Add a second substance and attempt updating its name to collide with the first"""
+    second_dto: Final[SubstanceDTO] = get_new_substance()
+    second_payload: Final[dict[str, object]] = {
+        **second_dto.model_dump(mode="json", by_alias=True),
+        "name": f"{second_dto.name}_{uuid4().hex[:6]}",
+    }
+    created = context.http_client.post(
+        "/api/substances/add",
+        headers=_auth_headers(context.primary_token),
+        json=second_payload,
+    )
+    assert created.status_code == status.HTTP_201_CREATED, created.text
+    second_id: Final[int] = created.json()["id"]
+
+    context.response = context.http_client.put(
+        f"/api/substances/update/{second_id}",
+        headers=_auth_headers(context.primary_token),
+        json={**second_payload, "name": context.http_payload["name"]},
     )
 
 

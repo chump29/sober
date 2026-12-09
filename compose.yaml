@@ -32,9 +32,6 @@ services:
       - wud.display.name=Sᴏʙᴇᴙ Tᴙᴀᴄᴋᴇᴙ (Backend)
     stop_signal: SIGINT
 
-volumes:
-  db: {}
-
 x-dockge:
   urls:
     - https://sober.postfmly.com

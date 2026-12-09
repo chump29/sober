@@ -7,7 +7,7 @@ import { Endpoint, FetchError, HttpMethod, handleError, validate } from "../util
 import { FetchClientSettingsSchema, type IFetchClientSettings } from "../utils/interfaces/IFetchClientSettings.ts"
 import { getHeaders } from "../utils/jwt.ts"
 
-const slashRegex = /\/+$/u
+const slashRegex = /\/+$/v
 
 /**
  * Fetch data from URL

@@ -8,6 +8,7 @@ import {
   IconExclamationCircle,
   IconHeartHandshake,
   IconHome,
+  IconLifebuoy,
   IconLock,
   IconLogin,
   IconLogout,
@@ -20,6 +21,7 @@ import {
 } from "@tabler/icons-react"
 
 import {
+  ActionIcon,
   Anchor,
   AppShell,
   Avatar,
@@ -64,6 +66,7 @@ import { Banner } from "./components/Banner.tsx"
 import { Logo } from "./components/Logo.tsx"
 import { Quote } from "./components/Quote.tsx"
 import { Substances } from "./components/Substances.tsx"
+import { Support } from "./components/Support.tsx"
 import { UserAvatar } from "./components/UserAvatar.tsx"
 import { env } from "./env.ts"
 import { fetchClient } from "./services/fetchClient.ts"
@@ -302,6 +305,7 @@ export const App = (): JSX.Element => {
 
   const [openedLogin, { open: openLogin, close: closeLogin }] = useDisclosure(false)
   const [openedLogout, { open: openLogout, close: closeLogout }] = useDisclosure(false)
+  const [openedSupport, { open: openSupport, close: closeSupport }] = useDisclosure(false)
 
   const selectedSubstance = useSelectedSubstance()
 
@@ -1051,6 +1055,7 @@ export const App = (): JSX.Element => {
           </Group>
         </Stack>
       </Modal>
+      <Support closeSupport={closeSupport} openedSupport={openedSupport} />
       <AppShell
         footer={{ height: 28 }}
         header={{ height: 60 }}
@@ -1101,42 +1106,6 @@ export const App = (): JSX.Element => {
                   </Tooltip>
                 )
               })}
-              {/* // ! FOR TESTING */}
-              <NavLink
-                c="var(--accent-orange)"
-                label="YAY"
-                leftSection={<IconStar size={24} />}
-                onClick={(): void => {
-                  closeNav()
-                  confetti({
-                    colors: getAllColors(),
-                    disableForReducedMotion: true,
-                    origin: { y: 0.7 },
-                    particleCount: 70
-                  })
-                  showNotification({
-                    color: "var(--accent-orange)",
-                    icon: <IconConfetti color="var(--text-dark)" size={20} />,
-                    id: "testMsg",
-                    message: (
-                      <Text size="sm">
-                        <Text fw="bold" span={true}>
-                          100 Years
-                        </Text>
-                        : Sleeping ({dayjs().utc().format(DATETIME_FORMAT_MILESTONE)})
-                      </Text>
-                    ),
-                    title: "Milestone Reached"
-                  })
-                }}
-                p="12px 14px"
-                styles={{
-                  label: {
-                    fontWeight: "bold"
-                  }
-                }}
-              />
-              {/* // ! FOR TESTING */}
             </Stack>
             <Box mt="auto">
               <Divider color="var(--border-default)" mb="md" />
@@ -1160,9 +1129,33 @@ export const App = (): JSX.Element => {
               <Burger color="var(--text-primary)" hiddenFrom="sm" onClick={toggleNav} opened={openedNav} size="sm" />
             </Group>
             <Group>
+              {/* * NOTE: for desktop */}
+              <Tooltip label="Get Support">
+                <Button
+                  c="var(--text-secondary)"
+                  leftSection={<IconLifebuoy size={18} />}
+                  onClick={openSupport}
+                  size="xs"
+                  variant="subtle"
+                  visibleFrom="sm">
+                  Get Support
+                </Button>
+              </Tooltip>
+              {/* * NOTE: for mobile */}
+              <Tooltip label="Get Support">
+                <ActionIcon
+                  aria-label="Get Support"
+                  c="var(--text-secondary)"
+                  hiddenFrom="sm"
+                  onClick={openSupport}
+                  size="lg"
+                  variant="subtle">
+                  <IconLifebuoy size={20} />
+                </ActionIcon>
+              </Tooltip>
               {validToken ? (
                 <Tooltip label="Log Out">
-                  <UserAvatar name={user?.name ?? "User"} onClick={openLogout} />
+                  <UserAvatar name={user?.name ?? "User"} onClick={openLogout} seed={user?.avatarSeed ?? undefined} />
                 </Tooltip>
               ) : (
                 <Tooltip label="Log In">

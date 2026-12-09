@@ -135,7 +135,7 @@ const renderStats = (overrides: Partial<ISubstancesProps> = {}): void => {
   render(<Stats {...props} />, { wrapper: MantineProvider })
 }
 
-const rePercent = /%/u
+const rePercent = /%/v
 
 beforeEach((): void => {
   isMobile = false
