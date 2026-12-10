@@ -35,6 +35,7 @@ import {
   Loader,
   Modal,
   NavLink,
+  type NavLinkProps,
   Paper,
   PasswordInput,
   PinInput,
@@ -42,6 +43,7 @@ import {
   Stack,
   Text,
   TextInput,
+  type TextInputProps,
   Tooltip
 } from "@mantine/core"
 import { useField } from "@mantine/form"
@@ -54,7 +56,6 @@ import { type Nullable, type Optional } from "@postfmly/types"
 import { default as pluralize } from "@jarrodek/pluralize"
 import { parse as ms } from "@lukeed/ms"
 import { balloons } from "balloons-js"
-import { default as confetti } from "canvas-confetti"
 import { default as dayjs } from "dayjs"
 import { dequal as equal } from "dequal/lite"
 import { default as JSConfetti } from "js-confetti"
@@ -179,6 +180,21 @@ const StatePanel = ({ title, description }: IStatePanel): JSX.Element => (
 
 const INVALID_USER = "__INVALID_USER__" as const
 
+const confetti = new JSConfetti()
+
+const inputStyles: TextInputProps["styles"] = {
+  input: {
+    background: "var(--bg-login-input)",
+    borderColor: "var(--border-login-input)"
+  }
+}
+
+const navLinkStyles: NavLinkProps["styles"] = {
+  label: {
+    fontWeight: "bold"
+  }
+}
+
 export const App = (): JSX.Element => {
   const [page, setPage] = useState<Page>(Page.Home)
 
@@ -188,9 +204,6 @@ export const App = (): JSX.Element => {
 
   const [loggingIn, setLoggingIn] = useState<boolean>(false)
   const [loggingOut, setLoggingOut] = useState<boolean>(false)
-
-  // ! FOR TESTING
-  const [useNew, setUseNew] = useState<boolean>(false)
 
   const [soberUser, setSoberUser, resetSoberUser] = useLocalStorage<Optional<string>>({
     defaultValue: undefined,
@@ -776,13 +789,6 @@ export const App = (): JSX.Element => {
     }
   }, [resetSoberUser, soberUser])
 
-  const inputStyles = {
-    input: {
-      background: "var(--bg-login-input)",
-      borderColor: "var(--border-login-input)"
-    }
-  }
-
   // biome-ignore lint/correctness/useExhaustiveDependencies: not needed
   useEffect((): void => {
     if (openedLogin) {
@@ -834,12 +840,8 @@ export const App = (): JSX.Element => {
       return
     }
 
-    confetti({
-      colors: getAllColors(),
-      disableForReducedMotion: true,
-      origin: { y: 0.7 },
-      particleCount: 70
-    })?.catch(handleError)
+    confetti.addConfetti({ confettiColors: getAllColors() }).catch(handleError)
+    balloons().catch(handleError)
 
     const [first] = milestones
 
@@ -1005,7 +1007,7 @@ export const App = (): JSX.Element => {
                 leftSection={<IconX size={20} />}
                 onClick={handleClose}
                 style={{
-                  borderColor: "var(--accent-red)"
+                  borderColor: "var(--border-default)"
                 }}
                 variant="outline">
                 Cancel
@@ -1040,7 +1042,7 @@ export const App = (): JSX.Element => {
                 leftSection={<IconX size={20} />}
                 onClick={closeLogout}
                 style={{
-                  borderColor: "var(--accent-red)"
+                  borderColor: "var(--border-default)"
                 }}
                 variant="outline">
                 Cancel
@@ -1080,10 +1082,19 @@ export const App = (): JSX.Element => {
           <Stack h="100%">
             <Logo />
             <Stack mt="lg">
-              {navItems.map((item: INav<Page>): JSX.Element => {
+              {navItems.map((item: INav<Page>): Nullable<JSX.Element> => {
+                const hasSubstances = (substances?.length ?? 0) > 0
+
+                const isHidden =
+                  (item.value === Page.Settings && !validToken) ||
+                  ((item.value === Page.Stats || item.value === Page.Milestones) && !(validToken && hasSubstances))
+
+                if (isHidden) {
+                  return null
+                }
+
                 const Icon = item.icon
                 const isActive = page === item.value
-                const isHidden = item.value !== Page.Home && (!validToken || (substances?.length ?? 0) === 0)
 
                 return (
                   <Tooltip key={item.value} label={item.label}>
@@ -1093,127 +1104,19 @@ export const App = (): JSX.Element => {
                       bg={isActive ? "var(--bg-active)" : "transparent"}
                       c={isActive ? "var(--accent-red)" : "var(--text-secondary)"}
                       data-testid={`nav-${item.value}`}
-                      hidden={isHidden}
                       label={item.label}
-                      leftSection={<Icon size={24} />}
+                      leftSection={<Icon size={20} />}
                       onClick={(): void => {
                         setPage(item.value)
 
                         closeNav()
                       }}
                       p="12px 14px"
-                      styles={{
-                        label: {
-                          fontWeight: "bold"
-                        }
-                      }}
+                      styles={navLinkStyles}
                     />
                   </Tooltip>
                 )
               })}
-              {/* ! FOR TESTING */}
-              {validToken ? (
-                <>
-                  <Tooltip label="Click Me #1">
-                    <NavLink
-                      c="var(--accent-orange)"
-                      label="YAY¹"
-                      leftSection={<IconStar size={24} />}
-                      onClick={(): void => {
-                        closeNav()
-                        confetti({
-                          colors: getAllColors(),
-                          disableForReducedMotion: true,
-                          origin: { y: 0.7 },
-                          particleCount: 70
-                        })
-                      }}
-                      p="12px 14px"
-                      styles={{
-                        label: {
-                          fontWeight: "bold"
-                        }
-                      }}
-                    />
-                  </Tooltip>
-                  <Tooltip label="Click Me #2">
-                    <NavLink
-                      c="var(--accent-orange)"
-                      label="YAY²"
-                      leftSection={<IconStar size={24} />}
-                      onClick={(): void => {
-                        closeNav()
-                        new JSConfetti().addConfetti({ confettiColors: getAllColors() }).catch(handleError)
-                      }}
-                      p="12px 14px"
-                      styles={{
-                        label: {
-                          fontWeight: "bold"
-                        }
-                      }}
-                    />
-                  </Tooltip>
-                  <Tooltip label="Click Me #3">
-                    <NavLink
-                      c="var(--accent-orange)"
-                      label="YAY³"
-                      leftSection={<IconStar size={24} />}
-                      onClick={(): void => {
-                        closeNav()
-                        balloons().catch(handleError)
-                      }}
-                      p="12px 14px"
-                      styles={{
-                        label: {
-                          fontWeight: "bold"
-                        }
-                      }}
-                    />
-                  </Tooltip>
-                  <Tooltip label="Click Me #4">
-                    <NavLink
-                      c="var(--accent-orange)"
-                      label="YAY⁴"
-                      leftSection={<IconStar size={24} />}
-                      onClick={(): void => {
-                        closeNav()
-                        confetti({
-                          colors: getAllColors(),
-                          disableForReducedMotion: true,
-                          origin: { y: 0.7 },
-                          particleCount: 70
-                        })
-                        new JSConfetti().addConfetti({ confettiColors: getAllColors() }).catch(handleError)
-                        balloons().catch(handleError)
-                      }}
-                      p="12px 14px"
-                      styles={{
-                        label: {
-                          fontWeight: "bold"
-                        }
-                      }}
-                    />
-                  </Tooltip>
-                  <Tooltip label="Toggle Banner">
-                    <NavLink
-                      c="var(--accent-orange)"
-                      label="BANNER"
-                      leftSection={<IconStar size={24} />}
-                      onClick={(): void => {
-                        closeNav()
-                        setUseNew(!useNew)
-                      }}
-                      p="12px 14px"
-                      styles={{
-                        label: {
-                          fontWeight: "bold"
-                        }
-                      }}
-                    />
-                  </Tooltip>
-                </>
-              ) : null}
-              {/* ! FOR TESTING */}
             </Stack>
             <Box mt="auto">
               <Divider color="var(--border-default)" mb="md" />
@@ -1241,7 +1144,7 @@ export const App = (): JSX.Element => {
               <Tooltip label="Get Support">
                 <Button
                   c="var(--text-secondary)"
-                  leftSection={<IconLifebuoy size={18} />}
+                  leftSection={<IconLifebuoy size={20} />}
                   onClick={openSupport}
                   size="xs"
                   variant="subtle"
@@ -1263,11 +1166,16 @@ export const App = (): JSX.Element => {
               </Tooltip>
               {validToken ? (
                 <Tooltip label="Log Out">
-                  <UserAvatar name={user?.name ?? "User"} onClick={openLogout} seed={user?.avatarSeed ?? undefined} />
+                  <UserAvatar
+                    name={user?.name ?? "User"}
+                    onClick={openLogout}
+                    seed={user?.avatarSeed ?? undefined}
+                    type={user?.avatarType}
+                  />
                 </Tooltip>
               ) : (
                 <Tooltip label="Log In">
-                  <Avatar color="var(--text-secondary)" data-testid="login" onClick={handleOpen} size={32}>
+                  <Avatar color="var(--text-secondary)" data-testid="login" onClick={handleOpen} size={36}>
                     <IconUser size={24} />
                   </Avatar>
                 </Tooltip>
@@ -1294,7 +1202,7 @@ export const App = (): JSX.Element => {
               md: "xl"
             }}
             w="100%">
-            <Banner page={page} useNew={useNew} />
+            <Banner page={page} />
             {renderPage()}
             {Boolean(validToken) && <Quote />}
           </Stack>

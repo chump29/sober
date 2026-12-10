@@ -416,6 +416,7 @@ async def reset(data: ResetPasswordData) -> None:
 def _to_user_dto(user: User, seen: datetime | None = None) -> UserDTO:
     """Convert User to UserDTO"""
     return UserDTO(
+        avatarType=user.avatar_type,
         avatarSeed=user.avatar_seed,
         email=user.email,
         name=user.name,
@@ -465,10 +466,19 @@ async def evict_user(user: Annotated[User, Depends(verify_jwt)]) -> None:
 )
 def update_user(data: UpdateUserData, user: Annotated[User, Depends(verify_jwt)]) -> UserDTO:
     """Update user"""
+    updates = data.model_dump(exclude_unset=True)
+
+    if not updates:
+        msg: str = "Bad request"
+
+        log(msg, user.user)
+
+        http_exception(code=status.HTTP_400_BAD_REQUEST, msg=msg)
+
     try:
         rows: Final[list[User]] = (
             User.update(
-                avatar_seed=data.avatar_seed,
+                **updates,
                 updated_at=get_datetime_now(),
             )
             .where(User.user == user.user)
@@ -481,7 +491,7 @@ def update_user(data: UpdateUserData, user: Annotated[User, Depends(verify_jwt)]
         http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     if not rows:
-        msg: Final[str] = "User not found"
+        msg = "User not found"
 
         log(msg, user.user)
 

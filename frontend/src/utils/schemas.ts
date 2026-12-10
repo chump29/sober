@@ -1,4 +1,4 @@
-// cSpell: ignore sssz
+// cSpell: ignore sssz,squircles
 
 import { parse as ms } from "@lukeed/ms"
 import { default as dayjs } from "dayjs"
@@ -199,26 +199,20 @@ type MethodSchema = typeof MethodSchema
 
 /** Cost type */
 const CostType = {
-  Day: 1,
-  Month: 3,
-  Week: 2,
-  Year: 4
+  Day: 0,
+  Month: 2,
+  Week: 1,
+  Year: 3
 } as const
 
 type CostType = (typeof CostType)[keyof typeof CostType]
 
-/**
- * Validate CostType
- * @summary Valid {@link CostType}
- */
+/** Validate {@link CostType} */
 const CostTypeSchema = enum_(CostType)
 
 type CostTypeSchema = typeof CostTypeSchema
 
-/**
- * Validate Endpoint
- * @summary Valid {@link Endpoints}
- */
+/** Validate {@link Endpoint} */
 const EndpointSchema = enum_(Endpoint)
 
 type EndpointSchema = typeof EndpointSchema
@@ -236,10 +230,7 @@ const StatsType = {
 
 type StatsType = (typeof StatsType)[keyof typeof StatsType]
 
-/**
- * Validate StatsType
- * @summary Valid {@link StatsType}
- */
+/**Validate {@link StatsType} */
 const StatsTypeSchema = enum_(StatsType)
 
 type StatsTypeSchema = typeof StatsTypeSchema
@@ -307,13 +298,29 @@ const UUID_REGEX = /^[\da-f]{12}4[\da-f]{3}[89ab][\da-f]{15}$/iv
  * Validate avatar seed
  * @summary Non-empty string, length = {@link UUID_LEN}
  */
-const AvatarSeedSchema = optional(pipe(StringSchema, length(UUID_LEN), regex(UUID_REGEX)))
+const AvatarSeedSchema = nullish(pipe(StringSchema, length(UUID_LEN), regex(UUID_REGEX)))
 
 type AvatarSeedSchema = typeof AvatarSeedSchema
 
+/** Avatar type */
+const AvatarType = {
+  Blobs: 0,
+  Landscape: 1,
+  Loops: 2,
+  Waves: 3
+} as const
+
+type AvatarType = (typeof AvatarType)[keyof typeof AvatarType]
+
+/**Validate {@link AvatarType} */
+const AvatarTypeSchema = optional(enum_(AvatarType))
+
+type AvatarTypeSchema = typeof AvatarTypeSchema
+
 /** Validate an {@link IUser} object */
 const UserSchema = strictObject({
-  avatarSeed: nullish(AvatarSeedSchema),
+  avatarSeed: AvatarSeedSchema,
+  avatarType: AvatarTypeSchema,
   email: EmailSchema,
   name: NameSchema,
   seen: DateTimeSchema,
@@ -342,7 +349,8 @@ type IQuote = InferOutput<typeof QuoteSchema>
  * Validate user update
  */
 const UpdateUserSchema = strictObject({
-  avatarSeed: AvatarSeedSchema
+  avatarSeed: AvatarSeedSchema,
+  avatarType: AvatarTypeSchema
 })
 
 // * NOTE: leaving I prefix even though type
@@ -350,6 +358,8 @@ type IUpdateUser = InferOutput<typeof UpdateUserSchema>
 
 export {
   AvatarSeedSchema,
+  AvatarType,
+  AvatarTypeSchema,
   BooleanSchema,
   CostSchema,
   CostType,

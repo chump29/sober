@@ -57,7 +57,6 @@
   "dependencies": {
     "@dicebear/core": "^11.2.0",
     "@dicebear/styles": "^11.2.0",
-    "@fnet/geopattern": "^0.1.8",
     "@jarrodek/pluralize": "1.0.2",
     "@lukeed/ms": "2.0.2",
     "@mantine/charts": "^9.9.0",
@@ -71,7 +70,6 @@
     "@postfmly/logger": "^1.2.12",
     "@tabler/icons-react": "^3.56.0",
     "balloons-js": "^0.0.3",
-    "canvas-confetti": "^1.9.4",
     "colord": "^2.14.1",
     "dayjs": "^1.11.23",
     "dequal": "^2.0.3",
@@ -96,7 +94,6 @@
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.14",
     "@total-typescript/ts-reset": "^0.6.1",
-    "@types/canvas-confetti": "^1.9.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
@@ -108,7 +105,7 @@
     "lightningcss": "^1.33.0",
     "rollup-plugin-jsx-remove-attributes": "^3.1.2",
     "vite": "^8.4.2",
-    "vite-plugin-minify": "^3.0.0"
+    "vite-plugin-minify": "^4.0.0"
   },
   "packageManager": "bun@1.4.5",
   "engines": {

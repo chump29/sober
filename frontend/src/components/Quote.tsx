@@ -1,13 +1,13 @@
 /// <reference types="vite/client" />
 
-import { type JSX, useMemo, useState } from "react"
+import { type CSSProperties, type JSX, useMemo, useState } from "react"
 
 import { IconQuote, IconX } from "@tabler/icons-react"
 
 import { ActionIcon, Button, Center, Collapse, Group, Paper, Stack, Text, Tooltip } from "@mantine/core"
 import { useDisclosure } from "@mantine/hooks"
 
-import { type Optional } from "@postfmly/types"
+import { type Nullable, type Optional } from "@postfmly/types"
 
 import { inferSchema, initParser } from "udsv"
 import { array } from "valibot"
@@ -32,31 +32,40 @@ const getQuotes = (): readonly IQuote[] => {
 
 const quotes = getQuotes()
 
-export const Quote = (): JSX.Element => {
+const expandedStyle: CSSProperties = {
+  zIndex: 1
+}
+
+const collapsedStyle: CSSProperties = {
+  transform: "translateY(-50%)",
+  zIndex: 1
+}
+
+export const Quote = (): Nullable<JSX.Element> => {
   const [dismissed, setDismissed] = useState<boolean>(false)
 
   const [expanded, { toggle }] = useDisclosure(false)
 
   const quote = useMemo((): Optional<IQuote> => getRandomElement(quotes), [])
 
-  const isHidden = dismissed || quote === undefined
+  if (dismissed || quote === undefined) {
+    return null
+  }
 
   const label = expanded ? "Hide" : "Show"
 
   return (
-    <Paper hidden={isHidden} mt="auto" pos="relative" w="100%">
+    <Paper mt="auto" pos="relative" w="100%">
       <Tooltip label="Dismiss Quote">
         <ActionIcon
           aria-label="Dismiss Quote"
           c="var(--text-muted)"
           onClick={(): void => setDismissed(true)}
           pos="absolute"
+          right="var(--mantine-spacing-sm)"
           size="sm"
-          style={{
-            right: "var(--mantine-spacing-sm)",
-            top: expanded ? "var(--mantine-spacing-sm)" : "50%",
-            transform: expanded ? undefined : "translateY(-50%)"
-          }}
+          style={expanded ? expandedStyle : collapsedStyle}
+          top={expanded ? "var(--mantine-spacing-sm)" : "50%"}
           variant="subtle">
           <IconX size={16} />
         </ActionIcon>
@@ -69,7 +78,7 @@ export const Quote = (): JSX.Element => {
                 “{quote?.quote}”
               </Text>
               <Group gap="xs" justify="flex-end">
-                <Text c="var(--text-secondary)" size="xxs">
+                <Text c="var(--text-secondary)" size="xs">
                   &ndash; {quote?.author}
                 </Text>
               </Group>
@@ -79,8 +88,8 @@ export const Quote = (): JSX.Element => {
         <Center>
           <Tooltip label={`${label} Quote`}>
             <Button
-              color="var(--accent-orange)"
-              leftSection={<IconQuote size={16} />}
+              color="var(--accent-lime)"
+              leftSection={<IconQuote size={12} />}
               onClick={toggle}
               size="xs"
               variant="outline">

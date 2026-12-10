@@ -4,7 +4,7 @@ import { type JSX } from "react"
 
 import { IconLifebuoy, IconMessage, IconPhone, IconX } from "@tabler/icons-react"
 
-import { Box, Button, Group, Modal, Paper, Stack, Text, Title, Tooltip } from "@mantine/core"
+import { Button, Group, Modal, Paper, Stack, Text, ThemeIcon, Title, Tooltip } from "@mantine/core"
 
 import { type ISupport } from "../utils/interfaces/ISupport.ts"
 import { type ISupportProps } from "../utils/interfaces/ISupportProps.ts"
@@ -50,20 +50,9 @@ export const Support = ({ closeSupport, openedSupport }: ISupportProps): JSX.Ele
         </Tooltip>
       </Group>
       <Group gap="sm" wrap="nowrap">
-        <Box
-          bdrs={999}
-          bg="var(--bg-active)"
-          c="var(--accent-green)"
-          display="flex"
-          h={44}
-          style={{
-            alignItems: "center",
-            flexShrink: 0,
-            justifyContent: "center"
-          }}
-          w={44}>
+        <ThemeIcon bg="var(--bg-active)" size={36}>
           <IconLifebuoy size={24} />
-        </Box>
+        </ThemeIcon>
         <Stack gap="xs">
           <Title order={4}>Crisis &amp; Support</Title>
           <Text c="var(--text-muted)" size="xs">
@@ -104,21 +93,9 @@ export const Support = ({ closeSupport, openedSupport }: ISupportProps): JSX.Ele
                         component="a"
                         href={`tel:${support.number}`}
                         leftSection={
-                          <Box
-                            bdrs={999}
-                            bg="var(--bg-aa)"
-                            c="var(--text-secondary)"
-                            display="flex"
-                            h={24}
-                            style={{
-                              alignItems: "center",
-                              flexShrink: 0,
-                              justifyContent: "center"
-                            }}
-                            visibleFrom="sm"
-                            w={24}>
-                            <IconPhone size={16} />
-                          </Box>
+                          <ThemeIcon bg="var(--bg-aa)" size={24}>
+                            <IconPhone size={12} />
+                          </ThemeIcon>
                         }
                         size="xs">
                         {`Call ${support.number}`}
@@ -136,21 +113,9 @@ export const Support = ({ closeSupport, openedSupport }: ISupportProps): JSX.Ele
                         component="a"
                         href={`sms:${support.sms}`}
                         leftSection={
-                          <Box
-                            bdrs={999}
-                            bg="var(--bg-aa)"
-                            c="var(--text-secondary)"
-                            display="flex"
-                            h={24}
-                            style={{
-                              alignItems: "center",
-                              flexShrink: 0,
-                              justifyContent: "center"
-                            }}
-                            visibleFrom="sm"
-                            w={24}>
-                            <IconMessage size={16} />
-                          </Box>
+                          <ThemeIcon bg="var(--bg-aa)" size={24}>
+                            <IconMessage size={12} />
+                          </ThemeIcon>
                         }
                         size="xs">
                         {support.smsText === undefined

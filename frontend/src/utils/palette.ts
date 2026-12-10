@@ -10,7 +10,9 @@ const ACCENT_COLORS = [
   "--accent-blue",
   "--accent-cyan",
   "--accent-green",
+  "--accent-lime",
   "--accent-orange",
+  "--accent-pink",
   "--accent-purple",
   "--accent-red"
 ] as const

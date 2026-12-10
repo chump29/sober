@@ -1,16 +1,20 @@
 /* https://oklch.com */
 
 :root {
+  /* * NOTE: ensure all accents are in palette.ts */
   --accent-blue: oklch(62.33% 0.2056 256.33deg);
   --accent-cyan: oklch(80.69% 0.1375 203.67deg);
   --accent-green: oklch(83.34% 0.1566 165.61deg);
+  --accent-lime: oklch(84.5% 0.175 132deg);
   --accent-orange: oklch(82.08% 0.1486 72.1deg);
+  --accent-pink: oklch(69% 0.215 338deg);
   --accent-purple: oklch(67.58% 0.1947 296.05deg);
   --accent-red: oklch(66% 0.2313 13.59deg);
 
   --bg-aa: oklch(18% 0.04 255deg / 22%);
   --bg-active: oklch(29.3% 0.074 255.97deg);
   --bg-days: oklch(80% 0.15 65deg / 18%);
+  --bg-disabled: oklch(14% 0.03 255.33deg);
   --bg-fortnights: oklch(75% 0.14 250deg / 18%);
   --bg-hours: oklch(74% 0.16 285deg / 18%);
   --bg-login-input: oklch(23.81% 0.0713 252.01deg / 75%);
@@ -86,7 +90,6 @@
   --shadow-coin-text:
     0 -1px 1px oklch(96.5% 0.052 92.51 / 95%), 0 1px 0 oklch(91.4% 0.089 87.05 / 75%),
     0 2px 1px oklch(42.8% 0.106 72.84 / 85%), 0 3px 3px oklch(29% 0.062 60.78 / 55%);
-  --shadow-login-button: 0 5px 20px oklch(80.69% 0.1375 203.67deg / 12%);
   --shadow-modal: 0 0 45px oklch(58.8625% 0.225816 258.7831deg / 14%);
   --shadow-paper: 0 4px 18px oklch(0% 0 0deg / 16%);
 

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, mock, spyOn, test } from "bun:test"
 
 import { act, type JSX } from "react"
 
-import { createTheme, MantineProvider, Modal } from "@mantine/core"
+import { Avatar, createTheme, MantineProvider, Modal } from "@mantine/core"
 
 import { type Nullable } from "@postfmly/types"
 
@@ -20,7 +20,8 @@ import { Endpoint, HttpMethod, handleError, Page, validate } from "../../src/uti
 import { type IDisplayActions } from "../../src/utils/interfaces/IDisplay.ts"
 import { type ISubstance, SubstanceSchema } from "../../src/utils/interfaces/ISubstance.ts"
 import { type ISupportProps } from "../../src/utils/interfaces/ISupportProps.ts"
-import { type IUser, OTP_LEN } from "../../src/utils/schemas.ts"
+import { type IUserAvatarProps } from "../../src/utils/interfaces/IUserAvatarProps.ts"
+import { AvatarType, type IUser, OTP_LEN } from "../../src/utils/schemas.ts"
 import { getSubstance } from "./utils/helpers.ts"
 
 const version = fake.system.semver()
@@ -52,11 +53,21 @@ const fetch = fetchMock.enableMocks().mockResponse(
 
 type MockComponent = Record<string, unknown>
 
-const confettiMock = mock((): Promise<null> => Promise.resolve(null))
+const confettiMock = mock((): Promise<void> => Promise.resolve())
 mock.module(
-  "canvas-confetti",
+  "js-confetti",
   (): MockComponent => ({
-    default: confettiMock
+    default: class {
+      addConfetti = confettiMock
+    }
+  })
+)
+
+const balloonsMock = mock((): Promise<void> => Promise.resolve())
+mock.module(
+  "balloons-js",
+  (): MockComponent => ({
+    balloons: balloonsMock
   })
 )
 
@@ -231,6 +242,11 @@ const Support = ({ closeSupport, openedSupport }: ISupportProps): Nullable<JSX.E
   ) : null
 mock.module("../../src/components/Support.tsx", (): MockComponent => ({ Support }))
 
+const UserAvatar = ({ name, onClick }: IUserAvatarProps): JSX.Element => (
+  <Avatar alt={name} onClick={onClick} src="data:image/svg+xml," />
+)
+mock.module("../../src/components/UserAvatar.tsx", (): MockComponent => ({ UserAvatar }))
+
 const theme = createTheme({
   components: {
     Modal: Modal.extend({
@@ -254,6 +270,7 @@ beforeEach(async (): Promise<void> => {
 
   userProfile = {
     avatarSeed: null,
+    avatarType: AvatarType.Landscape,
     email: fake.internet.email(),
     name: fake.person.firstName(),
     seen: dayjs().utc().format(),
@@ -297,9 +314,10 @@ describe("App", (): void => {
   })
 
   test("pages not displayed in nav when logged out", (): void => {
-    expect(screen.getByTestId("nav-stats")).not.toBeVisible()
-    expect(screen.getByTestId("nav-milestones")).not.toBeVisible()
-    expect(screen.getByTestId("nav-settings")).not.toBeVisible()
+    expect(screen.getByTestId("nav-home")).toBeVisible()
+    expect(screen.queryByTestId("nav-stats")).toBeNull()
+    expect(screen.queryByTestId("nav-milestones")).toBeNull()
+    expect(screen.queryByTestId("nav-settings")).toBeNull()
   })
 
   const openLogin = async (user?: UserEvent): Promise<UserEvent> => {
@@ -486,6 +504,7 @@ describe("App", (): void => {
   test("shows nav pages and home when user logged in", async (): Promise<void> => {
     await doLogin()
 
+    expect(screen.getByTestId("nav-home")).toBeVisible()
     expect(screen.getByTestId("nav-stats")).toBeVisible()
     expect(screen.getByTestId("nav-milestones")).toBeVisible()
     expect(screen.getByTestId("nav-settings")).toBeVisible()
@@ -584,9 +603,10 @@ describe("App", (): void => {
     expect(screen.getByTestId("substances")).toBeInTheDocument()
     expect(screen.getByText("No Substances Found")).toBeInTheDocument()
     expect(screen.getByText("Please add a substance to continue.")).toBeInTheDocument()
-    expect(screen.getByTestId("nav-stats")).not.toBeVisible()
-    expect(screen.getByTestId("nav-milestones")).not.toBeVisible()
-    expect(screen.getByTestId("nav-settings")).not.toBeVisible()
+    expect(screen.getByTestId("nav-home")).toBeVisible()
+    expect(screen.getByTestId("nav-settings")).toBeVisible()
+    expect(screen.queryByTestId("nav-stats")).toBeNull()
+    expect(screen.queryByTestId("nav-milestones")).toBeNull()
   })
 
   test("clears invalid user from localStorage", async (): Promise<void> => {

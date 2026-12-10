@@ -34,7 +34,7 @@ from dto import (
     UserDTO,
 )
 from env import env
-from utils import get_datetime_now
+from utils import AvatarType, get_datetime_now
 
 if TYPE_CHECKING:
     from email.message import EmailMessage
@@ -71,7 +71,7 @@ def output_models(context: Context) -> None:
         JWTResponse(access_token=uid),
         RegisterData(email=email, name=fake.first_name(), password=pwd),
         ResetPasswordData(code="123456", email=email, password=pwd),
-        UpdateUserData(avatarSeed=uid),
+        UpdateUserData(avatarSeed=uid, avatarType=AvatarType.WAVES.value),
         User(
             created_at=now,
             email=email,
@@ -312,6 +312,37 @@ def verify_seen_advances(context: Context) -> None:
 
 
 _AVATAR_SEED: Final[str] = "avatarSeed"
+_AVATAR_TYPE: Final[str] = "avatarType"
+
+
+@when("/api/user/update is called with no fields")
+def http_update_user_empty(context: Context) -> None:
+    """Call /api/user/update with an empty JSON body"""
+    context.response = context.http_client.put(
+        "/api/user/update",
+        headers=_auth_headers(context.access_token),
+        json={},
+    )
+
+
+@when("/api/user/update is called with a new avatarType")
+def http_update_user_avatar_type(context: Context) -> None:
+    """Update user avatarType via HTTP"""
+    context.new_avatar_type = fake.enum_value(AvatarType).value
+    context.response = context.http_client.put(
+        "/api/user/update",
+        headers=_auth_headers(context.access_token),
+        json={_AVATAR_TYPE: context.new_avatar_type},
+    )
+
+
+@then("updated user avatarType is returned")
+def verify_updated_user_avatar_type(context: Context) -> None:
+    """Verify updated UserDTO contains new avatarType"""
+    body: Final[dict[str, object]] = context.response.json()
+    assert body.get(_AVATAR_TYPE) == context.new_avatar_type, (
+        f"Expected avatarType {context.new_avatar_type}, got {body.get(_AVATAR_TYPE)}"
+    )
 
 
 @when("/api/user/update is called with a new avatarSeed")
@@ -340,7 +371,7 @@ def http_clear_user_avatar_seed(context: Context) -> None:
     context.response = context.http_client.put(
         "/api/user/update",
         headers=_auth_headers(context.access_token),
-        json={},
+        json={_AVATAR_SEED: None},
     )
 
 

@@ -55,6 +55,17 @@ Scenario: Register, login, fetch, update, and evict user via HTTP
 			And user data is not found in cache
 		When /api/user/update is called after the user is deleted from DB
 		Then HTTP status 404 is returned
+		When /api/user/update is called with no fields
+		Then HTTP status 400 is returned
+		When /api/user/update is called with a new avatarType
+		Then HTTP status 200 is returned
+			And updated user avatarType is returned
+		When /api/user/update is called with a new avatarSeed
+		Then HTTP status 200 is returned
+			And updated user avatarSeed is returned
+		When /api/user/update is called to clear avatarSeed
+		Then HTTP status 200 is returned
+			And cleared user avatarSeed is returned
 
 Scenario: Forgot and reset password via OTP
 	Given an HTTP test client
@@ -77,6 +88,9 @@ Scenario: Forgot and reset password via OTP
 		When /api/auth/reset is called with a wrong OTP 3 times
 		Then HTTP status 400 is returned
 			And the OTP record is locked and deleted
+		When /api/auth/forgot is called again for the registered user
+		Then HTTP status 202 is returned
+			And an OTP email is sent
 		When /api/auth/forgot is called again for the registered user
 		Then HTTP status 202 is returned
 			And an OTP email is sent

@@ -46,7 +46,7 @@ const defaultSubstance: ISubstance = {
   name: "",
   showCoin: false,
   showCost: false,
-  showDecimals: true,
+  showDecimals: false,
   showTime: true,
   statsType: StatsType.None
 }

@@ -20,7 +20,6 @@ import {
 } from "@tabler/icons-react"
 
 import {
-  Box,
   Button,
   Checkbox,
   Grid,
@@ -30,10 +29,11 @@ import {
   RollingNumber,
   Stack,
   Text,
+  ThemeIcon,
   Title,
   Tooltip
 } from "@mantine/core"
-import { DateTimePicker } from "@mantine/dates"
+import { DateTimePicker, type DateTimePickerProps } from "@mantine/dates"
 import { useDisclosure } from "@mantine/hooks"
 import { hideNotification, showNotification } from "@mantine/notifications"
 
@@ -108,6 +108,18 @@ const metrics: IMetric[] = [
     label: Metric.Years
   }
 ] as const
+
+const dateTimePickerStyles: DateTimePickerProps["styles"] = {
+  calendarHeaderLevel: {
+    backgroundColor: "var(--bg-primary)"
+  },
+  input: {
+    textAlign: "center"
+  },
+  submitButton: {
+    backgroundColor: "var(--bg-primary)"
+  }
+}
 
 export const Home = ({
   allSubstances,
@@ -245,7 +257,7 @@ export const Home = ({
                 leftSection={<IconX size={20} />}
                 onClick={closeReset}
                 style={{
-                  borderColor: "var(--accent-red)"
+                  borderColor: "var(--border-default)"
                 }}
                 variant="outline">
                 Cancel
@@ -290,9 +302,11 @@ export const Home = ({
               <Stack>
                 <Group justify="space-between" wrap="nowrap">
                   <Group wrap="nowrap">
-                    <IconCalendarClock size={20} />
+                    <ThemeIcon bg="var(--bg-active)" size={36}>
+                      <IconCalendarClock size={24} />
+                    </ThemeIcon>
                     <Text c="var(--text-primary)" fw="bold">
-                      {"Sober Since".toUpperCase()}
+                      SOBER SINCE
                     </Text>
                   </Group>
                   <Tooltip label="Reset">
@@ -321,17 +335,7 @@ export const Home = ({
                       }
                     }}
                     pointer={true}
-                    styles={{
-                      calendarHeaderLevel: {
-                        backgroundColor: "var(--bg-primary)"
-                      },
-                      input: {
-                        textAlign: "center"
-                      },
-                      submitButton: {
-                        backgroundColor: "var(--bg-primary)"
-                      }
-                    }}
+                    styles={dateTimePickerStyles}
                     timePickerProps={{
                       clearable: true,
                       disabled: !selectedSubstance.showTime || isUpdating,
@@ -378,22 +382,10 @@ export const Home = ({
                   lg: 3
                 }}>
                 <Paper h="100%">
-                  <Group align="center" wrap="nowrap">
-                    <Box
-                      bdrs={999}
-                      bg={`var(--bg-${metric.label})`}
-                      c={`var(--text-${metric.label})`}
-                      display="flex"
-                      h={48}
-                      style={{
-                        alignItems: "center",
-                        flexShrink: 0,
-                        justifyContent: "center"
-                      }}
-                      visibleFrom="sm"
-                      w={48}>
-                      <Icon size={32} />
-                    </Box>
+                  <Group align="flex-start" wrap="nowrap">
+                    <ThemeIcon bg={`var(--bg-${metric.label})`} size={36}>
+                      <Icon size={24} />
+                    </ThemeIcon>
                     <Stack miw={0}>
                       <Text c="var(--text-secondary)" fw="bold" lts={1} size="xs">
                         {metric.label.toUpperCase()}
@@ -404,12 +396,7 @@ export const Home = ({
                           fontVariantNumeric: "tabular-nums"
                         }}>
                         {stats[metric.label] === 0 ? (
-                          <IconCircleOff
-                            style={{
-                              height: "clamp(1rem, 2vw, 1.5rem)",
-                              width: "clamp(1rem, 2vw, 1.5rem)"
-                            }}
-                          />
+                          <IconCircleOff size="clamp(1rem, 2vw, 1.25rem)" />
                         ) : (
                           <RollingNumber thousandSeparator={true} value={stats[metric.label]} />
                         )}
@@ -423,22 +410,10 @@ export const Home = ({
         </Grid>
         {selectedSubstance.showCost === true && cost && (
           <Paper bg="var(--gradient-savings)">
-            <Group justify="center" wrap="nowrap">
-              <Box
-                bdrs={999}
-                bg="var(--bg-savings)"
-                c="var(--text-savings)"
-                display="flex"
-                h={48}
-                style={{
-                  alignItems: "center",
-                  flexShrink: 0,
-                  justifyContent: "center"
-                }}
-                visibleFrom="sm"
-                w={48}>
-                <IconPigMoney size={32} />
-              </Box>
+            <Group align="flex-start" justify="center" wrap="nowrap">
+              <ThemeIcon bg="var(--bg-savings)" size={36}>
+                <IconPigMoney size={24} />
+              </ThemeIcon>
               <Stack>
                 <Text c="var(--text-secondary)" fw="bold" lts={1} size="sm">
                   ESTIMATED SAVINGS

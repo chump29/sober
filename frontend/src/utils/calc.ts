@@ -45,12 +45,13 @@ const calculateStats = (date: string, hasDecimals: boolean, now: Dayjs = dayjs()
 
   const days = diff.asDays()
   const weeks = diff.asWeeks()
+  const fortnights = days / TIME.DAYS_PER_FORTNIGHT
   const months = diff.asMonths()
   const years = diff.asYears()
 
   return {
     days: Math.floor(days),
-    fortnights: Math.floor(days / TIME.DAYS_PER_FORTNIGHT),
+    fortnights: hasDecimals ? round(fortnights) : roundDown(fortnights),
     hours: Math.floor(diff.asHours()),
     minutes: Math.floor(diff.asMinutes()),
     months: hasDecimals ? round(months) : roundDown(months),

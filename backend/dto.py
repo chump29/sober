@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 from decimal import Decimal
-from typing import Annotated, Final, final
+from typing import Annotated, Final, LiteralString, final
 
 from pydantic import (
     AwareDatetime,
@@ -23,6 +23,7 @@ from utils import (
     MIN_LEN_STR,
     OTP_LEN,
     UUID_PATTERN,
+    AvatarType,
     CostType,
     StatsType,
     format_datetime,
@@ -155,8 +156,8 @@ class SubstanceDTO(_BaseValidation):
     )
     cost_type: StrictInt = Field(
         alias="costType",
-        gt=0,
-        le=len(CostType),
+        ge=0,
+        lt=len(CostType),
     )
     date: AwareDatetime
     id: StrictInt | None = Field(
@@ -171,7 +172,7 @@ class SubstanceDTO(_BaseValidation):
     stats_type: StrictInt = Field(
         alias="statsType",
         ge=0,
-        le=len(StatsType),
+        lt=len(StatsType),
     )
 
     @field_validator("name", mode="before")  # must be first decorator
@@ -218,10 +219,14 @@ class UpdateUserData(_BaseValidation):
         min_length=LEN_UUID,
         pattern=UUID_PATTERN,
     )
+    avatar_type: StrictInt | None = Field(alias="avatarType", default=None, ge=0, lt=len(AvatarType))
 
     def __str__(self: UpdateUserData) -> str:
         """Show UpdateUserData data as string"""
-        return f"avatarSeed={shorten(self.avatar_seed)}"
+        avatar_type: Final[LiteralString | None] = (
+            AvatarType(self.avatar_type).name.title() if self.avatar_type is not None else None
+        )
+        return f"avatarSeed={self.avatar_seed}, avatarType={avatar_type}"
 
     def __repr__(self: UpdateUserData) -> str:
         """Show UpdateUserData data as string representation"""
@@ -239,6 +244,11 @@ class UserDTO(_BaseValidation):
         min_length=LEN_UUID,
         pattern=UUID_PATTERN,
     )
+    avatar_type: StrictInt = Field(
+        alias="avatarType",
+        ge=0,
+        lt=len(AvatarType),
+    )
     email: EmailStr
     name: StrictStr = Field(max_length=MAX_LEN_STR)
     seen: AwareDatetime
@@ -251,8 +261,8 @@ class UserDTO(_BaseValidation):
     def __str__(self: UserDTO) -> str:
         """Show UserDTO data as string"""
         return (
-            f"email={self.email}, name={self.name}, user={shorten(self.user)}, "
-            f"seen={format_datetime(self.seen)}, avatarSeed={self.avatar_seed}"
+            f"email={self.email}, name={self.name}, user={shorten(self.user)}, seen={format_datetime(self.seen)}, "
+            f"avatarSeed={self.avatar_seed}, avatarType={AvatarType(self.avatar_type).name.title()}"
         )
 
     def __repr__(self: UserDTO) -> str:

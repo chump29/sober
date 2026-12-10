@@ -22,6 +22,7 @@ from utils import (
     MAX_LEN_EMAIL,
     MAX_LEN_PASSWORD,
     MAX_LEN_STR,
+    AvatarType,
     CostType,
     StatsType,
     format_datetime,
@@ -93,6 +94,7 @@ class User(_DBModel):
         max_length=LEN_UUID,
         null=True,
     )
+    avatar_type = IntegerField(default=AvatarType.LANDSCAPE.value)
     created_at = ISODateTimeField(default=get_datetime_now)
     email = CharField(
         max_length=MAX_LEN_EMAIL,
@@ -114,7 +116,8 @@ class User(_DBModel):
         return (
             f"name={self.name}, email={self.email}, user={shorten(self.user)}, "
             f"created_at={format_datetime(self.created_at)}, updated_at={format_datetime(self.updated_at)}, "
-            f"seen_at={format_datetime(self.seen_at)}, avatar_seed={self.avatar_seed}"
+            f"seen_at={format_datetime(self.seen_at)}, avatar_seed={self.avatar_seed}, "
+            f"avatar_type={AvatarType(self.avatar_type)}"
         )
 
     def __repr__(self: User) -> str:

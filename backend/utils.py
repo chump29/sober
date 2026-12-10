@@ -1,3 +1,5 @@
+# cSpell: ignore squircles
+
 """Utilities"""
 
 from enum import CONTINUOUS, UNIQUE, IntEnum, auto, verify
@@ -61,7 +63,7 @@ def log(msg: str, info: str | None = None) -> None:
 class CostType(IntEnum):
     """CostType lookup"""
 
-    DAY = auto()
+    DAY = 0
     WEEK = auto()
     MONTH = auto()
     YEAR = auto()
@@ -78,6 +80,16 @@ class StatsType(IntEnum):
     SEDATIVES = auto()
     SMOKING = auto()
     STIMULANTS = auto()
+
+
+@verify(CONTINUOUS, UNIQUE)
+class AvatarType(IntEnum):
+    """AvatarType lookup"""
+
+    BLOBS = 0
+    LANDSCAPE = auto()
+    LOOPS = auto()
+    WAVES = auto()
 
 
 # endregion

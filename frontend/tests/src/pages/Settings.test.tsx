@@ -16,9 +16,9 @@ import { type Cache, SWRConfig, unstable_serialize } from "swr"
 import { match, P } from "ts-pattern"
 
 import { Endpoint, getKeyByValue, HttpMethod, validate } from "../../../src/utils/index.ts"
-import { type ISubstance, SubstanceSchema } from "../../../src/utils/interfaces/ISubstance.ts"
+import { defaultSubstance, type ISubstance, SubstanceSchema } from "../../../src/utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../../../src/utils/interfaces/ISubstancesProps.ts"
-import { CostType, type IUser, StatsType, UserSchema } from "../../../src/utils/schemas.ts"
+import { AvatarType, CostType, type IUser, StatsType, UserSchema } from "../../../src/utils/schemas.ts"
 import { getSubstance, toDisplay } from "../utils/helpers.ts"
 
 const showNotificationMock = mock((): void => undefined)
@@ -96,6 +96,7 @@ const reShowCoin = /Show Coin/v
 const reShowDecimals = /Show Decimals/v
 const reShowCost = /Show Cost/v
 const reAvatarSeed = /^[\da-f]{32}$/v
+const rePreferences = /Preferences$/v
 
 beforeEach((): void => {
   substance = getSubstance({
@@ -116,6 +117,7 @@ beforeEach((): void => {
   const baseUser = validate(
     {
       avatarSeed: null,
+      avatarType: AvatarType.Landscape,
       email: fake.internet.email(),
       name: fake.person.firstName(),
       seen: new Date().toISOString(),
@@ -135,6 +137,18 @@ describe("Settings", (): void => {
     expect(screen.getByTestId("substances")).toBeInTheDocument()
     expect(screen.getByText("SETTINGS")).toBeInTheDocument()
     expect(screen.getByText("Customize these settings to your preference")).toBeInTheDocument()
+  })
+
+  test("hides substance preferences when there are no substances", async (): Promise<void> => {
+    await renderSettings({
+      allSubstances: [],
+      selectedSubstance: defaultSubstance,
+      substances: []
+    })
+
+    expect(screen.queryByText(rePreferences)).toBeNull()
+    expect(screen.queryByLabelText("Stats Type", { selector: "input:not([type='hidden'])" })).toBeNull()
+    expect(screen.getByText("Account Profile")).toBeInTheDocument()
   })
 
   // * NOTE: StatsType.Smoking has same logic
@@ -500,6 +514,69 @@ describe("Settings", (): void => {
     expect(input).toHaveValue(`$ ${substance.cost.toFixed(2)}`)
   })
 
+  test("changes avatarType", async (): Promise<void> => {
+    const updatedUser = validate(
+      {
+        ...userProfile,
+        avatarType: AvatarType.Waves
+      },
+      UserSchema
+    )
+
+    userFetchResponse = updatedUser
+
+    await renderSettings()
+
+    const user: UserEvent = userEvent.setup()
+
+    await user.click(screen.getByLabelText("Avatar Type", { selector: "input:not([type='hidden'])" }))
+
+    await user.click(await screen.findByText(getKeyByValue(AvatarType, AvatarType.Waves)))
+
+    await waitFor((): void => {
+      expect(fetch).toHaveBeenCalledTimes(1)
+    })
+
+    expect(lastRequest?.url).toContain(`/api/${Endpoint.UpdateUser}`)
+    expect(lastRequest?.method).toBe(HttpMethod.PUT)
+    expect(await lastRequest?.json()).toStrictEqual({
+      avatarType: AvatarType.Waves
+    })
+
+    await waitFor((): void => {
+      expect(showNotificationMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "update",
+          message: "Avatar Type updated.",
+          title: "Setting Updated"
+        })
+      )
+    })
+  })
+
+  test("shows error notification when avatarType update fails", async (): Promise<void> => {
+    userFetchResponse = null
+
+    await renderSettings()
+
+    const user: UserEvent = userEvent.setup()
+
+    await user.click(screen.getByLabelText("Avatar Type", { selector: "input:not([type='hidden'])" }))
+
+    await user.click(await screen.findByText(getKeyByValue(AvatarType, AvatarType.Loops)))
+
+    await waitFor((): void => {
+      expect(fetch).toHaveBeenCalledTimes(1)
+    })
+
+    expect(showNotificationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "Could not update Avatar Type",
+        title: "Setting Update Failed"
+      })
+    )
+  })
+
   test("displays empty avatar seed and disables Clear when seed is null", async (): Promise<void> => {
     await renderSettings()
 
@@ -581,7 +658,9 @@ describe("Settings", (): void => {
       expect(fetch).toHaveBeenCalledTimes(1)
     })
 
-    expect(await lastRequest?.json()).toStrictEqual({})
+    expect(await lastRequest?.json()).toStrictEqual({
+      avatarSeed: null
+    })
 
     await waitFor((): void => {
       expect(screen.getByLabelText("Avatar Seed")).toHaveValue("")

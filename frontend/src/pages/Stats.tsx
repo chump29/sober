@@ -11,7 +11,7 @@ import {
   IconRibbonHealth
 } from "@tabler/icons-react"
 
-import { LineChart } from "@mantine/charts"
+import { LineChart, type LineChartProps } from "@mantine/charts"
 import {
   Box,
   Group,
@@ -22,6 +22,7 @@ import {
   SimpleGrid,
   Stack,
   Text,
+  ThemeIcon,
   Title,
   Tooltip
 } from "@mantine/core"
@@ -242,14 +243,7 @@ const Stat = (stat: IStat): JSX.Element => {
   const Icon = stat.icon
 
   const statValue = match<Pick<IStat, "isMoney" | "value">, JSX.Element>(stat)
-    .with({ value: 0 }, () => (
-      <IconCircleOff
-        style={{
-          height: "clamp(1rem, 2vw, 1.5rem)",
-          width: "clamp(1rem, 2vw, 1.5rem)"
-        }}
-      />
-    ))
+    .with({ value: 0 }, () => <IconCircleOff size="clamp(1rem, 2vw, 1.25rem)" />)
     .with({ isMoney: true, value: P.number }, ({ value }) => (
       <RollingNumber decimalScale={2} fixedDecimalScale={true} prefix="$" thousandSeparator={true} value={value} />
     ))
@@ -417,22 +411,10 @@ const Stat = (stat: IStat): JSX.Element => {
 
   return (
     <Paper h="100%">
-      <Group align={isHealthBars ? "flex-start" : "center"} wrap="nowrap">
-        <Box
-          bdrs={999}
-          bg={stat.bg}
-          c={stat.color}
-          display="flex"
-          h={48}
-          style={{
-            alignItems: "center",
-            flexShrink: 0,
-            justifyContent: "center"
-          }}
-          visibleFrom="sm"
-          w={48}>
-          <Icon size={32} />
-        </Box>
+      <Group align="flex-start" wrap="nowrap">
+        <ThemeIcon bg={stat.bg} size={36}>
+          <Icon size={24} />
+        </ThemeIcon>
         <Stack miw={0} w="100%">
           <Text c="var(--text-secondary)" fw="bold" lts={1} size="xs">
             {stat.label.toUpperCase()}
@@ -464,6 +446,22 @@ const Stat = (stat: IStat): JSX.Element => {
       )}
     </Paper>
   )
+}
+
+const lineChartStyles: LineChartProps["styles"] = {
+  tooltip: {
+    backgroundColor: "var(--bg-primary)",
+    borderColor: "var(--text-primary)"
+  },
+  tooltipItemData: {
+    color: "var(--text-savings)"
+  },
+  tooltipItemName: {
+    color: "var(--text-muted)"
+  },
+  tooltipLabel: {
+    color: "var(--text-secondary)"
+  }
 }
 
 export const Stats = ({
@@ -585,24 +583,12 @@ export const Stats = ({
       {isCostShown && selectedSubstance.cost > 0 && (
         <Paper>
           <Stack gap="xl">
-            <Group gap="sm" wrap="nowrap">
-              <Box
-                bdrs={999}
-                bg="var(--bg-savings)"
-                c="var(--text-savings)"
-                display="flex"
-                h={48}
-                style={{
-                  alignItems: "center",
-                  flexShrink: 0,
-                  justifyContent: "center"
-                }}
-                visibleFrom="sm"
-                w={48}>
-                <IconChartLine size={28} />
-              </Box>
+            <Group align="flex-start" gap="sm" wrap="nowrap">
+              <ThemeIcon bg="var(--bg-savings)" size={36}>
+                <IconChartLine size={24} />
+              </ThemeIcon>
               <Stack miw={0}>
-                <Title c="var(--text-secondary)">{"Savings Breakdown".toUpperCase()}</Title>
+                <Title c="var(--text-secondary)">SAVINGS BREAKDOWN</Title>
                 <Text c="var(--text-muted)" size="xs">
                   Estimated savings based on your selected frequency and amount
                 </Text>
@@ -615,21 +601,7 @@ export const Stats = ({
                 dataKey="label"
                 h={300}
                 series={[{ color: "var(--text-savings)", label: "Savings", name: "savings" }]}
-                styles={{
-                  tooltip: {
-                    backgroundColor: "var(--bg-primary)",
-                    borderColor: "var(--text-primary)"
-                  },
-                  tooltipItemData: {
-                    color: "var(--text-savings)"
-                  },
-                  tooltipItemName: {
-                    color: "var(--text-muted)"
-                  },
-                  tooltipLabel: {
-                    color: "var(--text-secondary)"
-                  }
-                }}
+                styles={lineChartStyles}
                 tickLine="x"
                 valueFormatter={(value: number): string => currencyFormatter.format(value)}
                 withPointLabels={true}

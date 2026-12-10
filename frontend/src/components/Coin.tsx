@@ -1,43 +1,41 @@
-import { type JSX, memo } from "react"
+import { type CSSProperties, type JSX, memo } from "react"
 
 import { IconCoins, IconX } from "@tabler/icons-react"
 
-import { Box, Button, Group, Modal, Stack, Text, Tooltip } from "@mantine/core"
+import { Box, Button, Group, Modal, Stack, Text, ThemeIcon, Tooltip } from "@mantine/core"
 
 import { default as pluralize } from "@jarrodek/pluralize"
 import { default as romans } from "romans"
 
 import { type ICoinProps } from "../utils/interfaces/ICoinProps.ts"
 
+const coinBranchesStyle: CSSProperties = {
+  textShadow: "var(--shadow-coin-branches)",
+  transform: "translate(-50%, -50%)",
+  zIndex: 2
+}
+
+const coinTextStyle: CSSProperties = {
+  textShadow: "var(--shadow-coin-text)"
+}
+
 const AACoin = ({ numeral }: { numeral: string }): JSX.Element => (
   <Box
+    bd="5px solid var(--border-coin)"
+    bdrs="50%"
     bg="var(--gradient-coin)"
     h={260}
     mx="auto"
     pos="relative"
-    style={{
-      border: "5px solid var(--border-coin)",
-      borderRadius: "50%",
-      boxShadow: "var(--shadow-coin)"
-    }}
+    style={{ boxShadow: "var(--shadow-coin)" }}
     w={260}>
+    <Box bd="2px solid var(--border-coin-burst)" bdrs="50%" bg="var(--gradient-coin-burst)" inset={10} pos="absolute" />
     <Box
-      bg="var(--gradient-coin-burst)"
-      inset={10}
-      pos="absolute"
-      style={{
-        border: "2px solid var(--border-coin-burst)",
-        borderRadius: "50%"
-      }}
-    />
-    <Box
+      bd="2px solid var(--border-coin-ring)"
+      bdrs="50%"
       inset={27}
       pos="absolute"
-      style={{
-        border: "2px solid var(--border-coin-ring)",
-        borderRadius: "50%",
-        boxShadow: "var(--shadow-coin-ring)"
-      }}
+      style={{ boxShadow: "var(--shadow-coin-ring)" }}
     />
     <svg aria-labelledby="branchesTitle" height="100%" role="img" viewBox="0 0 260 260" width="100%">
       <title id="branchesTitle">Branches</title>
@@ -72,28 +70,11 @@ const AACoin = ({ numeral }: { numeral: string }): JSX.Element => (
       <use href="#coin-leaf" transform="rotate(130 66.78 77.403)" />
       <path d="m130 187 5 8-5 7-5-7Z" fill="url(#coin-gold)" stroke="#946a28" strokeWidth="1" />
     </svg>
-    <Box
-      left="50%"
-      pos="absolute"
-      style={{
-        textShadow: "var(--shadow-coin-branches)",
-        transform: "translate(-50%, -50%)",
-        zIndex: 2
-      }}
-      ta="center"
-      top="50%">
-      <Text
-        c="var(--text-coin)"
-        fw={900}
-        fz="clamp(1rem, 6vw, 3rem)"
-        style={{
-          fontFamily: "Georgia, serif",
-          letterSpacing: 2,
-          textShadow: "var(--shadow-coin-text)"
-        }}>
+    <Box left="50%" pos="absolute" style={coinBranchesStyle} ta="center" top="50%">
+      <Text c="var(--text-coin)" ff="Georgia, serif" fw={900} fz="clamp(1rem, 6vw, 3rem)" lts={2} style={coinTextStyle}>
         {numeral}
       </Text>
-      <Text c="var(--text-coin-title)" fw={800} fz={9} style={{ letterSpacing: 2 }}>
+      <Text c="var(--text-coin-title)" fw={800} fz={9} lts={2}>
         RECOVERY
       </Text>
     </Box>
@@ -161,25 +142,11 @@ export const Coin = memo(({ closeCoin, months, openCoin, openedCoin, years }: IC
             bg="var(--gradient-primary)"
             c="var(--text-dark)"
             leftSection={
-              <Box
-                bdrs={999}
-                bg="var(--bg-aa)"
-                c="var(--text-secondary)"
-                display="flex"
-                h={32}
-                style={{
-                  alignItems: "center",
-                  flexShrink: 0,
-                  justifyContent: "center"
-                }}
-                visibleFrom="sm"
-                w={32}>
-                <IconCoins size={20} />
-              </Box>
+              <ThemeIcon bg="var(--bg-aa)" size={24}>
+                <IconCoins size={12} />
+              </ThemeIcon>
             }
-            onClick={openCoin}
-            size="md"
-            w="min(100%, 270px)">
+            onClick={openCoin}>
             Show AA Coin
           </Button>
         </Tooltip>

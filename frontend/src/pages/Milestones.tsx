@@ -9,7 +9,7 @@ import {
   IconLockOpen2
 } from "@tabler/icons-react"
 
-import { Box, Group, Paper, Progress, SimpleGrid, Stack, Text, Title } from "@mantine/core"
+import { Box, Group, Paper, Progress, SimpleGrid, Stack, Text, ThemeIcon, Title } from "@mantine/core"
 
 import { default as dayjs } from "dayjs"
 
@@ -26,26 +26,13 @@ const MilestoneItem = ({ completed, label, targetDate }: IMilestone): JSX.Elemen
 
   return (
     <Paper
-      h="100%"
-      style={{
-        background: completed ? "var(--bg-savings)" : "var(--bg-secondary)",
-        border: `1px solid ${completed ? "var(--text-savings)" : "var(--border-default)"}`
-      }}>
-      <Group align="center" gap="md" wrap="nowrap">
-        <Box
-          bdrs={999}
-          bg={completed ? "var(--bg-savings)" : "var(--bg-primary)"}
-          c={completed ? "var(--text-savings)" : "var(--text-muted)"}
-          display="flex"
-          h={64}
-          style={{
-            alignItems: "center",
-            flexShrink: 0,
-            justifyContent: "center"
-          }}
-          w={64}>
-          <Icon size={32} />
-        </Box>
+      bd={`1px solid ${completed ? "var(--text-savings)" : "var(--border-default)"}`}
+      bg={completed ? "var(--bg-savings)" : "var(--bg-secondary)"}
+      h="100%">
+      <Group align="flex-start" gap="md" wrap="nowrap">
+        <ThemeIcon bg={completed ? "var(--bg-savings)" : "var(--bg-active)"} size={36}>
+          <Icon size={24} />
+        </ThemeIcon>
         <Stack gap="xs" miw={0}>
           <Title>{label}</Title>
           <Group align="center" gap={6} wrap="nowrap">
@@ -102,22 +89,10 @@ export const Milestones = ({
       />
       <Paper>
         <Stack gap="xl">
-          <Group gap="sm" wrap="nowrap">
-            <Box
-              bdrs={999}
-              bg="var(--bg-hours)"
-              c="var(--text-hours)"
-              display="flex"
-              h={48}
-              style={{
-                alignItems: "center",
-                flexShrink: 0,
-                justifyContent: "center"
-              }}
-              visibleFrom="sm"
-              w={48}>
-              <IconChartLine size={28} />
-            </Box>
+          <Group align="flex-start" gap="sm" wrap="nowrap">
+            <ThemeIcon bg="var(--bg-hours)" size={36}>
+              <IconChartLine size={24} />
+            </ThemeIcon>
             <Stack miw={0}>
               <Title c="var(--text-secondary)">YOUR JOURNEY</Title>
               <Text c="var(--text-muted)" size="xs">
@@ -136,11 +111,11 @@ export const Milestones = ({
                 </Group>
               </Box>
               <Title>
-                <Text c="var(--accent-purple)" component="span" inherit={true}>
+                <Text c="var(--accent-pink)" component="span" inherit={true}>
                   {completed}
                 </Text>{" "}
                 of{" "}
-                <Text c="var(--accent-purple)" component="span" inherit={true}>
+                <Text c="var(--accent-pink)" component="span" inherit={true}>
                   {milestones.length}
                 </Text>{" "}
                 Milestones Reached
@@ -148,14 +123,7 @@ export const Milestones = ({
             </Stack>
           </Group>
           <Progress.Root radius="xl" size="lg">
-            <Progress.Section
-              c="var(--text-dark)"
-              fw="bold"
-              fz="xs"
-              style={{
-                background: "var(--gradient-primary)"
-              }}
-              value={percentage}>
+            <Progress.Section bg="var(--gradient-primary)" c="var(--text-dark)" fw="bold" fz="xs" value={percentage}>
               {percentage >= 10 ? `${percentage}%` : null}
             </Progress.Section>
           </Progress.Root>

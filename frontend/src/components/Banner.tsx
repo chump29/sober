@@ -1,8 +1,9 @@
-import { type JSX, useMemo } from "react"
+import { type CSSProperties, type JSX, useMemo } from "react"
 
 import { Box, Paper, Stack, Text, Title } from "@mantine/core"
 
-import { default as GeoPattern } from "@fnet/geopattern"
+import { type Nullable } from "@postfmly/types"
+
 import { MeshGradient } from "@mesh-gradient/react"
 
 import { Page } from "../utils/index.ts"
@@ -16,53 +17,55 @@ const quotes: Record<Page, [string, string]> = {
   stats: ["Progress, by the Numbers", "See how far you've come and what you've accomplished."]
 }
 
-// * NOTE: uses (new Date()).toString() by default
-const pattern = (color: string): string => GeoPattern.generate(undefined, { color }).toDataUrl()
+type FourColors = [string, string, string, string]
 
-type fourColors = [string, string, string, string]
 const FOUR = 4
-const getFourColors = (): fourColors => {
+const MAX = 50
+
+const getFourColors = (): FourColors => {
   const colors = new Set<string>()
-  while (colors.size < FOUR) {
+
+  let attempts = 0
+  while (colors.size < FOUR && attempts++ < MAX) {
     colors.add(getRandomColor())
   }
-  const [c1 = "", c2 = "", c3 = "", c4 = ""] = colors
+
+  const [c1 = "#ffffff", c2 = c1, c3 = c1, c4 = c1] = colors // narrow
+
   return [c1, c2, c3, c4]
 }
 
-export const Banner = ({ page, useNew }: IBannerProps): JSX.Element => {
+interface IOptions {
+  colors: FourColors
+}
+
+let cachedOptions: Nullable<IOptions> = null
+
+const getOptions = (): IOptions => {
+  cachedOptions ??= { colors: getFourColors() }
+
+  return cachedOptions
+}
+
+const meshGradientStyle: CSSProperties = {
+  height: "100%",
+  inset: 0,
+  pointerEvents: "none",
+  position: "absolute",
+  width: "100%",
+  zIndex: 0
+}
+
+const boxStyle: CSSProperties = {
+  backgroundImage: "var(--gradient-quote)",
+  pointerEvents: "none",
+  zIndex: 1
+}
+
+export const Banner = ({ page }: IBannerProps): JSX.Element => {
   const [title, subtitle] = quotes[page] ?? quotes[Page.Home]
 
-  const bannerPattern = useMemo((): string => pattern(getRandomColor()), [])
-
-  const colors = useMemo((): fourColors => getFourColors(), [])
-
-  /*return (
-    <Paper
-      bgp="center"
-      bgsz="cover"
-      data-testid="banner"
-      mih={145}
-      p={{
-        base: "lg",
-        md: "xl"
-      }}
-      pos="relative"
-      style={{
-        "--banner-pattern": bannerPattern,
-        backgroundImage: "var(--gradient-quote), var(--banner-pattern)",
-        overflow: "hidden"
-      }}>
-      <Stack h="100%" justify="center">
-        <Title c="var(--text-primary)" size="clamp(1.5rem, 3vw, 2rem)">
-          {title}
-        </Title>
-        <Text c="var(--text-secondary)" size="sm">
-          {subtitle}
-        </Text>
-      </Stack>
-    </Paper>
-  )*/
+  const options = useMemo((): IOptions => getOptions(), [])
 
   return (
     <Paper
@@ -73,34 +76,10 @@ export const Banner = ({ page, useNew }: IBannerProps): JSX.Element => {
       p={{ base: "lg", md: "xl" }}
       pos="relative"
       style={{
-        "--banner-pattern": useNew ? undefined : bannerPattern,
-        backgroundImage: useNew ? undefined : "var(--gradient-quote), var(--banner-pattern)",
         overflow: "hidden"
       }}>
-      {useNew === true && (
-        <>
-          <MeshGradient
-            options={{ colors }}
-            style={{
-              height: "100%",
-              inset: 0,
-              pointerEvents: "none",
-              position: "absolute",
-              width: "100%",
-              zIndex: 0
-            }}
-          />
-          <Box
-            inset={0}
-            pos="absolute"
-            style={{
-              backgroundImage: "var(--gradient-quote)",
-              pointerEvents: "none",
-              zIndex: 1
-            }}
-          />
-        </>
-      )}
+      <MeshGradient options={options} style={meshGradientStyle} />
+      <Box inset={0} pos="absolute" style={boxStyle} />
       <Stack h="100%" justify="center" pos="relative" style={{ zIndex: 2 }}>
         <Title c="var(--text-primary)" size="clamp(1.5rem, 3vw, 2rem)">
           {title}

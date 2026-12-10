@@ -1,4 +1,4 @@
-import { type JSX, type KeyboardEvent, useState } from "react"
+import { type CSSProperties, type JSX, type KeyboardEvent, useState } from "react"
 
 import {
   IconCheck,
@@ -11,7 +11,20 @@ import {
   IconX
 } from "@tabler/icons-react"
 
-import { Button, Group, Modal, Paper, SegmentedControl, Stack, Text, TextInput, Tooltip } from "@mantine/core"
+import {
+  Button,
+  Group,
+  Modal,
+  Paper,
+  SegmentedControl,
+  type SegmentedControlProps,
+  Stack,
+  Text,
+  TextInput,
+  type TextInputProps,
+  ThemeIcon,
+  Tooltip
+} from "@mantine/core"
 import { useField } from "@mantine/form"
 import { useDisclosure, useLongPress, useMediaQuery } from "@mantine/hooks"
 import { hideNotification, showNotification } from "@mantine/notifications"
@@ -33,6 +46,29 @@ import "./Substances.css"
 const spaceRegex = /\s+/gv
 
 const formatName = (s: string): string => titleCase(s.trim().replace(spaceRegex, " "))
+
+const inputStyles: TextInputProps["styles"] = {
+  input: {
+    background: "var(--bg-login-input)",
+    borderColor: "var(--border-login-input)"
+  }
+}
+
+const segmentStyle: CSSProperties = {
+  userSelect: "none",
+  WebkitTouchCallout: "none"
+}
+
+const segmentStyles: SegmentedControlProps["styles"] = {
+  indicator: {
+    background: "var(--gradient-primary)"
+  },
+  root: {
+    background: "var(--bg-substances)",
+    border: "1px solid var(--border-default)",
+    padding: 2
+  }
+}
 
 export const Substances = ({
   allSubstances,
@@ -344,12 +380,7 @@ export const Substances = ({
               onKeyDown={handleAddChangeKeyDown}
               placeholder="Enter substance name…"
               required={true}
-              styles={{
-                input: {
-                  background: "var(--bg-login-input)",
-                  borderColor: "var(--border-login-input)"
-                }
-              }}
+              styles={inputStyles}
             />
           </Tooltip>
           <Group justify="flex-end" mt="sm">
@@ -360,7 +391,7 @@ export const Substances = ({
                 leftSection={<IconX size={20} />}
                 onClick={handleClose}
                 style={{
-                  borderColor: "var(--accent-red)"
+                  borderColor: "var(--border-default)"
                 }}
                 variant="outline">
                 Cancel
@@ -401,7 +432,7 @@ export const Substances = ({
                 leftSection={<IconX size={20} />}
                 onClick={closeRemove}
                 style={{
-                  borderColor: "var(--accent-red)"
+                  borderColor: "var(--border-default)"
                 }}
                 variant="outline">
                 Cancel
@@ -425,9 +456,11 @@ export const Substances = ({
         <Stack>
           <Group justify="space-between" wrap="nowrap">
             <Group wrap="nowrap">
-              <IconGlassFull size={20} />
+              <ThemeIcon bg="var(--bg-active)" size={36}>
+                <IconGlassFull size={24} />
+              </ThemeIcon>
               <Text c="var(--text-primary)" fw="bold">
-                {"Substances".toUpperCase()}
+                SUBSTANCES
               </Text>
             </Group>
             {isHome === true && (
@@ -466,17 +499,8 @@ export const Substances = ({
               onDoubleClick={isHome ? handleRename : undefined}
               {...(isHome ? buttonHandler : {})}
               size="xl"
-              style={{ userSelect: "none", WebkitTouchCallout: "none" }}
-              styles={{
-                indicator: {
-                  background: "var(--gradient-primary)"
-                },
-                root: {
-                  background: "var(--bg-substances)",
-                  border: "1px solid var(--border-default)",
-                  padding: 2
-                }
-              }}
+              style={segmentStyle}
+              styles={segmentStyles}
               value={selectedSubstance.name}
               withItemsBorders={false}
             />

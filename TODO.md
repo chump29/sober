@@ -1,4 +1,4 @@
-<!-- cSpell: ignore sobertracker,samhsa,porkbun -->
+<!-- cSpell: ignore sobertracker,porkbun -->
 
 # TODO
 

@@ -13,6 +13,7 @@ import {
   ProgressSection,
   RollingNumber,
   Switch,
+  ThemeIcon,
   Title,
   Tooltip
 } from "@mantine/core"
@@ -143,9 +144,16 @@ export const theme: MantineThemeOverride = createTheme({
         size: "md"
       }
     }),
+    ThemeIcon: ThemeIcon.extend({
+      defaultProps: {
+        c: "var(--text-secondary)",
+        radius: 999,
+        visibleFrom: "sm"
+      }
+    }),
     Title: Title.extend({
       defaultProps: {
-        size: "clamp(1rem, 2vw, 1.5rem)"
+        size: "clamp(1rem, 2vw, 1.25rem)"
       }
     }),
     Tooltip: Tooltip.extend({
