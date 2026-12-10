@@ -538,7 +538,7 @@ export const App = (): JSX.Element => {
             userKey,
             {
               avatarSeed: null,
-              avatarType: AvatarType.Landscape,
+              avatarType: AvatarType.Glass,
               email,
               name,
               seen: dayjs().utc().format(),

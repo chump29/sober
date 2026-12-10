@@ -94,7 +94,7 @@ class User(_DBModel):
         max_length=LEN_UUID,
         null=True,
     )
-    avatar_type = IntegerField(default=AvatarType.LANDSCAPE.value)
+    avatar_type = IntegerField(default=AvatarType.GLASS.value)
     created_at = ISODateTimeField(default=get_datetime_now)
     email = CharField(
         max_length=MAX_LEN_EMAIL,

@@ -6,8 +6,8 @@ import { fireEvent, render, screen } from "@testing-library/react"
 
 import { Quote } from "../../../src/components/Quote.tsx"
 
-const reQuote = /“.*”/v
-const reAuthor = /– .+/v
+const RE_QUOTE = /“.*”/v
+const RE_AUTHOR = /– .+/v
 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
 describe("Quote", (): void => {
@@ -18,8 +18,8 @@ describe("Quote", (): void => {
 
     expect(toggleButton).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Dismiss Quote" })).toBeInTheDocument()
-    expect(screen.getByText(reQuote)).toBeInTheDocument()
-    expect(screen.getByText(reAuthor)).toBeInTheDocument()
+    expect(screen.getByText(RE_QUOTE)).toBeInTheDocument()
+    expect(screen.getByText(RE_AUTHOR)).toBeInTheDocument()
 
     fireEvent.click(toggleButton)
 

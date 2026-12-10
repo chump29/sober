@@ -8,13 +8,13 @@
 ![DiceBear](https://img.shields.io/badge/DiceBear-11.2.0-informational?style=plastic&logo=dicebear "DiceBear") &nbsp;
 ![Faker](https://img.shields.io/badge/Faker-10.6.0-informational?style=plastic&logo=faker "Faker") &nbsp;
 ![Lefthook](https://img.shields.io/badge/Lefthook-2.3.2-informational?style=plastic&logo=lefthook "Lefthook") &nbsp;
-![Mantine](https://img.shields.io/badge/Mantine-9.9.0-informational?style=plastic&logo=mantine "Mantine") &nbsp;
+![Mantine](https://img.shields.io/badge/Mantine-9.9.1-informational?style=plastic&logo=mantine "Mantine") &nbsp;
 ![React](https://img.shields.io/badge/React-19.3.1-informational?style=plastic&logo=react "React") &nbsp;
 ![SWR](https://img.shields.io/badge/SWR-2.5.1-informational?style=plastic&logo=swr "SWR") &nbsp;
 ![Testing Library](https://img.shields.io/badge/Testing%20Library-16.3.3-informational?style=plastic&logo=testinglibrary "Testing Library") &nbsp;
 ![Vite](https://img.shields.io/badge/Vite-8.4.2-informational?style=plastic&logo=vite "Vite")
 
-![Coverage](https://img.shields.io/badge/Coverage-99.14%25-success?style=plastic&logo=v8 "Coverage")
+![Coverage](https://img.shields.io/badge/Coverage-99.15%25-success?style=plastic&logo=v8 "Coverage")
 
 ---
 

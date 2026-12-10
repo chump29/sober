@@ -165,8 +165,8 @@ const renderHome = (overrides: Partial<ISubstancesProps> = {}): void => {
   )
 }
 
-const reBasedOn = /Based on/v
-const reCostType = /per (?:day|week|month|year)/v
+const RE_BASED_ON = /Based on/v
+const RE_COST_TYPE = /per (?:day|week|month|year)/v
 let yearRegex: RegExp
 
 beforeEach((): void => {
@@ -242,9 +242,9 @@ describe("Home", (): void => {
 
     expect(screen.getByText("ESTIMATED SAVINGS")).toBeInTheDocument()
     expect(await screen.findByText(`$${currentCost?.cost.toFixed(2)}`)).toBeInTheDocument()
-    expect(screen.getByText(reBasedOn)).toBeInTheDocument()
+    expect(screen.getByText(RE_BASED_ON)).toBeInTheDocument()
     expect(screen.getByText(`$${currentCost?.costPer.toFixed(2)}`, { exact: false })).toBeInTheDocument()
-    expect(screen.getByText(reCostType)).toBeInTheDocument()
+    expect(screen.getByText(RE_COST_TYPE)).toBeInTheDocument()
   })
 
   test("hides savings when showCost is false", (): void => {

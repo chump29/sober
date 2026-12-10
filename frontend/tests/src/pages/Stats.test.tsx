@@ -135,7 +135,7 @@ const renderStats = (overrides: Partial<ISubstancesProps> = {}): void => {
   render(<Stats {...props} />, { wrapper: MantineProvider })
 }
 
-const rePercent = /%/v
+const RE_PERCENT = /%/v
 
 beforeEach((): void => {
   isMobile = false
@@ -231,7 +231,7 @@ describe("Stats", (): void => {
 
     const LEN = 4
 
-    expect(screen.getAllByText(rePercent)).toHaveLength(LEN)
+    expect(screen.getAllByText(RE_PERCENT)).toHaveLength(LEN)
   })
 
   test("hides bars", (): void => {
@@ -242,7 +242,7 @@ describe("Stats", (): void => {
 
     renderStats()
 
-    expect(screen.queryByText(rePercent)).toBeNull()
+    expect(screen.queryByText(RE_PERCENT)).toBeNull()
   })
 
   test("displays savings breakdown", (): void => {
@@ -338,7 +338,7 @@ describe("Stats", (): void => {
 
     const LEN = 4
 
-    expect(screen.getAllByText(rePercent)).toHaveLength(LEN)
+    expect(screen.getAllByText(RE_PERCENT)).toHaveLength(LEN)
   })
 
   test("hides health card when StatsType.None", (): void => {
@@ -398,6 +398,6 @@ describe("Stats", (): void => {
 
     const LEN = 4
 
-    expect(screen.getAllByText(rePercent)).toHaveLength(LEN)
+    expect(screen.getAllByText(RE_PERCENT)).toHaveLength(LEN)
   })
 })

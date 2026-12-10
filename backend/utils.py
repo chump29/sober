@@ -1,5 +1,3 @@
-# cSpell: ignore squircles
-
 """Utilities"""
 
 from enum import CONTINUOUS, UNIQUE, IntEnum, auto, verify
@@ -86,9 +84,8 @@ class StatsType(IntEnum):
 class AvatarType(IntEnum):
     """AvatarType lookup"""
 
-    BLOBS = 0
+    GLASS = 0
     LANDSCAPE = auto()
-    LOOPS = auto()
     WAVES = auto()
 
 

@@ -270,7 +270,7 @@ beforeEach(async (): Promise<void> => {
 
   userProfile = {
     avatarSeed: null,
-    avatarType: AvatarType.Landscape,
+    avatarType: AvatarType.Glass,
     email: fake.internet.email(),
     name: fake.person.firstName(),
     seen: dayjs().utc().format(),
@@ -434,7 +434,7 @@ describe("App", (): void => {
       [Endpoint.User, token],
       {
         avatarSeed: null,
-        avatarType: AvatarType.Landscape,
+        avatarType: AvatarType.Glass,
         email: userProfile.email,
         name: userProfile.name,
         seen: expect.any(String),

@@ -1,5 +1,3 @@
-// cSpell: ignore squircles
-
 import { type CSSProperties, type JSX, useMemo, useState } from "react"
 
 import { Avatar, Box, Text } from "@mantine/core"
@@ -7,16 +5,20 @@ import { Avatar, Box, Text } from "@mantine/core"
 import { type Nullable } from "@postfmly/types"
 
 import { Avatar as DiceBear, Style } from "@dicebear/core/lite"
+import { colord, extend } from "colord"
+import { default as a11yPlugin } from "colord/plugins/a11y"
+import { default as mixPlugin } from "colord/plugins/mix"
 
 import { handleError } from "../utils/index.ts"
 import { type IUserAvatarProps } from "../utils/interfaces/IUserAvatarProps.ts"
 import { getAllColors } from "../utils/palette.ts"
 import { AvatarType } from "../utils/schemas.ts"
 
+extend([a11yPlugin, mixPlugin])
+
 const styles: Record<AvatarType, () => Promise<{ default: ConstructorParameters<typeof Style>[0] }>> = {
-  [AvatarType.Blobs]: () => import("@dicebear/styles/blobs.json"),
+  [AvatarType.Glass]: () => import("@dicebear/styles/glass.json"),
   [AvatarType.Landscape]: () => import("@dicebear/styles/landscape.json"),
-  [AvatarType.Loops]: () => import("@dicebear/styles/loops.json"),
   [AvatarType.Waves]: () => import("@dicebear/styles/waves.json")
 }
 
@@ -28,8 +30,41 @@ const textStyle: CSSProperties = {
   alignItems: "center",
   justifyContent: "center",
   pointerEvents: "none",
-  textShadow: "var(--shadow-avatar)",
   userSelect: "none"
+}
+
+const FALLBACK_COLOR = "var(--text-primary)"
+
+const RE_FIRST_COLOR = /(?:fill|stop-color)="(?<color>#[0-9a-f]{3,8}|rgb\([^)]+\))"/iu
+
+const DARK = "#00152c" // --text-dark
+const LIGHT = "#f3f7ff" // --text-primary
+
+const MIX = 0.92
+
+interface IAvatarState {
+  color: string
+  src: Nullable<string>
+}
+
+const getTextColor = (svg: string): string => {
+  const raw = RE_FIRST_COLOR.exec(svg)?.groups?.["color"]
+
+  if (!raw) {
+    return FALLBACK_COLOR
+  }
+
+  const base = colord(raw)
+
+  if (!base.isValid()) {
+    return FALLBACK_COLOR
+  }
+
+  const darkOrLight = base.isLight() ? DARK : LIGHT
+
+  const tinted = base.mix(darkOrLight, MIX)
+
+  return tinted.isReadable(base, { level: "AAA", size: "normal" }) ? tinted.toHex() : darkOrLight
 }
 
 export const UserAvatar = ({ name, seed, type, ...others }: IUserAvatarProps): JSX.Element => {
@@ -69,17 +104,22 @@ export const UserAvatar = ({ name, seed, type, ...others }: IUserAvatarProps): J
 
   const userSeed = seed ?? cleanName
 
-  const src = useMemo((): Nullable<string> => {
+  const { color, src } = useMemo((): IAvatarState => {
     if (!activeStyle) {
-      return null
+      return { color: FALLBACK_COLOR, src: null }
     }
 
-    return new DiceBear(activeStyle, {
+    const avatar = new DiceBear(activeStyle, {
       animation: true,
       backgroundColor: getAllColors(),
       seed: userSeed,
       size: 36
-    }).toDataUri()
+    })
+
+    return {
+      color: getTextColor(avatar.toString()),
+      src: avatar.toDataUri()
+    } satisfies IAvatarState
   }, [activeStyle, userSeed])
 
   return (
@@ -87,7 +127,7 @@ export const UserAvatar = ({ name, seed, type, ...others }: IUserAvatarProps): J
       <Avatar alt={cleanName || "User"} size={36} src={src} {...others} />
       <Text
         aria-hidden="true"
-        c="var(--text-primary)"
+        c={color}
         display="flex"
         fw="bold"
         fz="sm"

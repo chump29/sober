@@ -369,39 +369,37 @@ export const Settings = ({
             <Grid.Col span={{ base: 12, md: 6 }}>
               <Group align="stretch" gap="xl" h="100%" wrap="nowrap">
                 {hasSubstances && <Divider orientation="vertical" styles={verticalDividerStyles} visibleFrom="md" />}
-                <Stack gap="md" justify="space-between" w="100%">
-                  <Stack gap="md">
-                    <Text c="var(--text-muted)" fw={700} size="xs" tt="uppercase">
-                      Account Profile
-                    </Text>
-                    <Tooltip label={Label.AvatarType}>
-                      <Select
-                        allowDeselect={false}
-                        data={avatarTypeOptions}
-                        disabled={isUpdating}
-                        label={Label.AvatarType}
-                        onChange={async (value: Nullable<string>): Promise<void> => {
-                          const avatarType = validate(value === null ? null : Number(value), AvatarTypeSchema)
+                <Stack gap="md" w="100%">
+                  <Text c="var(--text-muted)" fw={700} size="xs" tt="uppercase">
+                    Account Profile
+                  </Text>
+                  <Tooltip label={Label.AvatarType}>
+                    <Select
+                      allowDeselect={false}
+                      data={avatarTypeOptions}
+                      disabled={isUpdating}
+                      label={Label.AvatarType}
+                      onChange={async (value: Nullable<string>): Promise<void> => {
+                        const avatarType = validate(value === null ? null : Number(value), AvatarTypeSchema)
 
-                          if (avatarType !== null) {
-                            await handleUpdateUser({ avatarType })
-                          }
-                        }}
-                        value={String(currentUser?.avatarType ?? AvatarType.Landscape)}
-                        withAlignedLabels={true}
-                        withScrollArea={false}
-                      />
-                    </Tooltip>
-                    <Tooltip label={Label.Seed}>
-                      <TextInput
-                        description="Clear to use default seed"
-                        disabled={true}
-                        label={Label.Seed}
-                        styles={textStyles}
-                        value={currentUser?.avatarSeed ?? ""}
-                      />
-                    </Tooltip>
-                  </Stack>
+                        if (avatarType !== null) {
+                          await handleUpdateUser({ avatarType })
+                        }
+                      }}
+                      value={String(currentUser?.avatarType ?? AvatarType.Glass)}
+                      withAlignedLabels={true}
+                      withScrollArea={false}
+                    />
+                  </Tooltip>
+                  <Tooltip label={Label.Seed}>
+                    <TextInput
+                      description="Clear to use default seed"
+                      disabled={true}
+                      label={Label.Seed}
+                      styles={textStyles}
+                      value={currentUser?.avatarSeed ?? ""}
+                    />
+                  </Tooltip>
                   <Group grow={true}>
                     <Tooltip label={Label.Randomize}>
                       <Button

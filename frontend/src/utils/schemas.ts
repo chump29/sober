@@ -1,4 +1,4 @@
-// cSpell: ignore sssz,squircles
+// cSpell: ignore sssz
 
 import { parse as ms } from "@lukeed/ms"
 import { default as dayjs } from "dayjs"
@@ -304,10 +304,9 @@ type AvatarSeedSchema = typeof AvatarSeedSchema
 
 /** Avatar type */
 const AvatarType = {
-  Blobs: 0,
+  Glass: 0,
   Landscape: 1,
-  Loops: 2,
-  Waves: 3
+  Waves: 2
 } as const
 
 type AvatarType = (typeof AvatarType)[keyof typeof AvatarType]

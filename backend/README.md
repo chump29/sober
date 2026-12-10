@@ -4,14 +4,14 @@
 
 ---
 
-![FastAPI](https://img.shields.io/badge/FastAPI->=0.166.0-informational?style=plastic&logo=fastapi "FastAPI") &nbsp;
+![FastAPI](https://img.shields.io/badge/FastAPI->=0.167.0-informational?style=plastic&logo=fastapi "FastAPI") &nbsp;
 ![Peewee](https://img.shields.io/badge/Peewee->=4.5.3-informational?style=plastic "Peewee") &nbsp;
 ![Pydantic](https://img.shields.io/badge/Pydantic->=2.14.4-informational?style=plastic&logo=pydantic "Pydantic") &nbsp;
 ![SQLite](https://img.shields.io/badge/SQLite-3.54.1-informational?style=plastic&logo=sqlite "SQLite") &nbsp;
 ![ty](https://img.shields.io/badge/ty->=1.3.0-informational?style=plastic&logo=ty "ty") &nbsp;
-![uv](https://img.shields.io/badge/uv-0.13.13-informational?style=plastic&logo=uv "uv")
+![uv](https://img.shields.io/badge/uv-0.13.14-informational?style=plastic&logo=uv "uv")
 
-![Coverage](https://img.shields.io/badge/Coverage-96.62%25-success?style=plastic "Coverage")
+![Coverage](https://img.shields.io/badge/Coverage-96.61%25-success?style=plastic "Coverage")
 
 ---
 

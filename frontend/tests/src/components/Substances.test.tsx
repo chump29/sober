@@ -93,7 +93,7 @@ const renderSubstances = (overrides: Partial<ISubstancesProps> = {}): RenderResu
   )
 }
 
-const reRename = /to rename/v
+const RE_RENAME = /to rename/v
 
 beforeEach((): void => {
   isTouch = false
@@ -121,7 +121,7 @@ describe("Substances", (): void => {
 
     renderSubstances({ allSubstances: [], selectedSubstance: defaultSubstance, substances: [] })
 
-    expect(screen.queryByText(reRename)).toBeNull()
+    expect(screen.queryByText(RE_RENAME)).toBeNull()
   })
 
   test("hides Add, Remove, and rename controls when not on Home", (): void => {
@@ -129,7 +129,7 @@ describe("Substances", (): void => {
 
     expect(screen.queryByRole("button", { name: "Add" })).toBeNull()
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull()
-    expect(screen.queryByText(reRename)).toBeNull()
+    expect(screen.queryByText(RE_RENAME)).toBeNull()
 
     fireEvent.doubleClick(screen.getByRole("radio", { name: substance1.name }))
 

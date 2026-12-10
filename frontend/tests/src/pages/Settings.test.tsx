@@ -91,12 +91,12 @@ const renderSettings = async (overrides: Partial<ISubstancesProps> = {}): Promis
   })
 }
 
-const reCostPer = /Cost Per/v
-const reShowCoin = /Show Coin/v
-const reShowDecimals = /Show Decimals/v
-const reShowCost = /Show Cost/v
-const reAvatarSeed = /^[\da-f]{32}$/v
-const rePreferences = /Preferences$/v
+const RE_COST_PER = /Cost Per/v
+const RE_SHOW_COIN = /Show Coin/v
+const RE_SHOW_DECIMALS = /Show Decimals/v
+const RE_SHOW_COST = /Show Cost/v
+const RE_AVATAR_SEED = /^[\da-f]{32}$/v
+const RE_PREFERENCES = /Preferences$/v
 
 beforeEach((): void => {
   substance = getSubstance({
@@ -117,7 +117,7 @@ beforeEach((): void => {
   const baseUser = validate(
     {
       avatarSeed: null,
-      avatarType: AvatarType.Landscape,
+      avatarType: AvatarType.Glass,
       email: fake.internet.email(),
       name: fake.person.firstName(),
       seen: new Date().toISOString(),
@@ -146,7 +146,7 @@ describe("Settings", (): void => {
       substances: []
     })
 
-    expect(screen.queryByText(rePreferences)).toBeNull()
+    expect(screen.queryByText(RE_PREFERENCES)).toBeNull()
     expect(screen.queryByLabelText("Stats Type", { selector: "input:not([type='hidden'])" })).toBeNull()
     expect(screen.getByText("Account Profile")).toBeInTheDocument()
   })
@@ -196,7 +196,7 @@ describe("Settings", (): void => {
       selectedSubstance: getSubstance({ showCoin: true, statsType: StatsType.Smoking })
     })
 
-    expect(screen.queryByLabelText(reShowCoin)).toBeNull()
+    expect(screen.queryByLabelText(RE_SHOW_COIN)).toBeNull()
   })
 
   test("toggles showCoin", async (): Promise<void> => {
@@ -216,7 +216,7 @@ describe("Settings", (): void => {
 
     const user = userEvent.setup()
 
-    const toggle = screen.getByLabelText(reShowCoin)
+    const toggle = screen.getByLabelText(RE_SHOW_COIN)
 
     expect(toggle).toBeChecked()
 
@@ -259,7 +259,7 @@ describe("Settings", (): void => {
 
     const user = userEvent.setup()
 
-    const toggle = screen.getByLabelText(reShowDecimals)
+    const toggle = screen.getByLabelText(RE_SHOW_DECIMALS)
 
     expect(toggle).toBeChecked()
 
@@ -300,7 +300,7 @@ describe("Settings", (): void => {
 
     const user = userEvent.setup()
 
-    const toggle = screen.getByLabelText(reShowCost)
+    const toggle = screen.getByLabelText(RE_SHOW_COST)
 
     expect(toggle).toBeChecked()
 
@@ -332,7 +332,7 @@ describe("Settings", (): void => {
   test("hides cost", async (): Promise<void> => {
     await renderSettings({ selectedSubstance: getSubstance({ showCost: false }) })
 
-    expect(screen.queryByLabelText(reCostPer)).toBeNull()
+    expect(screen.queryByLabelText(RE_COST_PER)).toBeNull()
     expect(screen.queryByLabelText("Cost Frequency")).toBeNull()
   })
 
@@ -454,7 +454,7 @@ describe("Settings", (): void => {
 
     const user = userEvent.setup()
 
-    await user.click(screen.getByLabelText(reShowDecimals))
+    await user.click(screen.getByLabelText(RE_SHOW_DECIMALS))
 
     expect(fetch).not.toHaveBeenCalled()
     expect(setSelectedSubstance).not.toHaveBeenCalled()
@@ -467,7 +467,7 @@ describe("Settings", (): void => {
 
     const user = userEvent.setup()
 
-    await user.click(screen.getByLabelText(reShowDecimals))
+    await user.click(screen.getByLabelText(RE_SHOW_DECIMALS))
 
     await waitFor((): void => {
       expect(fetch).toHaveBeenCalledTimes(1)
@@ -563,7 +563,7 @@ describe("Settings", (): void => {
 
     await user.click(screen.getByLabelText("Avatar Type", { selector: "input:not([type='hidden'])" }))
 
-    await user.click(await screen.findByText(getKeyByValue(AvatarType, AvatarType.Loops)))
+    await user.click(await screen.findByText(getKeyByValue(AvatarType, AvatarType.Waves)))
 
     await waitFor((): void => {
       expect(fetch).toHaveBeenCalledTimes(1)
@@ -610,7 +610,7 @@ describe("Settings", (): void => {
     expect(lastRequest?.url).toContain(`/api/${Endpoint.UpdateUser}`)
     expect(lastRequest?.method).toBe(HttpMethod.PUT)
     expect(await lastRequest?.json()).toStrictEqual({
-      avatarSeed: expect.stringMatching(reAvatarSeed)
+      avatarSeed: expect.stringMatching(RE_AVATAR_SEED)
     })
 
     await waitFor((): void => {
@@ -703,6 +703,28 @@ describe("Settings", (): void => {
     const user = userEvent.setup()
 
     await user.click(screen.getByRole("button", { name: "Randomize" }))
+
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  test("defaults avatarType select to Glass when user profile is not cached", async (): Promise<void> => {
+    userProfile = null
+
+    await renderSettings()
+
+    expect(screen.getByLabelText("Avatar Type", { selector: "input:not([type='hidden'])" })).toHaveValue(
+      getKeyByValue(AvatarType, AvatarType.Glass)
+    )
+  })
+
+  test("does not update avatarType when user is null", async (): Promise<void> => {
+    await renderSettings({ user: null })
+
+    const user = userEvent.setup()
+
+    await user.click(screen.getByLabelText("Avatar Type", { selector: "input:not([type='hidden'])" }))
+
+    await user.click(await screen.findByText(getKeyByValue(AvatarType, AvatarType.Waves)))
 
     expect(fetch).not.toHaveBeenCalled()
   })

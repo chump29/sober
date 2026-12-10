@@ -36,7 +36,7 @@ const renderCoin = (overrides: Partial<ICoinProps> = {}): void => {
   )
 }
 
-const reShowCoin = /show aa coin/iv
+const RE_SHOW_COIN = /show aa coin/iv
 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
 describe("Coin", (): void => {
@@ -47,7 +47,7 @@ describe("Coin", (): void => {
 
     expect(screen.queryByText("AA Milestone Coin")).not.toBeInTheDocument()
 
-    const button = screen.getByRole("button", { name: reShowCoin })
+    const button = screen.getByRole("button", { name: RE_SHOW_COIN })
 
     fireEvent.click(button)
 

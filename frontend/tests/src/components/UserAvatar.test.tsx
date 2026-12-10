@@ -6,25 +6,30 @@ import { MantineProvider } from "@mantine/core"
 
 import { fakerEN_US as fake } from "@faker-js/faker"
 import { type RenderResult, render, screen, waitFor } from "@testing-library/react"
+import { colord, extend } from "colord"
+import { default as mixPlugin } from "colord/plugins/mix"
 
 import { type IUserAvatarProps } from "../../../src/utils/interfaces/IUserAvatarProps.ts"
 import { AvatarType } from "../../../src/utils/schemas.ts"
 
+extend([mixPlugin])
+
 const mockToDataUri = mock((): string => fake.image.dataUri({ height: 36, type: "svg-uri", width: 36 }))
+const mockToString = mock((): string => '<svg><rect fill="#ffd89b" width="36" height="36"/></svg>')
 
 type MockComponent = Record<string, unknown>
 
 const MockDiceBear = mock(
   (): MockComponent => ({
-    toDataUri: mockToDataUri
+    toDataUri: mockToDataUri,
+    toString: mockToString
   })
 )
 
 const MockStyle = mock((): MockComponent => ({ isMockStyle: true }))
 
-mock.module("@dicebear/styles/blobs.json", (): MockComponent => ({ default: { mockStyle: "blobs" } }))
+mock.module("@dicebear/styles/glass.json", (): MockComponent => ({ default: { mockStyle: "glass" } }))
 mock.module("@dicebear/styles/landscape.json", (): MockComponent => ({ default: { mockStyle: "landscape" } }))
-mock.module("@dicebear/styles/loops.json", (): MockComponent => ({ default: { mockStyle: "loops" } }))
 mock.module("@dicebear/styles/waves.json", (): MockComponent => ({ default: { mockStyle: "waves" } }))
 
 mock.module(
@@ -44,11 +49,13 @@ type TUserAvatarTestProps = IUserAvatarProps & {
 }
 
 const renderAvatar = (props: TUserAvatarTestProps): RenderResult =>
-  render(<UserAvatar type={AvatarType.Landscape} {...props} />, { wrapper: MantineProvider })
+  render(<UserAvatar type={AvatarType.Glass} {...props} />, { wrapper: MantineProvider })
 
 beforeEach((): void => {
   MockDiceBear.mockClear()
   mockToDataUri.mockClear()
+  mockToString.mockClear()
+  mockToString.mockReturnValue('<svg><rect fill="#ffd89b" width="36" height="36"/></svg>')
 })
 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
@@ -117,8 +124,8 @@ describe("UserAvatar", () => {
 
     const { rerender } = render(
       <MantineProvider>
-        <UserAvatar name={name} type={AvatarType.Blobs} />
-        <UserAvatar name={name} type={AvatarType.Blobs} />
+        <UserAvatar name={name} type={AvatarType.Waves} />
+        <UserAvatar name={name} type={AvatarType.Waves} />
       </MantineProvider>
     )
 
@@ -128,7 +135,7 @@ describe("UserAvatar", () => {
 
     rerender(
       <MantineProvider>
-        <UserAvatar name={name} type={AvatarType.Loops} />
+        <UserAvatar name={name} type={AvatarType.Landscape} />
       </MantineProvider>
     )
 
@@ -180,15 +187,15 @@ describe("UserAvatar", () => {
       expect(MockDiceBear).toHaveBeenCalledTimes(1)
     })
 
-    rerender(<UserAvatar name={firstName} type={AvatarType.Landscape} />)
+    rerender(<UserAvatar name={firstName} type={AvatarType.Glass} />)
 
     expect(MockDiceBear).toHaveBeenCalledTimes(1)
 
-    rerender(<UserAvatar name={secondName} type={AvatarType.Landscape} />)
+    rerender(<UserAvatar name={secondName} type={AvatarType.Glass} />)
 
     expect(MockDiceBear).toHaveBeenCalledTimes(2)
 
-    rerender(<UserAvatar name={secondName} seed={customSeed} type={AvatarType.Landscape} />)
+    rerender(<UserAvatar name={secondName} seed={customSeed} type={AvatarType.Glass} />)
 
     const TIMES = 3
 
@@ -205,6 +212,40 @@ describe("UserAvatar", () => {
     expect(screen.getByText("?")).toBeInTheDocument()
   })
 
+  test("selects contrasting light text color on dark svg backgrounds", async (): Promise<void> => {
+    const darkBg = "#0b1d3a"
+
+    const MIX = 0.92
+
+    const expected = colord(darkBg).mix("#f3f7ff", MIX).toHex()
+
+    mockToString.mockReturnValue(`<svg><stop stop-color="${darkBg}"/></svg>`)
+
+    const name = fake.person.firstName()
+
+    renderAvatar({ name })
+
+    await waitFor((): void => {
+      const initial = screen.getByText(name.charAt(0).toUpperCase())
+
+      expect(initial.style.color).toBe(expected)
+    })
+  })
+
+  test("falls back to default text color when svg has no valid color attributes", async (): Promise<void> => {
+    mockToString.mockReturnValue("<svg><rect width='36' height='36'/></svg>")
+
+    const name = fake.person.firstName()
+
+    renderAvatar({ name })
+
+    await waitFor((): void => {
+      const initial = screen.getByText(name.charAt(0).toUpperCase())
+
+      expect(initial.style.color).toBe("var(--text-primary)")
+    })
+  })
+
   test.each(Object.values(AvatarType))("loads style %s", async (type: AvatarType): Promise<void> => {
     const name = fake.person.firstName()
 
@@ -212,6 +253,20 @@ describe("UserAvatar", () => {
 
     await waitFor((): void => {
       expect(MockDiceBear).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ seed: name }))
+    })
+  })
+
+  test("falls back to default text color when svg color is invalid", async (): Promise<void> => {
+    mockToString.mockReturnValue('<svg><rect fill="#12345" width="36" height="36"/></svg>')
+
+    const name = fake.person.firstName()
+
+    renderAvatar({ name })
+
+    await waitFor((): void => {
+      const initial = screen.getByText(name.charAt(0).toUpperCase())
+
+      expect(initial.style.color).toBe("var(--text-primary)")
     })
   })
 })
