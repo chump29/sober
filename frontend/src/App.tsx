@@ -85,6 +85,7 @@ import { type ISubstanceDisplay } from "./utils/interfaces/ISubstanceDisplay.ts"
 import { type ISubstancesProps } from "./utils/interfaces/ISubstancesProps.ts"
 import { getAllColors } from "./utils/palette.ts"
 import {
+  AvatarType,
   BooleanSchema,
   DATETIME_FORMAT_MILESTONE,
   EmailSchema,
@@ -533,9 +534,20 @@ export const App = (): JSX.Element => {
         const userKey = [Endpoint.User, data.access_token] as const
         const substancesKey = [Endpoint.Substances, data.access_token] as const
         await Promise.all([
-          updateCache(userKey, { email, name, seen: dayjs().utc().format(), user: data.access_token } satisfies IUser, {
-            revalidate: false
-          }),
+          updateCache(
+            userKey,
+            {
+              avatarSeed: null,
+              avatarType: AvatarType.Landscape,
+              email,
+              name,
+              seen: dayjs().utc().format(),
+              user: data.access_token
+            } satisfies IUser,
+            {
+              revalidate: false
+            }
+          ),
           updateCache(substancesKey, [] satisfies ISubstance[], { revalidate: false })
         ])
 

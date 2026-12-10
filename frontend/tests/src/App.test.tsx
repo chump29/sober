@@ -432,7 +432,14 @@ describe("App", (): void => {
     )
     expect(updateCacheMock).toHaveBeenCalledWith(
       [Endpoint.User, token],
-      { email: userProfile.email, name: userProfile.name, seen: expect.any(String), user: token },
+      {
+        avatarSeed: null,
+        avatarType: AvatarType.Landscape,
+        email: userProfile.email,
+        name: userProfile.name,
+        seen: expect.any(String),
+        user: token
+      },
       { revalidate: false }
     )
     expect(updateCacheMock).toHaveBeenCalledWith([Endpoint.Substances, token], [], { revalidate: false })
