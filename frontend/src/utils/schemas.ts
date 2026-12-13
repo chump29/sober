@@ -10,6 +10,7 @@ import {
   email,
   enum_,
   gtValue,
+  guard,
   type InferOutput,
   integer,
   isoTimestamp,
@@ -23,13 +24,13 @@ import {
   nullish,
   number,
   optional,
+  parse,
   pipe,
   regex,
   strictObject,
   string,
   transform,
-  trim,
-  url
+  trim
 } from "valibot"
 
 import { Endpoint, HttpMethod } from "./index.ts"
@@ -108,14 +109,6 @@ const DATETIME_FORMAT_MILESTONE = "MMM D, YYYY"
  * @example 2026-09-22 04:20:00
  */
 const DATETIME_MANTINE = "YYYY-MM-DD HH:mm:ss"
-
-/**
- * Validate URL
- * @summary Non-empty string, valid {@link https://datatracker.ietf.org/doc/html/rfc3986 URL}
- */
-const UrlSchema = pipe(StringSchema, url())
-
-type UrlSchema = typeof UrlSchema
 
 const MIN_TIMEOUT = ms("1s")
 const MAX_TIMEOUT = ms("2m")
@@ -212,10 +205,35 @@ const CostTypeSchema = enum_(CostType)
 
 type CostTypeSchema = typeof CostTypeSchema
 
+type DynamicEndpoint<
+  TPath extends string,
+  TValue extends string
+> = TPath extends `${infer Prefix}{${string}}${infer Suffix}` ? `${Prefix}${TValue}${Suffix}` : TPath
+type ApiEndpoint = DynamicEndpoint<(typeof Endpoint)[keyof typeof Endpoint], string>
+const RE_PLACEHOLDER = /\{[^}]+\}/u
+const staticEndpoints = new Set<string>(
+  Object.values(Endpoint).filter((path: string): boolean => !RE_PLACEHOLDER.test(path))
+)
+const dynamicRegexes = Object.values(Endpoint)
+  .filter((path: string): boolean => RE_PLACEHOLDER.test(path))
+  .map((path: string): RegExp => {
+    const pattern = path
+      .split(RE_PLACEHOLDER)
+      .map((part: string): string => RegExp.escape(part))
+      .join("\\d+")
+    return new RegExp(`^${pattern}$`, "v")
+  })
+const isApiEndpoint = (val: string): val is ApiEndpoint =>
+  staticEndpoints.has(val) || dynamicRegexes.some((re: RegExp): boolean => re.test(val))
+
 /** Validate {@link Endpoint} */
-const EndpointSchema = enum_(Endpoint)
+const EndpointSchema = pipe(StringSchema, guard(isApiEndpoint))
 
 type EndpointSchema = typeof EndpointSchema
+
+/** Resolves dynamic endpoint */
+const resolveEndpoint = (endpoint: (typeof Endpoint)[keyof typeof Endpoint], id: number): ApiEndpoint =>
+  parse(EndpointSchema, endpoint.replace(RE_PLACEHOLDER, String(id)))
 
 /** Stats type */
 const StatsType = {
@@ -300,8 +318,6 @@ const UUID_REGEX = /^[\da-f]{12}4[\da-f]{3}[89ab][\da-f]{15}$/iv
  */
 const AvatarSeedSchema = nullish(pipe(StringSchema, length(UUID_LEN), regex(UUID_REGEX)))
 
-type AvatarSeedSchema = typeof AvatarSeedSchema
-
 /** Avatar type */
 const AvatarType = {
   Glass: 0,
@@ -355,8 +371,18 @@ const UpdateUserSchema = strictObject({
 // * NOTE: leaving I prefix even though type
 type IUpdateUser = InferOutput<typeof UpdateUserSchema>
 
+/**
+ * Validate streak update
+ */
+const UpdateStreakSchema = strictObject({
+  id: IdSchema,
+  startDate: DateTimeSchema
+})
+
+// * NOTE: leaving I prefix even though type
+type IUpdateStreak = InferOutput<typeof UpdateStreakSchema>
+
 export {
-  AvatarSeedSchema,
   AvatarType,
   AvatarTypeSchema,
   BooleanSchema,
@@ -379,6 +405,7 @@ export {
   type IQuote,
   type IRegister,
   type IReset,
+  type IUpdateStreak,
   type IUpdateUser,
   type IUser,
   JWTSchema,
@@ -394,11 +421,12 @@ export {
   QuoteSchema,
   RegisterSchema,
   ResetSchema,
+  resolveEndpoint,
   StatsType,
   StatsTypeSchema,
   StringSchema,
   TimeoutSchema,
+  UpdateStreakSchema,
   UpdateUserSchema,
-  UrlSchema,
   UserSchema
 }

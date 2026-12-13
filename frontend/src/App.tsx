@@ -80,7 +80,7 @@ import { type IFetchClientSettings } from "./utils/interfaces/IFetchClientSettin
 import { type IMilestone, type IMilestoneReached } from "./utils/interfaces/IMilestone.ts"
 import { type INav } from "./utils/interfaces/INav.ts"
 import { type IStatePanel } from "./utils/interfaces/IStatePanel.ts"
-import { defaultSubstance, type ISubstance, SubstanceSchema } from "./utils/interfaces/ISubstance.ts"
+import { defaultSubstance, getStartDate, type ISubstance, SubstanceSchema } from "./utils/interfaces/ISubstance.ts"
 import { type ISubstanceDisplay } from "./utils/interfaces/ISubstanceDisplay.ts"
 import { type ISubstancesProps } from "./utils/interfaces/ISubstancesProps.ts"
 import { getAllColors } from "./utils/palette.ts"
@@ -432,7 +432,7 @@ export const App = (): JSX.Element => {
       setSelectedSubstance(substance)
 
       if (env.DEBUG) {
-        info(`Setting substance to: ${substance.name} on ${substance.date}`)
+        info(`Setting substance to: ${substance.name} on ${getStartDate(substance)}`)
       }
     }
   })
@@ -783,10 +783,10 @@ export const App = (): JSX.Element => {
     }
 
     const interval = setInterval((): void => {
-      const { date } = getSelectedSubstance()
+      const startDate = getStartDate(getSelectedSubstance())
 
-      if (date) {
-        setDisplay(date)
+      if (startDate) {
+        setDisplay(startDate)
       }
     }, INTERVAL_MS)
 
@@ -833,7 +833,7 @@ export const App = (): JSX.Element => {
 
     const milestones = substances
       .flatMap((s: ISubstance): IMilestoneReached[] =>
-        getMilestones(s.date, now)
+        getMilestones(getStartDate(s), now)
           .filter((m: IMilestone): boolean => m.completed && m.targetDate.isAfter(seen))
           .map(
             (m: IMilestone): IMilestoneReached => ({

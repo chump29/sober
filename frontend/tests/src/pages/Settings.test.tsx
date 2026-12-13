@@ -19,7 +19,7 @@ import { Endpoint, getKeyByValue, HttpMethod, validate } from "../../../src/util
 import { defaultSubstance, type ISubstance, SubstanceSchema } from "../../../src/utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../../../src/utils/interfaces/ISubstancesProps.ts"
 import { AvatarType, CostType, type IUser, StatsType, UserSchema } from "../../../src/utils/schemas.ts"
-import { getSubstance, toDisplay } from "../utils/helpers.ts"
+import { getSubstance, HttpStatus, toDisplay } from "../utils/helpers.ts"
 
 const showNotificationMock = mock((): void => undefined)
 mock.module(
@@ -50,10 +50,12 @@ const fetch = fetchMock.enableMocks().mockResponse((req: Request): Response => {
 
   return match<string, Response>(new URL(req.url).pathname)
     .with(P.string.includes(Endpoint.UpdateSubstance), () =>
-      fetchResponse === null ? new Response(null, { status: 404 }) : Response.json(fetchResponse)
+      fetchResponse === null ? new Response(null, { status: HttpStatus.NOT_FOUND }) : Response.json(fetchResponse)
     )
     .with(P.string.endsWith(Endpoint.UpdateUser), () =>
-      userFetchResponse === null ? new Response(null, { status: 404 }) : Response.json(userFetchResponse)
+      userFetchResponse === null
+        ? new Response(null, { status: HttpStatus.NOT_FOUND })
+        : Response.json(userFetchResponse)
     )
     .otherwise((s: string): never => {
       throw new Error(`Invalid API call: ${s}`)
@@ -227,7 +229,7 @@ describe("Settings", (): void => {
     })
 
     expect(lastRequest?.url).toContain(`/api/${Endpoint.UpdateSubstance}/${alcoholSubstance.id}`)
-    expect(lastRequest?.method).toBe(HttpMethod.PUT)
+    expect(lastRequest?.method).toBe(HttpMethod.PATCH)
     expect(await lastRequest?.json()).toStrictEqual(
       expect.objectContaining({
         showCoin: false
@@ -538,7 +540,7 @@ describe("Settings", (): void => {
     })
 
     expect(lastRequest?.url).toContain(`/api/${Endpoint.UpdateUser}`)
-    expect(lastRequest?.method).toBe(HttpMethod.PUT)
+    expect(lastRequest?.method).toBe(HttpMethod.PATCH)
     expect(await lastRequest?.json()).toStrictEqual({
       avatarType: AvatarType.Waves
     })
@@ -608,7 +610,7 @@ describe("Settings", (): void => {
     })
 
     expect(lastRequest?.url).toContain(`/api/${Endpoint.UpdateUser}`)
-    expect(lastRequest?.method).toBe(HttpMethod.PUT)
+    expect(lastRequest?.method).toBe(HttpMethod.PATCH)
     expect(await lastRequest?.json()).toStrictEqual({
       avatarSeed: expect.stringMatching(RE_AVATAR_SEED)
     })

@@ -1,4 +1,4 @@
-import { type InferInput, optional, strictObject, union } from "valibot"
+import { type InferOutput, optional, strictObject, union } from "valibot"
 
 import {
   EndpointSchema,
@@ -9,13 +9,24 @@ import {
   RegisterSchema,
   ResetSchema,
   StringSchema,
+  UpdateStreakSchema,
   UpdateUserSchema
 } from "../schemas.ts"
 import { SubstanceSchema } from "./ISubstance.ts"
 
 /** Validate an {@link IFetchClientSettings} object */
 const FetchClientSettingsSchema = strictObject({
-  body: optional(union([ForgotSchema, LoginSchema, RegisterSchema, ResetSchema, SubstanceSchema, UpdateUserSchema])),
+  body: optional(
+    union([
+      ForgotSchema,
+      LoginSchema,
+      RegisterSchema,
+      ResetSchema,
+      SubstanceSchema,
+      UpdateUserSchema,
+      UpdateStreakSchema
+    ])
+  ),
   endpoint: EndpointSchema,
   id: optional(IdSchema),
   method: MethodSchema,
@@ -25,6 +36,6 @@ const FetchClientSettingsSchema = strictObject({
 type FetchClientSettingsSchema = typeof FetchClientSettingsSchema
 
 /** Interface for {@link FetchClientSettingsSchema} */
-type IFetchClientSettings = InferInput<FetchClientSettingsSchema>
+type IFetchClientSettings = InferOutput<FetchClientSettingsSchema>
 
 export { FetchClientSettingsSchema, type IFetchClientSettings }

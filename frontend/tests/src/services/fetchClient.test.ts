@@ -6,8 +6,9 @@ import { match } from "ts-pattern"
 import { strictObject, string } from "valibot"
 
 import { fetchClient } from "../../../src/services/fetchClient.ts"
-import { Endpoint, HttpMethod, HttpStatus } from "../../../src/utils/index.ts"
-import { BooleanSchema } from "../../../src/utils/schemas.ts"
+import { Endpoint, HttpMethod } from "../../../src/utils/index.ts"
+import { BooleanSchema, type IForgot } from "../../../src/utils/schemas.ts"
+import { HttpStatus } from "../utils/helpers.ts"
 
 const ResponseSchema = strictObject({
   message: string()
@@ -20,9 +21,9 @@ let mode: ResponseMode = "empty"
 const fetch = fetchMock.enableMocks().mockResponse(
   (): Response =>
     match<ResponseMode, Response>(mode)
-      .with("created", () => new Response(null, { status: HttpStatus.Created }))
+      .with("created", () => new Response(null, { status: HttpStatus.CREATED }))
       .with("empty", () => new Response(" "))
-      .with("error", () => new Response(null, { status: HttpStatus.ImATeapot, statusText: "Teapot" }))
+      .with("error", () => new Response(null, { status: HttpStatus.IM_A_TEAPOT, statusText: "Teapot" }))
       .with("json", () => Response.json({ message: "ok" }))
       .with("ok", () => new Response(null, { status: HttpStatus.OK }))
       .exhaustive()
@@ -114,7 +115,7 @@ describe("fetchClient", (): void => {
 
     const result = await fetchClient(
       {
-        body: { email: fake.internet.email() },
+        body: { email: fake.internet.email() } satisfies IForgot,
         endpoint: Endpoint.Forgot,
         method: HttpMethod.POST
       },

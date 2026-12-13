@@ -18,10 +18,10 @@ import { match, P } from "ts-pattern"
 
 import { Endpoint, HttpMethod, handleError, Page, validate } from "../../src/utils/index.ts"
 import { type IDisplayActions } from "../../src/utils/interfaces/IDisplay.ts"
-import { type ISubstance, SubstanceSchema } from "../../src/utils/interfaces/ISubstance.ts"
+import { getStartDate, type ISubstance, SubstanceSchema } from "../../src/utils/interfaces/ISubstance.ts"
 import { type ISupportProps } from "../../src/utils/interfaces/ISupportProps.ts"
 import { type IUserAvatarProps } from "../../src/utils/interfaces/IUserAvatarProps.ts"
-import { AvatarType, type IUser, OTP_LEN } from "../../src/utils/schemas.ts"
+import { AvatarType, DATETIME_FORMAT, type IUser, OTP_LEN } from "../../src/utils/schemas.ts"
 import { getSubstance } from "./utils/helpers.ts"
 
 const version = fake.system.semver()
@@ -58,7 +58,7 @@ mock.module(
   "js-confetti",
   (): MockComponent => ({
     default: class {
-      addConfetti = confettiMock
+      readonly addConfetti = confettiMock
     }
   })
 )
@@ -262,6 +262,8 @@ const theme = createTheme({
 const { App }: { App: () => JSX.Element } = await import("../../src/App.tsx") // set up fetch/mocks first
 
 const makePassword = (): string => `${fake.internet.password({ length: 12 })}A1!`
+
+const RE_PASSWORD = /Password must be at least/v
 
 beforeEach(async (): Promise<void> => {
   localStorage.clear()
@@ -695,22 +697,47 @@ describe("App", (): void => {
       setTimeout(resolve, ms("1.1s"))
     })
 
-    expect(setDisplay).toHaveBeenCalledWith(substance.date)
+    expect(setDisplay).toHaveBeenCalledWith(getStartDate(substance))
   })
 
   test("validates name, password, and Back to Login navigation", async (): Promise<void> => {
     const user = await openLogin()
 
-    await user.type(screen.getByPlaceholderText("Enter email…"), "invalid-email")
+    const emailInput = screen.getByPlaceholderText("Enter email…")
+
+    await user.type(emailInput, "a")
+
+    await user.clear(emailInput)
+
+    expect(screen.getByText("Email cannot be empty")).toBeInTheDocument()
+
+    await user.type(emailInput, "invalid-email")
 
     expect(screen.getByText("Invalid email")).toBeInTheDocument()
 
-    await user.type(screen.getByPlaceholderText("Enter password…"), ` ${makePassword()} `)
+    const passInput = screen.getByPlaceholderText("Enter password…")
+
+    await user.type(passInput, "123")
+
+    expect(screen.getByText(RE_PASSWORD)).toBeInTheDocument()
+
+    await user.clear(passInput)
+
+    await user.type(passInput, ` ${makePassword()} `)
 
     expect(screen.getByText("Password cannot start or end with spaces")).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Register" }))
-    await user.type(screen.getByPlaceholderText("Enter name…"), " Alice ")
+
+    const nameInput = screen.getByPlaceholderText("Enter name…")
+
+    await user.type(nameInput, "a")
+
+    await user.clear(nameInput)
+
+    expect(screen.getByText("Name cannot be empty")).toBeInTheDocument()
+
+    await user.type(nameInput, " Alice ")
 
     expect(screen.getByText("Name cannot start or end with spaces")).toBeInTheDocument()
 
@@ -802,10 +829,10 @@ describe("App", (): void => {
   })
 
   test("triggers confetti and notification when milestones are reached since last visit", async (): Promise<void> => {
-    const startDate = dayjs().subtract(2, "days").utc().format()
+    const startDate = dayjs().subtract(2, "days").utc().format(DATETIME_FORMAT)
 
-    const subB = validate({ ...substance, date: startDate, name: `${fake.lorem.word()}1` }, SubstanceSchema)
-    const subA = validate({ ...substance, date: startDate, name: `${fake.lorem.word()}2` }, SubstanceSchema)
+    const subB = validate({ ...substance, name: `${fake.lorem.word()}1`, streaks: [{ startDate }] }, SubstanceSchema)
+    const subA = validate({ ...substance, name: `${fake.lorem.word()}2`, streaks: [{ startDate }] }, SubstanceSchema)
 
     if (!(subA && subB)) {
       throw new Error("Invalid test substances")
@@ -840,24 +867,29 @@ describe("App", (): void => {
     expect(screen.queryByTestId("support")).toBeNull()
 
     const [desktopSupportBtn] = screen.getAllByRole("button", { name: "Get Support" })
+
     if (!desktopSupportBtn) {
       throw new Error("Expected Get Support button")
     }
 
     await user.click(desktopSupportBtn)
+
     expect(screen.getByTestId("support")).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Close Support" }))
+
     expect(screen.queryByTestId("support")).toBeNull()
 
     await doLogin(user)
 
     const [loggedInSupportBtn] = screen.getAllByRole("button", { name: "Get Support" })
+
     if (!loggedInSupportBtn) {
       throw new Error("Expected Get Support button when logged in")
     }
 
     await user.click(loggedInSupportBtn)
+
     expect(screen.getByTestId("support")).toBeInTheDocument()
   })
 })

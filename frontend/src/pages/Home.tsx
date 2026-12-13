@@ -45,7 +45,7 @@ import { default as dayjs } from "dayjs"
 import { Coin } from "../components/Coin.tsx"
 import { Substances } from "../components/Substances.tsx"
 import { env } from "./../env.ts"
-import { useUpdateSubstance } from "../hooks/mutate.ts"
+import { useResetSubstance, useUpdateStreak, useUpdateSubstance } from "../hooks/mutate.ts"
 import {
   useCost,
   useDays,
@@ -60,7 +60,7 @@ import {
 import { currencyFormatter, handleError, Metric, validate } from "../utils/index.ts"
 import { type IDisplayStats } from "../utils/interfaces/IDisplay.ts"
 import { type IMetric } from "../utils/interfaces/IMetric.ts"
-import { type ISubstance } from "../utils/interfaces/ISubstance.ts"
+import { getStartDate, type IStreak, type ISubstance } from "../utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../utils/interfaces/ISubstancesProps.ts"
 import {
   DATETIME_FORMAT,
@@ -68,6 +68,7 @@ import {
   DATETIME_FORMAT_SHORT_OUTPUT,
   DATETIME_MANTINE,
   DateTimeSchema,
+  type IUpdateStreak,
   StatsType
 } from "../utils/schemas.ts"
 
@@ -133,44 +134,98 @@ export const Home = ({
 
   const cost = useCost()
 
-  const { isMutating: isUpdating, trigger: update } = useUpdateSubstance(user)
+  const { isMutating: isUpdatingSubstance, trigger: updateSubstance } = useUpdateSubstance(user)
+  const { isMutating: isResettingSubstance, trigger: reset } = useResetSubstance(user)
+  const { isMutating: isUpdatingStreak, trigger: updateStreak } = useUpdateStreak(user)
 
-  const handleResetDate = async (): Promise<void> => {
-    // * NOTE: add 1 second skew
-    await handleChangeDate(dayjs().subtract(1, "second").format(DATETIME_MANTINE), { isReset: true, isShowTime: true })
+  const isUpdating = isUpdatingSubstance || isResettingSubstance || isUpdatingStreak
 
-    closeReset()
-  }
+  const startDate = getStartDate(selectedSubstance)
 
-  interface IHandleChangeDateOptions {
-    isReset?: boolean
-    isShowTime?: boolean
-  }
+  const previousStreak = selectedSubstance.streaks.findLast((s: IStreak): boolean => Boolean(s.endDate))
 
-  const handleChangeDate = async (datetime: string, options: IHandleChangeDateOptions = {}): Promise<void> => {
+  const today = dayjs().format(DATETIME_MANTINE)
+  const minDate = previousStreak?.endDate
+    ? dayjs(previousStreak.endDate).startOf("day").format(DATETIME_MANTINE)
+    : undefined
+
+  const handleResetStreak = async (): Promise<void> => {
     const { id } = selectedSubstance
 
-    // catches all falsy possibilities
-    if (!(user && id) || isUpdating) {
+    if (!user || id === undefined || isUpdating) {
       return
     }
 
-    const formattedDate = dayjs(datetime).format(DATETIME_FORMAT) // convert from DATETIME_MANTINE
-
-    const date = validate(formattedDate, DateTimeSchema)
-
-    if (!date) {
-      return
-    }
-
-    const data = await update({
-      ...selectedSubstance,
-      date,
-      showTime: options.isShowTime ?? selectedSubstance.showTime
-    } satisfies ISubstance)
+    const data = await reset(id)
 
     if (!data) {
-      const message = `Could not update ${selectedSubstance.name}`
+      const message = `Could not reset streak for ${selectedSubstance.name}`
+
+      showNotification({
+        color: "var(--accent-red)",
+        icon: <IconExclamationCircle color="var(--text-primary)" size={20} />,
+        message,
+        title: "Reset Streak Failed"
+      })
+
+      handleError(message)
+
+      return
+    }
+
+    setSelectedSubstance(data)
+
+    closeReset()
+
+    showNotification({
+      icon: <IconCheck size={16} />,
+      message: `Reset streak for ${data.name}.`,
+      title: "Reset Streak"
+    })
+
+    if (env.DEBUG) {
+      info(`Reset streak for ${data.name}`)
+    }
+  }
+
+  const handleChangeDate = async (
+    newDate: Nullable<string>,
+    options: { readonly isShowTime?: boolean } = {}
+  ): Promise<void> => {
+    const { id } = selectedSubstance
+
+    if (!user || id === undefined || !newDate || isUpdating) {
+      return
+    }
+
+    let date = validate(dayjs(newDate).format(DATETIME_FORMAT), DateTimeSchema) // convert from DATETIME_MANTINE
+
+    if (!date || (date === startDate && options.isShowTime === undefined)) {
+      return
+    }
+
+    if (dayjs(date).isAfter(dayjs())) {
+      date = dayjs().format(DATETIME_FORMAT)
+    }
+
+    if (previousStreak?.endDate && dayjs(date).isBefore(dayjs(previousStreak.endDate))) {
+      date = dayjs(previousStreak.endDate).format(DATETIME_FORMAT)
+    }
+
+    if (options.isShowTime !== undefined) {
+      await updateSubstance({
+        ...selectedSubstance,
+        showTime: options.isShowTime
+      } satisfies ISubstance)
+    }
+
+    const data = await updateStreak({
+      id,
+      startDate: date
+    } satisfies IUpdateStreak)
+
+    if (!data) {
+      const message = `Could not update date for ${selectedSubstance.name}.`
 
       showNotification({
         color: "var(--accent-red)",
@@ -188,36 +243,25 @@ export const Home = ({
 
     hideNotification("setDate") // from Substances
 
-    const message = options.isReset === undefined ? "Updated" : "Reset"
-
     showNotification({
       color: "var(--accent-green)",
       icon: <IconCheck color="var(--text-primary)" size={20} />,
       id: "update",
-      message: `${message} sober date to ${dayjs(datetime).format(DATETIME_FORMAT_OUTPUT)} for ${selectedSubstance.name}.`,
-      title: "Saved"
+      message: `Updated sober date to ${dayjs(date).format(DATETIME_FORMAT_OUTPUT)} for ${selectedSubstance.name}.`,
+      title: "Updated"
     })
 
     if (env.DEBUG) {
-      info(`New sober date for ${data.name}: ${date}`)
+      info(`Updated sober date for ${data.name}: ${date}`)
     }
   }
 
   const handleSetTime = async (e: ChangeEvent<HTMLInputElement>): Promise<void> => {
     const { checked } = e.currentTarget
 
-    const now = dayjs()
-
-    const newDate = checked
-      ? dayjs(selectedSubstance.date)
-          .set("hour", now.hour())
-          .set("minute", now.minute())
-          .set("second", now.second())
-          .set("millisecond", now.millisecond())
-          .format(DATETIME_FORMAT)
-      : dayjs(selectedSubstance.date).startOf("day").format(DATETIME_FORMAT)
-
-    await handleChangeDate(newDate, { isShowTime: checked })
+    await handleChangeDate(checked ? startDate : dayjs(startDate).startOf("day").format(DATETIME_FORMAT), {
+      isShowTime: checked
+    })
   }
 
   const stats: IDisplayStats = {
@@ -231,15 +275,17 @@ export const Home = ({
     years: useYears()
   }
 
+  const ICON_SIZE = "clamp(1rem, 2vw, 1.25rem)"
+
   return (
     <>
       <Modal closeOnClickOutside={!isUpdating} closeOnEscape={!isUpdating} onClose={closeReset} opened={openedReset}>
         <Stack>
           <Text c="var(--text-primary)" fw="bold" size="xl">
-            Reset Substance
+            Reset Substance Streak
           </Text>
           <Text c="var(--accent-red)">
-            Are you sure you want to reset{" "}
+            Are you sure you want to reset streak for substance{" "}
             <Text c="var(--accent-cyan)" fw="bold" span={true}>
               {selectedSubstance.name}
             </Text>
@@ -270,7 +316,7 @@ export const Home = ({
                 disabled={isUpdating}
                 leftSection={<IconTrash size={20} />}
                 loading={isUpdating}
-                onClick={handleResetDate}>
+                onClick={handleResetStreak}>
                 Reset
               </Button>
             </Tooltip>
@@ -309,7 +355,7 @@ export const Home = ({
                       SOBER SINCE
                     </Text>
                   </Group>
-                  <Tooltip label="Reset">
+                  <Tooltip label="Reset Streak">
                     <Button
                       color="var(--accent-orange)"
                       disabled={!selectedSubstance.name || isUpdating}
@@ -317,7 +363,7 @@ export const Home = ({
                       onClick={openReset}
                       size="xs"
                       variant="outline">
-                      Reset
+                      Reset Streak
                     </Button>
                   </Tooltip>
                 </Group>
@@ -327,7 +373,8 @@ export const Home = ({
                     dropdownType="modal"
                     firstDayOfWeek={0}
                     highlightToday={true}
-                    maxDate={dayjs().toDate()}
+                    maxDate={today}
+                    minDate={minDate}
                     onChange={async (val: Nullable<string>): Promise<void> => {
                       if (val !== null) {
                         // * NOTE: format is DATETIME_MANTINE
@@ -359,7 +406,7 @@ export const Home = ({
                         }
                       }
                     }}
-                    value={selectedSubstance.date}
+                    value={startDate}
                     valueFormat={selectedSubstance.showTime ? DATETIME_FORMAT_OUTPUT : DATETIME_FORMAT_SHORT_OUTPUT}
                   />
                 </Tooltip>
@@ -396,7 +443,7 @@ export const Home = ({
                           fontVariantNumeric: "tabular-nums"
                         }}>
                         {stats[metric.label] === 0 ? (
-                          <IconCircleOff size="clamp(1rem, 2vw, 1.25rem)" />
+                          <IconCircleOff style={{ height: ICON_SIZE, width: ICON_SIZE }} />
                         ) : (
                           <RollingNumber thousandSeparator={true} value={stats[metric.label]} />
                         )}

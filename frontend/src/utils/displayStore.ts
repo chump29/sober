@@ -8,7 +8,7 @@ import { calculateSavings, calculateStats } from "./calc.ts"
 import { getKeyByValue, round } from "./index.ts"
 import { type ICost } from "./interfaces/ICost.ts"
 import { defaultValues, type IDisplay, type IDisplayActions } from "./interfaces/IDisplay.ts"
-import { defaultSubstance, type ISubstance } from "./interfaces/ISubstance.ts"
+import { defaultSubstance, getStartDate, type ISubstance } from "./interfaces/ISubstance.ts"
 import { CostType } from "./schemas.ts"
 
 const getCost = (substance: ISubstance, date: string, now: Dayjs): Nullable<ICost> => {
@@ -56,7 +56,9 @@ export const displayStore = create<IDisplay>()(
           })
         },
         setSelectedSubstance: (data: ISubstance): void => {
-          if (!data.date) {
+          const startDate = getStartDate(data)
+
+          if (!startDate) {
             set({
               ...defaultValues,
               cost: null,
@@ -69,8 +71,8 @@ export const displayStore = create<IDisplay>()(
           const now = dayjs()
 
           set({
-            ...calculateStats(data.date, data.showDecimals, now),
-            cost: getCost(data, data.date, now),
+            ...calculateStats(startDate, data.showDecimals, now),
+            cost: getCost(data, startDate, now),
             selectedSubstance: data
           })
         }

@@ -1,0 +1,47 @@
+@url = http://localhost:5560/api
+
+### Register User
+# @prompt email
+# @prompt name
+# @prompt password
+
+POST {{url}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "name": "{{name}}",
+  "password": "{{password}}"
+}
+
+### Get User
+# @prompt email
+
+GET {{url}}/user
+X-Email: {{email}}
+
+### Add Substance
+# @prompt email
+# @prompt name
+
+POST {{url}}/substances/add
+Content-Type: application/json
+X-Email: {{email}}
+
+{
+  "cost": 0,
+  "cost_type": 0,
+  "name": "{{name}}",
+  "show_coin": false,
+  "show_cost": false,
+  "show_decimals": true,
+  "show_time": true,
+  "stats_type": 0
+}
+
+
+### Get Substances
+# @prompt email
+
+GET {{url}}/substances
+X-Email: {{email}}

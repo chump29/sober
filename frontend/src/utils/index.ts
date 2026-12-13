@@ -66,15 +66,9 @@ const HttpMethod = {
   DELETE: "DELETE",
   GET: "GET",
   HEAD: "HEAD",
+  PATCH: "PATCH",
   POST: "POST",
   PUT: "PUT"
-} as const
-
-/** {@link https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status HTTP status codes} */
-const HttpStatus = {
-  Created: 201,
-  ImATeapot: 418,
-  OK: 200
 } as const
 
 /** Percentage multiplier (0-100) */
@@ -112,7 +106,9 @@ const Endpoint = {
   Login: "auth/login",
   Register: "auth/register",
   Reset: "auth/reset",
+  ResetSubstance: "substances/reset",
   Substances: "substances",
+  UpdateStreak: "substances/update/{id}/streak",
   UpdateSubstance: "substances/update",
   UpdateUser: "user/update",
   User: "user",
@@ -196,7 +192,6 @@ export {
   getKeyByValue,
   getRandomElement,
   HttpMethod,
-  HttpStatus,
   handleError,
   MAX_SUBSTANCES,
   Metric,

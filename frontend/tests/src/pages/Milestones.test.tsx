@@ -15,7 +15,7 @@ import { default as dayjs } from "dayjs"
 import { Milestones } from "../../../src/pages/Milestones.tsx"
 import { TIME } from "../../../src/utils/calc.ts"
 import { FACTOR, Milestone } from "../../../src/utils/index.ts"
-import { type ISubstance } from "../../../src/utils/interfaces/ISubstance.ts"
+import { getStartDate, type ISubstance } from "../../../src/utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../../../src/utils/interfaces/ISubstancesProps.ts"
 import { DATETIME_FORMAT, DATETIME_FORMAT_MILESTONE, DATETIME_FORMAT_SHORT } from "../../../src/utils/schemas.ts"
 import { getSubstance, toDisplay } from "../utils/helpers.ts"
@@ -32,6 +32,7 @@ const TOTAL_MILESTONES = 9
 
 let substance: ISubstance
 let setSelectedSubstance: ReturnType<typeof mock>
+
 let currentUser: Nullable<string>
 
 const renderMilestones = (overrides: Partial<ISubstancesProps> = {}): void => {
@@ -51,7 +52,7 @@ const DAYS_45 = 45
 
 beforeEach((): void => {
   substance = getSubstance({
-    date: dayjs().subtract(DAYS_45, "days").format(DATETIME_FORMAT)
+    streaks: [{ startDate: dayjs().subtract(DAYS_45, "days").format(DATETIME_FORMAT) }]
   })
 
   currentUser = fake.internet.jwt()
@@ -66,7 +67,9 @@ describe("Milestones", (): void => {
     expect(screen.getByTestId("substances")).toBeInTheDocument()
     expect(screen.getByText("YOUR JOURNEY")).toBeInTheDocument()
     expect(screen.getByText("Every milestone is worth celebrating")).toBeInTheDocument()
-    expect(screen.getByText(`Started on ${dayjs(substance.date).format(DATETIME_FORMAT_SHORT)}`)).toBeInTheDocument()
+    expect(
+      screen.getByText(`Started on ${dayjs(getStartDate(substance)).format(DATETIME_FORMAT_SHORT)}`)
+    ).toBeInTheDocument()
   })
 
   test("displays milestones", (): void => {
@@ -80,7 +83,9 @@ describe("Milestones", (): void => {
   test("displays no MilestoneItems", (): void => {
     const startDate = dayjs().subtract(1, "hour")
 
-    renderMilestones({ selectedSubstance: getSubstance({ date: startDate.format(DATETIME_FORMAT) }) })
+    renderMilestones({
+      selectedSubstance: getSubstance({ streaks: [{ startDate: startDate.format(DATETIME_FORMAT) }] })
+    })
 
     expect(screen.queryByText("0%")).toBeNull()
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0")
@@ -92,12 +97,16 @@ describe("Milestones", (): void => {
   test("displays partial milestones", (): void => {
     // * NOTE: 45 days ago: 1 Day, 1 Week, 1 Fortnight, 1 Month (4 of 9)
     const startDate = dayjs().subtract(DAYS_45, "days")
+
     const completedCount = 4
-    const expectedPct = Math.trunc((completedCount / TOTAL_MILESTONES) * FACTOR)
 
-    renderMilestones({ selectedSubstance: getSubstance({ date: startDate.format(DATETIME_FORMAT) }) })
+    const expectedPercent = Math.trunc((completedCount / TOTAL_MILESTONES) * FACTOR)
 
-    expect(screen.getByText(`${expectedPct}%`)).toBeInTheDocument()
+    renderMilestones({
+      selectedSubstance: getSubstance({ streaks: [{ startDate: startDate.format(DATETIME_FORMAT) }] })
+    })
+
+    expect(screen.getByText(`${expectedPercent}%`)).toBeInTheDocument()
     expect(screen.getAllByText("Completed")).toHaveLength(completedCount)
     expect(screen.getAllByText("Upcoming")).toHaveLength(TOTAL_MILESTONES - completedCount)
     expect(
@@ -112,7 +121,9 @@ describe("Milestones", (): void => {
     const SIX_YEARS = 6
     const sixYearsAgo = dayjs().subtract(SIX_YEARS, "years")
 
-    renderMilestones({ selectedSubstance: getSubstance({ date: sixYearsAgo.format(DATETIME_FORMAT) }) })
+    renderMilestones({
+      selectedSubstance: getSubstance({ streaks: [{ startDate: sixYearsAgo.format(DATETIME_FORMAT) }] })
+    })
 
     expect(screen.getByText("100%")).toBeInTheDocument()
     expect(screen.getAllByText("Completed")).toHaveLength(TOTAL_MILESTONES)
@@ -123,7 +134,9 @@ describe("Milestones", (): void => {
     // * NOTE: 1/31/26 + 1 month should be 2/28/26 (not 30 days, 3/3/26)
     const jan31 = dayjs("2026-01-31T12:00:00.000") // local
 
-    renderMilestones({ selectedSubstance: getSubstance({ date: jan31.format(DATETIME_FORMAT) }) })
+    renderMilestones({
+      selectedSubstance: getSubstance({ streaks: [{ startDate: jan31.format(DATETIME_FORMAT) }] })
+    })
 
     expect(screen.getByText("Reached: Feb 28, 2026")).toBeInTheDocument()
   })

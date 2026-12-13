@@ -18,6 +18,7 @@ import { getMilestones } from "../utils/calc.ts"
 import { useMinutes } from "../utils/displayStore.ts"
 import { FACTOR } from "../utils/index.ts"
 import { type IMilestone } from "../utils/interfaces/IMilestone.ts"
+import { getStartDate } from "../utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../utils/interfaces/ISubstancesProps.ts"
 import { DATETIME_FORMAT_MILESTONE, DATETIME_FORMAT_SHORT } from "../utils/schemas.ts"
 
@@ -72,7 +73,9 @@ export const Milestones = ({
 
   const now = dayjs()
 
-  const milestones = getMilestones(selectedSubstance.date, now)
+  const startDate = getStartDate(selectedSubstance)
+
+  const milestones = getMilestones(startDate, now)
 
   const completed = milestones.filter((milestone: IMilestone): boolean => milestone.completed).length
 
@@ -106,7 +109,7 @@ export const Milestones = ({
                 <Group gap={8} pl={{ base: "md", md: "xl" }} wrap="nowrap">
                   <IconInfoCircleFilled color="var(--text-secondary)" size={16} />
                   <Text c="var(--text-muted)" size="xxs">
-                    Started on {dayjs(selectedSubstance.date).format(DATETIME_FORMAT_SHORT)}
+                    Started on {dayjs(startDate).format(DATETIME_FORMAT_SHORT)}
                   </Text>
                 </Group>
               </Box>

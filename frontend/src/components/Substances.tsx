@@ -39,9 +39,10 @@ import { useAddSubstance, useDeleteSubstance, useUpdateSubstance } from "../hook
 import { handleError, MAX_SUBSTANCES } from "../utils/index.ts"
 import { defaultSubstance, type ISubstance } from "../utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../utils/interfaces/ISubstancesProps.ts"
-import { MAX_LEN_STR } from "../utils/schemas.ts"
+import { DATETIME_FORMAT, MAX_LEN_STR } from "../utils/schemas.ts"
 
 import "./Substances.css"
+import dayjs from "dayjs"
 
 const spaceRegex = /\s+/gv
 
@@ -108,7 +109,8 @@ export const Substances = ({
 
     const data = await add({
       ...defaultSubstance,
-      name
+      name,
+      streaks: [{ startDate: dayjs().format(DATETIME_FORMAT) }]
     } satisfies ISubstance)
 
     if (!data) {

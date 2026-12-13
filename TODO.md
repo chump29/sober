@@ -1,4 +1,4 @@
-<!-- cSpell: ignore sobertracker,porkbun -->
+<!-- cSpell: ignore porkbun -->
 
 # TODO
 
@@ -8,16 +8,6 @@
 - **Service Worker & API Routing (`workbox`):** Exclude `/api/*` from navigation fallbacks (`navigateFallbackDenylist: [/^\/api/]`) and set `/api/*` runtime caching to `NetworkOnly` so auth and substance data never serve stale cache.
 - **Web Server Cache Headers (Nginx / Caddy):** Configure `Cache-Control: no-cache` on `sw.js` and `index.html` so browsers immediately detect new deployments, while keeping immutable caching on hashed `/assets/*`.
 - **Verify Installability:** Test Lighthouse PWA checks, iOS Safari "Add to Home Screen", and offline app-shell loading.
-
-
----
-
-- [ ] **Streak History & Best Streak** <sup>*4-6hrs [UI/API/DB]*</sup>
-- **Backend (`Streak` table):** Add `Streak` model (`substance` FK, `start_date`, `end_date` nullable for active streak) and migrate existing `Substance.start_date` records on startup.
-- **Backend (`POST /api/substances/{id}/reset`):** Close the active streak (`end_date = now`) and create a new active streak (`start_date = now`, `end_date = null`), keeping `PATCH` for typo edits to `start_date`.
-- **Backend (`GET /api/substances`):** Keep returning active `start_date` for compatibility, plus `best_streak_days`, `total_sober_days`, and `streaks[]`.
-- **Frontend (`Substances`):** Add a "Reset Streak" action (separate from editing `start_date`) with confirmation modal and optional streak history view.
-- **Frontend (`Milestones`):** Display a "Best Streak" badge when `best_streak_days > current_days` (and optionally distinguish previously unlocked milestones from current-streak milestones).
 
 ---
 

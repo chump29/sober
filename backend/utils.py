@@ -1,7 +1,9 @@
 """Utilities"""
 
 from enum import CONTINUOUS, UNIQUE, IntEnum, auto, verify
+from html import unescape
 from typing import TYPE_CHECKING, Final, NoReturn
+from unicodedata import normalize
 
 from fastapi import HTTPException
 from nh3 import clean
@@ -96,7 +98,7 @@ class AvatarType(IntEnum):
 
 def get_datetime_now() -> datetime:
     """Get current UTC datetime"""
-    return ZonedDateTime.now("UTC").to_stdlib()
+    return ZonedDateTime.now("UTC").round("second", mode="floor").to_stdlib()
 
 
 def format_datetime(date_time: datetime) -> str:
@@ -126,7 +128,15 @@ def lower_strip(s: str) -> str:
 
 def sanitize(name: str) -> str:
     """Sanitize name"""
-    return clean(name, tags=set()).replace("&amp;", "&").strip()
+    unescaped: str = unescape(name)
+
+    cleaned: Final[str] = clean(unescaped, tags=set())  # * NOTE: will re-encode HTML entities
+
+    unescaped = unescape(cleaned)
+
+    normalized: Final[str] = normalize("NFC", unescaped)
+
+    return " ".join(normalized.split())  # * NOTE: clean up whitespace
 
 
 def shorten(s: str | None) -> str | None:

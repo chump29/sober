@@ -12,6 +12,7 @@ import { type Nullable, type Optional } from "@postfmly/types"
 
 import { fakerEN_US as fake } from "@faker-js/faker"
 import { render, screen } from "@testing-library/react"
+import { userEvent } from "@testing-library/user-event"
 import { default as dayjs } from "dayjs"
 
 import { Stats } from "../../../src/pages/Stats.tsx"
@@ -20,7 +21,7 @@ import { currencyFormatter, Per } from "../../../src/utils/index.ts"
 import { defaultValues, type IDisplayStats } from "../../../src/utils/interfaces/IDisplay.ts"
 import { type ISavings } from "../../../src/utils/interfaces/ISavings.ts"
 import { type IChart } from "../../../src/utils/interfaces/IStats.ts"
-import { type ISubstance } from "../../../src/utils/interfaces/ISubstance.ts"
+import { getStartDate, type ISubstance } from "../../../src/utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../../../src/utils/interfaces/ISubstancesProps.ts"
 import { CostType, DATETIME_FORMAT, DATETIME_FORMAT_SHORT, StatsType } from "../../../src/utils/schemas.ts"
 import { getSubstance, toDisplay } from "../utils/helpers.ts"
@@ -143,14 +144,18 @@ beforeEach((): void => {
   substance = getSubstance({
     cost: getAmount(),
     costType: CostType.Day,
-    date: dayjs()
-      .subtract(fake.number.int({ max: Math.floor(TIME.DAYS_PER_YEAR), min: 1 }), "days")
-      .format(DATETIME_FORMAT),
     showCoin: true,
     showCost: true,
     showDecimals: fake.datatype.boolean(),
     showTime: true,
-    statsType: StatsType.Alcohol
+    statsType: StatsType.Alcohol,
+    streaks: [
+      {
+        startDate: dayjs()
+          .subtract(fake.number.int({ max: Math.floor(TIME.DAYS_PER_YEAR), min: 1 }), "days")
+          .format(DATETIME_FORMAT)
+      }
+    ]
   })
 
   statsMock = getStats(substance.showDecimals)
@@ -170,7 +175,9 @@ describe("Stats", (): void => {
     expect(screen.getByText("DAYS SOBER")).toBeInTheDocument()
     expect(screen.getByText("MONEY SAVED")).toBeInTheDocument()
     expect(screen.getByText("POTENTIAL HEALTH GAIN")).toBeInTheDocument()
-    expect(screen.getByText(`Since ${dayjs(substance.date).format(DATETIME_FORMAT_SHORT)}`)).toBeInTheDocument()
+    expect(
+      screen.getByText(`Since ${dayjs(getStartDate(substance)).format(DATETIME_FORMAT_SHORT)}`)
+    ).toBeInTheDocument()
     expect(screen.getByText(`Based on $${savingsMock.day.toFixed(2)} per Day`)).toBeInTheDocument()
   })
 
@@ -399,5 +406,38 @@ describe("Stats", (): void => {
     const LEN = 4
 
     expect(screen.getAllByText(RE_PERCENT)).toHaveLength(LEN)
+  })
+
+  test("displays longest streak tooltip from completed streak", async (): Promise<void> => {
+    const LONGEST_DAYS = 45
+    const ACTIVE_DAYS = 10
+
+    const completedStart = dayjs().subtract(60, "days").format(DATETIME_FORMAT)
+    const completedEnd = dayjs()
+      .subtract(60 - LONGEST_DAYS, "days")
+      .format(DATETIME_FORMAT)
+    const activeStart = dayjs().subtract(ACTIVE_DAYS, "days").format(DATETIME_FORMAT)
+
+    renderStats({
+      selectedSubstance: getSubstance({
+        streaks: [{ endDate: completedEnd, startDate: completedStart }, { startDate: activeStart }]
+      })
+    })
+
+    const user = userEvent.setup()
+
+    const daysLabel = screen.getByText("DAYS SOBER")
+
+    const card = daysLabel.closest(".mantine-Paper-root")
+
+    const infoIcon = card?.querySelector("svg.tabler-icon-info-circle-filled")
+
+    expect(infoIcon).not.toBeNull()
+
+    if (infoIcon) {
+      await user.hover(infoIcon)
+    }
+
+    expect(await screen.findByText(`Longest Streak: ${LONGEST_DAYS} Days`)).toBeInTheDocument()
   })
 })

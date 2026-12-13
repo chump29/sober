@@ -10,11 +10,10 @@ from typing import TYPE_CHECKING, Annotated, Final, NoReturn
 from anyio import to_thread
 from argon2.exceptions import VerifyMismatchError
 from cachetools import LRUCache, cached
-from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, Path as FastAPIPath, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, Header, Path as FastAPIPath, Response, status
 from guard import SecurityConfig
 from guard.middleware import SecurityMiddleware
-from peewee import IntegrityError
-from playhouse.shortcuts import model_to_dict
+from peewee import SQL, IntegrityError, prefetch
 from pluralizer import Pluralizer
 from pydantic import Field, TypeAdapter, ValidationError
 from secure import ContentSecurityPolicy, Secure
@@ -35,7 +34,7 @@ from auth import (
     send_otp,
     verify_jwt,
 )
-from db import DB, DB_PATH, OTP, Substance, User
+from db import DB, DB_PATH, OTP, Streak, Substance, User
 from dto import (
     ForgotPasswordData,
     JWTResponse,
@@ -43,11 +42,12 @@ from dto import (
     RegisterData,
     ResetPasswordData,
     SubstanceDTO,
+    UpdateStreakData,
     UpdateUserData,
     UserDTO,
 )
 from env import MAX_PORT, MIN_PORT, env
-from utils import CACHE_SIZE, CONSOLE, get_datetime_now, http_exception, log, lower_strip
+from utils import CACHE_SIZE, CONSOLE, get_datetime_now, http_exception, log, lower_strip, shorten
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -65,7 +65,14 @@ async def _lifespan(_: FastAPI) -> AsyncGenerator:
 
         DB.connect()
 
-        DB.create_tables([User, Substance, OTP])
+        DB.create_tables(
+            [
+                User,
+                Substance,
+                Streak,
+                OTP,
+            ]
+        )
 
         if env.DEBUG:
             if not found:
@@ -81,7 +88,7 @@ async def _lifespan(_: FastAPI) -> AsyncGenerator:
     CONSOLE.print("✨ Running local server…")
 
     if env.DEBUG:
-        CONSOLE.print("🐞 Debug is ON")
+        CONSOLE.print("🐞 Debug is [bold green]ON[/bold green]")
 
     await to_thread.run_sync(_start_db)
 
@@ -223,7 +230,7 @@ async def register_user(data: RegisterData) -> JWTResponse:
     if env.DEBUG:
         log("Registered user", f"{data.name} ({data.email})")
 
-    return JWTResponse(access_token=create_jwt(u.user))
+    return JWTResponse(access_token=create_jwt(u.user_id))
 
 
 @API.post(
@@ -269,7 +276,7 @@ async def login_user(data: LoginData) -> JWTResponse:
     if env.DEBUG:
         log("Logged in", f"{user.name} ({user.email})")
 
-    return JWTResponse(access_token=create_jwt(user.user))
+    return JWTResponse(access_token=create_jwt(user.user_id))
 
 
 @API.post(
@@ -292,19 +299,19 @@ async def forgot(data: ForgotPasswordData, background_tasks: BackgroundTasks) ->
         return
 
     code: Final[str] = generate_otp()
-    code_hash: Final[str] = hash_otp(user.user, code)
+    code_hash: Final[str] = hash_otp(user.user_id, code)
     expires: Final[datetime] = ZonedDateTime.now("UTC").add(minutes=OTP_TTL).to_stdlib()
 
     def _upsert() -> None:
         """Upsert into OTP"""
         with DB.atomic():
-            if (existing := OTP.get_or_none(OTP.user_id == user.user)) is not None:
+            if (existing := OTP.get_or_none(OTP.user == user)) is not None:
                 existing.delete_instance()
 
             OTP.create(
                 expires=expires,
                 hash=code_hash,
-                user_id=user.user,
+                user=user,
             )
 
     try:
@@ -351,7 +358,7 @@ async def reset(data: ResetPasswordData) -> None:
         )
 
     otp: Final[OTP | None] = await to_thread.run_sync(
-        lambda: OTP.get_or_none(OTP.user_id == user.user),
+        lambda: OTP.get_or_none(OTP.user == user),
     )
 
     if otp is None:
@@ -372,7 +379,9 @@ async def reset(data: ResetPasswordData) -> None:
             msg=_INVALID,
         )
 
-    expected_hash: Final[str] = hash_otp(user.user, data.code)
+    user_id: Final[str] = user.user_id
+
+    expected_hash: Final[str] = hash_otp(user_id, data.code)
 
     if not compare_digest(otp.hash, expected_hash):
         otp.attempts += 1
@@ -395,6 +404,7 @@ async def reset(data: ResetPasswordData) -> None:
     )
 
     def _commit_reset() -> None:
+        """Commit reset"""
         with DB.atomic():
             user.save()
 
@@ -407,22 +417,15 @@ async def reset(data: ResetPasswordData) -> None:
 
         http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-    evict_cached_user(user.user)
+    evict_cached_user(user_id)
 
     if env.DEBUG:
         log("Password reset completed", f"{user.name} ({user.email})")
 
 
-def _to_user_dto(user: User, seen: datetime | None = None) -> UserDTO:
+def _to_user_dto(user: User) -> UserDTO:
     """Convert User to UserDTO"""
-    return UserDTO(
-        avatarType=user.avatar_type,
-        avatarSeed=user.avatar_seed,
-        email=user.email,
-        name=user.name,
-        seen=seen or user.seen_at,
-        user=user.user,
-    )
+    return UserDTO.model_validate(user)
 
 
 @API.get(
@@ -431,12 +434,12 @@ def _to_user_dto(user: User, seen: datetime | None = None) -> UserDTO:
 )
 def get_user(user: Annotated[User, Depends(verify_jwt)]) -> UserDTO:
     """Get user"""
-    last_seen: Final[datetime] = user.seen_at
+    dto: Final[UserDTO] = _to_user_dto(user)
 
     user.seen_at = get_datetime_now()
-    user.save(only=[User.seen_at])
+    user.save(only=[User.seen_at])  # mutate
 
-    return _to_user_dto(user, last_seen)
+    return dto
 
 
 def _evict_substances(user: User) -> None:
@@ -453,14 +456,14 @@ def _evict_substances(user: User) -> None:
     response_class=Response,
     response_model=None,
 )
-async def evict_user(user: Annotated[User, Depends(verify_jwt)]) -> None:
+def evict_user(user: Annotated[User, Depends(verify_jwt)]) -> None:
     """Evict user from cache"""
-    evict_cached_user(user.user)
+    evict_cached_user(user.user_id)
 
     _evict_substances(user)
 
 
-@API.put(
+@API.patch(
     path="/user/update",
     response_model=UserDTO,
 )
@@ -471,48 +474,54 @@ def update_user(data: UpdateUserData, user: Annotated[User, Depends(verify_jwt)]
     if not updates:
         msg: str = "Bad request"
 
-        log(msg, user.user)
+        log(msg, str(data))
 
-        http_exception(code=status.HTTP_400_BAD_REQUEST, msg=msg)
+        http_exception(
+            code=status.HTTP_400_BAD_REQUEST,
+            msg=msg,
+        )
+
+    user_id: Final[str] = user.user_id
 
     try:
-        rows: Final[list[User]] = (
-            User.update(
-                **updates,
-                updated_at=get_datetime_now(),
-            )
-            .where(User.user == user.user)
-            .returning(User)
-            .execute()
+        u: Final[User | None] = next(
+            iter(
+                User.update(
+                    **updates,
+                    updated_at=get_datetime_now(),
+                )
+                .where(User.user_id == user_id)
+                .returning(User)
+                .execute()
+            ),
+            None,
         )
     except Exception:
         CONSOLE.print_exception()
 
         http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-    if not rows:
+    if not u:
         msg = "User not found"
 
-        log(msg, user.user)
+        log(msg, shorten(user_id))
 
         http_exception(
             code=status.HTTP_404_NOT_FOUND,
             msg=msg,
         )
 
-    evict_cached_user(user.user)
-
-    u: Final[User] = rows[0]
+    evict_cached_user(user_id)
 
     if env.DEBUG:
-        log("Updated user", f"{user.name} (avatar_seed={u.avatar_seed})")
+        log("Updated user", f"{u.name} (avatar_seed={u.avatar_seed})")
 
     return _to_user_dto(u)
 
 
 def _to_substance_dto(substance: Substance) -> SubstanceDTO:
     """Convert Substance to SubstanceDTO"""
-    return SubstanceDTO(**model_to_dict(substance))
+    return SubstanceDTO.model_validate(substance)
 
 
 _PLURALIZER: Final[Pluralizer] = Pluralizer()
@@ -525,13 +534,21 @@ _PLURALIZER: Final[Pluralizer] = Pluralizer()
 @cached(
     cache=LRUCache(maxsize=CACHE_SIZE),
     info=True,
-    key=lambda user: user.user,
+    key=lambda user: user.user_id,
     lock=RLock(),
 )
 def get_substances(user: Annotated[User, Depends(verify_jwt)]) -> list[SubstanceDTO] | None:
     """Get all substances"""
     try:
-        substances: Final[list[Substance]] = list(Substance.select().where(Substance.user_id == user.user))
+        substances: Final[list[Substance]] = list(
+            prefetch(
+                Substance.select().where(Substance.user == user),
+                Streak.select().order_by(
+                    SQL("end_date IS NOT NULL"),
+                    SQL("start_date DESC"),
+                ),
+            )
+        )
     except Exception:
         CONSOLE.print_exception()
 
@@ -556,11 +573,23 @@ def add_substance(
     user: Annotated[User, Depends(verify_jwt)],
 ) -> SubstanceDTO:
     """Add substance"""
+
+    def _create() -> Substance:
+        """Create Substance"""
+        with DB.atomic():
+            created: Final[Substance] = Substance.create(
+                **substance.model_dump(exclude={"id", "streaks"}),
+                user=user,
+            )
+
+            streak: Final[Streak] = Streak.create(substance=created)
+
+            created.streaks = [streak]
+
+            return created
+
     try:
-        s: Final[Substance] = Substance.create(
-            **substance.model_dump(exclude={"id"}),
-            user_id=user.user,
-        )
+        s: Final[Substance] = _create()
     except IntegrityError:
         msg = "Substance already exists"
 
@@ -584,24 +613,26 @@ def add_substance(
 
 
 @API.delete(
-    path="/substances/delete/{pk}",
+    path="/substances/delete/{substance_id}",
     response_class=Response,
     response_model=None,
 )
 def delete_substance(
-    pk: Annotated[int, FastAPIPath(gt=0)],
+    substance_id: Annotated[int, FastAPIPath(gt=0)],
     user: Annotated[User, Depends(verify_jwt)],
 ) -> None:
     """Delete substance"""
+    user_name: Final[str] = user.name
+
     if (
         substance := Substance.get_or_none(
-            Substance.id == pk,
-            Substance.user_id == user.user,
+            Substance.id == substance_id,
+            Substance.user == user,
         )
     ) is None:
         msg: Final[str] = "Substance not found"
 
-        log(msg, f"id={pk}, user={user.name}")
+        log(msg, f"substance_id={substance_id}, user={user_name}")
 
         http_exception(
             code=status.HTTP_404_NOT_FOUND,
@@ -612,7 +643,7 @@ def delete_substance(
         substance.delete_instance()
 
         if env.DEBUG:
-            log("Deleted substance", f"{substance.name} [bold green]for[/bold green] {user.name}")
+            log("Deleted substance", f"{substance.name} [bold green]for[/bold green] {user_name}")
 
         _evict_substances(user)
     except Exception:
@@ -621,30 +652,107 @@ def delete_substance(
         http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
-@API.put(
-    path="/substances/update/{pk}",
+@API.patch(
+    path="/substances/reset/{substance_id}",
+    response_model=SubstanceDTO,
+)
+def reset_substance(
+    substance_id: Annotated[int, FastAPIPath(gt=0)],
+    user: Annotated[User, Depends(verify_jwt)],
+) -> SubstanceDTO:
+    """Reset streak"""
+    if (
+        substance := Substance.get_or_none(
+            Substance.id == substance_id,
+            Substance.user == user,
+        )
+    ) is None:
+        msg: Final[str] = "Substance not found"
+
+        log(msg, f"substance_id={substance_id}, user={user.name}")
+
+        http_exception(
+            code=status.HTTP_404_NOT_FOUND,
+            msg=msg,
+        )
+
+    now: Final[datetime] = get_datetime_now()
+
+    def _reset() -> Substance:
+        """Reset Substance"""
+        with DB.atomic():
+            Streak.update(
+                end_date=now,
+                updated_at=now,
+            ).where(
+                Streak.substance == substance,
+                SQL("end_date IS NULL"),
+            ).execute()
+
+            Streak.create(
+                start_date=now,
+                substance=substance,
+            )
+
+            substance.updated_at = now
+            substance.save(only=[Substance.updated_at])
+
+            substance.streaks = list(
+                Streak.select()
+                .where(Streak.substance == substance)
+                .order_by(
+                    SQL("end_date IS NOT NULL"),
+                    SQL("start_date DESC"),
+                )
+            )
+
+            return substance
+
+    try:
+        s: Final[Substance] = _reset()
+    except Exception:
+        CONSOLE.print_exception()
+
+        http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    if env.DEBUG:
+        log("Reset substance", f"{s!s} [bold green]for[/bold green] {user.name}")
+
+    _evict_substances(user)
+
+    return _to_substance_dto(s)
+
+
+@API.patch(
+    path="/substances/update/{substance_id}",
     response_model=SubstanceDTO,
 )
 def update_substance(
-    pk: Annotated[int, FastAPIPath(gt=0)],
+    substance_id: Annotated[int, FastAPIPath(gt=0)],
     substance: SubstanceDTO,
     user: Annotated[User, Depends(verify_jwt)],
 ) -> SubstanceDTO:
     """Update substance"""
     try:
-        rows: Final[list[Substance]] = (
-            Substance.update(
-                **substance.model_dump(exclude={"id"}),
-                updated_at=get_datetime_now(),
-            )
-            .where(Substance.id == pk, Substance.user_id == user.user)
-            .returning(Substance)
-            .execute()
+        s: Final[Substance | None] = next(
+            iter(
+                Substance.update(
+                    **substance.model_dump(exclude={"id", "streaks"}),
+                    updated_at=get_datetime_now(),
+                )
+                .where(
+                    Substance.id == substance_id,
+                    Substance.user == user,
+                )
+                .returning(Substance)
+                .execute()
+            ),
+            None,
         )
     except IntegrityError:
         msg: str = "Substance already exists"
 
-        log(msg, substance.name)
+        log(msg, f"substance_id={substance_id}, name={substance.name}")
 
         http_exception(
             code=status.HTTP_409_CONFLICT,
@@ -655,7 +763,7 @@ def update_substance(
 
         http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-    if not rows:
+    if not s:
         msg = "Substance not found"
 
         log(msg, str(substance))
@@ -665,15 +773,150 @@ def update_substance(
             msg=msg,
         )
 
+    s.streaks = list(
+        Streak.select()
+        .where(Streak.substance == s)
+        .order_by(
+            SQL("end_date IS NOT NULL"),
+            SQL("start_date DESC"),
+        )
+    )
+
     if env.DEBUG:
-        log("Updated substance", f"{substance!s} [bold green]for[/bold green] {user.name}")
+        log("Updated substance", f"{s!s} [bold green]for[/bold green] {user.name}")
 
     _evict_substances(user)
 
-    return _to_substance_dto(rows[0])
+    return _to_substance_dto(s)
+
+
+@API.patch(
+    path="/substances/update/{substance_id}/streak",
+    response_model=SubstanceDTO,
+)
+def update_substance_streak(
+    substance_id: Annotated[int, FastAPIPath(gt=0)],
+    data: UpdateStreakData,
+    user: Annotated[User, Depends(verify_jwt)],
+) -> SubstanceDTO:
+    """Update streak date"""
+    if (
+        substance := Substance.get_or_none(
+            Substance.id == substance_id,
+            Substance.user == user,
+        )
+    ) is None:
+        msg: str = "Substance not found"
+
+        log(msg, f"substance_id={substance_id}, user={user.name}")
+
+        http_exception(
+            code=status.HTTP_404_NOT_FOUND,
+            msg=msg,
+        )
+
+    last_ended: Final[Streak | None] = (
+        Streak.select()
+        .where(Streak.substance == substance, SQL("end_date IS NOT NULL"))
+        .order_by(SQL("end_date DESC"))
+        .first()
+    )
+
+    if last_ended is not None and last_ended.end_date is not None and data.start_date < last_ended.end_date:
+        msg = "Start date cannot be before previous streak end date"
+
+        log(msg, f"substance_id={substance_id}")
+
+        http_exception(
+            code=status.HTTP_400_BAD_REQUEST,
+            msg=msg,
+        )
+
+    now: Final[datetime] = get_datetime_now()
+
+    def _update() -> int:
+        """Update streak"""
+        with DB.atomic():
+            count: Final[int] = (
+                Streak.update(
+                    start_date=data.start_date,
+                    updated_at=now,
+                )
+                .where(
+                    Streak.substance == substance,
+                    SQL("end_date IS NULL"),
+                )
+                .execute()
+            )
+
+            if count > 0:
+                substance.updated_at = now
+                substance.save(only=[Substance.updated_at])
+
+            return count
+
+    try:
+        updated_count: Final[int] = _update()
+    except Exception:
+        CONSOLE.print_exception()
+
+        http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    if updated_count == 0:
+        msg = "Active streak not found"
+
+        log(msg, f"substance_id={substance_id}")
+
+        http_exception(
+            code=status.HTTP_404_NOT_FOUND,
+            msg=msg,
+        )
+
+    substance.streaks = list(
+        Streak.select()
+        .where(Streak.substance == substance)
+        .order_by(
+            SQL("end_date IS NOT NULL"),
+            SQL("start_date DESC"),
+        ),
+    )
+
+    if env.DEBUG:
+        log("Updated streak", f"substance_id={substance_id} [bold green]for[/bold green] {substance.name}")
+
+    _evict_substances(user)
+
+    return _to_substance_dto(substance)
 
 
 ROUTER.include_router(API)
+
+
+# * NOTE: uses X-Email header
+def _bypass_jwt(x_email: Annotated[str | None, Header()] = None) -> User:
+    """Bypass JWT"""
+    if not x_email:
+        http_exception(
+            code=status.HTTP_400_BAD_REQUEST,
+            msg="Email not specified",
+        )
+
+    user: Final[User | None] = User.get_or_none(User.email == lower_strip(x_email))
+
+    if user is None:
+        http_exception(
+            code=status.HTTP_404_NOT_FOUND,
+            msg="DISABLE_AUTH is enabled, no user found",
+        )
+
+    return user
+
+
+if env.DISABLE_AUTH:
+    if env.DEBUG:
+        CONSOLE.print("🔑 Disable Auth is [bold green]ON[/bold green]")
+
+    ROUTER.dependency_overrides[verify_jwt] = _bypass_jwt
 
 
 @ROUTER.get(
@@ -720,4 +963,9 @@ except Exception as e:
 get_version()  # precache
 
 if __name__ == "__main__":
-    run("api:ROUTER", host="0.0.0.0", port=env.API_PORT, reload=env.DEBUG)  # noqa: S104
+    run(
+        app="api:ROUTER",
+        host="0.0.0.0",  # noqa: S104
+        port=env.API_PORT,
+        reload=env.DEBUG,
+    )

@@ -23,7 +23,7 @@ from whenever import Instant
 
 from db import User
 from env import env
-from utils import CACHE_SIZE, CONSOLE, OTP_LEN, http_exception, log
+from utils import CACHE_SIZE, CONSOLE, OTP_LEN, http_exception, log, shorten
 
 # region Constants
 
@@ -49,21 +49,21 @@ OTP_TTL: Final[int] = 10
     info=True,
     lock=RLock(),
 )
-def _get_cached_user(user: str) -> User | None:
+def _get_cached_user(user_id: str) -> User | None:
     """Get user"""
-    return User.get_or_none(User.user == user)
+    return User.get_or_none(User.user_id == user_id)
 
 
-def evict_cached_user(user: str) -> None:
+def evict_cached_user(user_id: str) -> None:
     """Evict user from cache"""
-    key: Final[tuple[str]] = _get_cached_user.cache_key(user)
+    key: Final[tuple[str]] = _get_cached_user.cache_key(user_id)
 
     if _get_cached_user.cache_lock is not None:
         with _get_cached_user.cache_lock:
             _get_cached_user.cache.pop(key, None)
 
         if env.DEBUG:
-            log("Evicted", user)
+            log("Evicted", shorten(user_id))
 
 
 # endregion
@@ -81,7 +81,7 @@ class JWTPayload(TypedDict):
     sub: str
 
 
-def create_jwt(user: str) -> str:
+def create_jwt(user_id: str) -> str:
     """Create JWT"""
     now: Final[Instant] = Instant.now()
 
@@ -90,7 +90,7 @@ def create_jwt(user: str) -> str:
         "exp": now.add(hours=24).timestamp(),
         "iat": now.timestamp(),
         "iss": env.NAME,
-        "sub": user,
+        "sub": user_id,
     }
 
     return encode(
@@ -129,9 +129,9 @@ def verify_jwt(token: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer
             headers={"WWW-Authenticate": "Bearer"},
         )
     else:
-        raw_sub: Final[Any] = payload.get("sub")
+        sub: Final[Any] = payload.get("sub")
 
-        if not isinstance(raw_sub, str) or not raw_sub.strip():
+        if not isinstance(sub, str) or not sub.strip():
             msg = "Invalid sub"
 
             log(msg)
@@ -142,9 +142,9 @@ def verify_jwt(token: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-        sub: Final[str] = cast("str", raw_sub)
+        user_id: Final[str] = cast("str", sub)
 
-        user: Final[User | None] = _get_cached_user(sub)
+        user: Final[User | None] = _get_cached_user(user_id)
 
         if user is None:
             msg = "User not found"
@@ -169,12 +169,12 @@ def generate_otp() -> str:
     return f"{randbelow(10**OTP_LEN):0{OTP_LEN}d}"
 
 
-def hash_otp(user: str, code: str) -> str:
+def hash_otp(user_id: str, code: str) -> str:
     """Hash OTP"""
     return hmac_new(
         digestmod=sha256,
         key=env.OTP_KEY.encode(),
-        msg=f"{user}:{code}".encode(),
+        msg=f"{user_id}:{code}".encode(),
     ).hexdigest()
 
 

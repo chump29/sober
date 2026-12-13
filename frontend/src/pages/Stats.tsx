@@ -33,7 +33,7 @@ import { default as dayjs } from "dayjs"
 import { match, P } from "ts-pattern"
 
 import { Substances } from "../components/Substances.tsx"
-import { calculateSavings, calculateStats, TIME } from "../utils/calc.ts"
+import { calculateSavings, calculateStats, getDiff, TIME } from "../utils/calc.ts"
 import { currencyFormatter, FACTOR, Per, round } from "../utils/index.ts"
 import { type IInterval } from "../utils/interfaces/IInterval.ts"
 import { type ISavings } from "../utils/interfaces/ISavings.ts"
@@ -57,6 +57,7 @@ import { type Optional } from "@postfmly/types"
 
 import { useMinutes } from "../utils/displayStore.ts"
 import { type IHealthBarItem } from "../utils/interfaces/IHealthBarItem.ts"
+import { getLongestStreak, getStartDate } from "../utils/interfaces/ISubstance.ts"
 
 const X_ANGLE = -45
 const X_HEIGHT_MOBILE = 45
@@ -239,11 +240,13 @@ const HealthBars = ({ items }: { items: IHealthBarItem[] }): JSX.Element => (
   </Stack>
 )
 
+const ICON_SIZE = "clamp(1rem, 2vw, 1.25rem)"
+
 const Stat = (stat: IStat): JSX.Element => {
   const Icon = stat.icon
 
   const statValue = match<Pick<IStat, "isMoney" | "value">, JSX.Element>(stat)
-    .with({ value: 0 }, () => <IconCircleOff size="clamp(1rem, 2vw, 1.25rem)" />)
+    .with({ value: 0 }, () => <IconCircleOff style={{ height: ICON_SIZE, width: ICON_SIZE }} />)
     .with({ isMoney: true, value: P.number }, ({ value }) => (
       <RollingNumber decimalScale={2} fixedDecimalScale={true} prefix="$" thousandSeparator={true} value={value} />
     ))
@@ -436,7 +439,11 @@ const Stat = (stat: IStat): JSX.Element => {
         <Box pt={16}>
           <Group gap={8} pl={{ base: "md", md: "xl" }} wrap="nowrap">
             <Tooltip disabled={stat.tooltip === undefined} label={stat.tooltip}>
-              <IconInfoCircleFilled color="var(--text-secondary)" size={20} />
+              <IconInfoCircleFilled
+                color="var(--text-secondary)"
+                size={16}
+                style={{ cursor: stat.tooltip === undefined ? undefined : "help" }}
+              />
             </Tooltip>
             <Text c="var(--text-muted)" size="xxs">
               {stat.description}
@@ -477,9 +484,11 @@ export const Stats = ({
 
   const now = dayjs()
 
-  const stats = calculateStats(selectedSubstance.date, selectedSubstance.showDecimals, now)
+  const startDate = getStartDate(selectedSubstance)
 
-  const savings = calculateSavings(selectedSubstance.date, selectedSubstance.cost, selectedSubstance.costType, now)
+  const stats = calculateStats(startDate, selectedSubstance.showDecimals, now)
+
+  const savings = calculateSavings(startDate, selectedSubstance.cost, selectedSubstance.costType, now)
 
   const { days } = stats
 
@@ -539,6 +548,16 @@ export const Stats = ({
 
   const numCards = 1 + Number(isCostShown) + Number(isHealthShown)
 
+  const longestStreak = (): number => {
+    const streak = getLongestStreak(selectedSubstance, now)
+
+    const end = streak.endDate ? dayjs(streak.endDate) : now
+
+    const diff = getDiff(streak.startDate, end)
+
+    return Math.trunc(diff.asDays())
+  }
+
   return (
     <Stack>
       <Substances
@@ -552,9 +571,10 @@ export const Stats = ({
         <Stat
           bg="var(--bg-days)"
           color="var(--text-days)"
-          description={`Since ${dayjs(selectedSubstance.date).format(DATETIME_FORMAT_SHORT)}`}
+          description={`Since ${dayjs(startDate).format(DATETIME_FORMAT_SHORT)}`}
           icon={IconCalendarEvent}
           label="Days Sober"
+          tooltip={`Longest Streak: ${pluralize("Day", longestStreak(), true)}`}
           value={days}
         />
         {isCostShown && (

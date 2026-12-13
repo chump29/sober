@@ -7,36 +7,42 @@
 from asyncio import run as run_async
 from re import search
 from typing import TYPE_CHECKING, Final
+from unittest.mock import patch
 from uuid import uuid4
 
+from argon2 import PasswordHasher
 from behave import given, then, when
 from box import Box
 from environment import get_new_substance
 from fake import fake
 from fastapi import status
 from loadfig import pyproject as load_pyproject
-from pydantic import SecretStr
+from peewee import IntegrityError
+from pydantic import SecretStr, ValidationError
 from whenever import Instant, ZonedDateTime
 
 from api import get_favicon, get_substances, get_version
 
 # pylint: disable=import-private-name
 from auth import _get_cached_user, create_jwt
-from db import OTP, Substance, User
+from db import OTP, Streak, Substance, User
 from dto import (
     ForgotPasswordData,
     JWTResponse,
     LoginData,
     RegisterData,
     ResetPasswordData,
+    StreakDTO,
     SubstanceDTO,
+    UpdateStreakData,
     UpdateUserData,
     UserDTO,
 )
 from env import env
-from utils import AvatarType, get_datetime_now
+from utils import AvatarType, get_datetime_now, lower_strip
 
 if TYPE_CHECKING:
+    from datetime import datetime
     from email.message import EmailMessage
 
     from behave.runner import Context
@@ -71,6 +77,7 @@ def output_models(context: Context) -> None:
         JWTResponse(access_token=uid),
         RegisterData(email=email, name=fake.first_name(), password=pwd),
         ResetPasswordData(code="123456", email=email, password=pwd),
+        UpdateStreakData(startDate=now),
         UpdateUserData(avatarSeed=uid, avatarType=AvatarType.WAVES.value),
         User(
             created_at=now,
@@ -78,11 +85,10 @@ def output_models(context: Context) -> None:
             name=fake.first_name(),
             password=pwd.get_secret_value(),
             seen_at=now,
-            user=uid,
+            user_id=uid,
         ),
         Substance(
             created_at=now,
-            date=now,
             name=fake.word(),
             updated_at=now,
             user_id=uid,
@@ -93,11 +99,35 @@ def output_models(context: Context) -> None:
             hash="deadbeef",
             user_id=uid,
         ),
+        Streak(
+            created_at=now,
+            end_date=None,
+            start_date=now,
+            substance_id=1,
+            updated_at=now,
+        ),
+        StreakDTO(startDate=now),
     ]
 
     context.stringified_items = [str(item) for item in items]
     for item, rendered in zip(items, context.stringified_items, strict=True):
         assert repr(item) == rendered, f"Invalid repr for {type(item).__name__}"
+
+    future_dt = Instant.now().add(hours=1).to_stdlib()
+    past_dt = Instant.now().subtract(hours=5).to_stdlib()
+    earlier_dt = Instant.now().subtract(hours=10).to_stdlib()
+
+    for factory in (
+        lambda: StreakDTO(startDate=future_dt),
+        lambda: StreakDTO(startDate=past_dt, endDate=earlier_dt),
+    ):
+        try:
+            factory()
+        except ValidationError:
+            pass
+        else:
+            msg: str = "Expected ValidationError for invalid StreakDTO dates"
+            raise AssertionError(msg)
 
 
 @then("all DTOs and DB models should stringify cleanly")
@@ -283,6 +313,8 @@ def verify_access_token(context: Context) -> None:
 def http_get_user_twice(context: Context) -> None:
     """Fetch /api/user twice to populate and hit cache"""
     _get_cached_user.cache_clear()
+    past_seen: Final[datetime] = Instant.now().subtract(seconds=5).to_stdlib()
+    User.update(seen_at=past_seen).where(User.email == lower_strip(context.user_email)).execute()
     context.first_user_response = context.http_client.get("/api/user", headers=_auth_headers(context.access_token))
     context.response = context.http_client.get("/api/user", headers=_auth_headers(context.access_token))
 
@@ -318,7 +350,7 @@ _AVATAR_TYPE: Final[str] = "avatarType"
 @when("/api/user/update is called with no fields")
 def http_update_user_empty(context: Context) -> None:
     """Call /api/user/update with an empty JSON body"""
-    context.response = context.http_client.put(
+    context.response = context.http_client.patch(
         "/api/user/update",
         headers=_auth_headers(context.access_token),
         json={},
@@ -329,7 +361,7 @@ def http_update_user_empty(context: Context) -> None:
 def http_update_user_avatar_type(context: Context) -> None:
     """Update user avatarType via HTTP"""
     context.new_avatar_type = fake.enum_value(AvatarType).value
-    context.response = context.http_client.put(
+    context.response = context.http_client.patch(
         "/api/user/update",
         headers=_auth_headers(context.access_token),
         json={_AVATAR_TYPE: context.new_avatar_type},
@@ -349,7 +381,7 @@ def verify_updated_user_avatar_type(context: Context) -> None:
 def http_update_user(context: Context) -> None:
     """Update user avatarSeed via HTTP"""
     context.new_avatar_seed = uuid4().hex
-    context.response = context.http_client.put(
+    context.response = context.http_client.patch(
         "/api/user/update",
         headers=_auth_headers(context.access_token),
         json={_AVATAR_SEED: context.new_avatar_seed},
@@ -368,7 +400,7 @@ def verify_updated_user(context: Context) -> None:
 @when("/api/user/update is called to clear avatarSeed")
 def http_clear_user_avatar_seed(context: Context) -> None:
     """Clear user avatarSeed via HTTP"""
-    context.response = context.http_client.put(
+    context.response = context.http_client.patch(
         "/api/user/update",
         headers=_auth_headers(context.access_token),
         json={_AVATAR_SEED: None},
@@ -392,9 +424,9 @@ def http_evict_user(context: Context) -> None:
 @then("user data is not found in cache")
 def verify_user_evicted(context: Context) -> None:
     """Verify user UUID was evicted from _get_cached_user cache"""
-    user: Final[User | None] = User.get_or_none(User.email == context.user_email.lower().strip())
+    user: Final[User | None] = User.get_or_none(User.email == lower_strip(context.user_email))
     assert user is not None, "User missing in DB"
-    key: Final[tuple[str]] = _get_cached_user.cache_key(user.user)
+    key: Final[tuple[str]] = _get_cached_user.cache_key(user.user_id)
     assert key not in _get_cached_user.cache, "User was not evicted from cache"
 
 
@@ -409,9 +441,9 @@ def http_update_deleted_user(context: Context) -> None:
     assert warm.status_code == status.HTTP_200_OK
 
     # Delete user directly from DB while cache still holds the User object
-    User.delete().where(User.email == temp_email.lower().strip()).execute()  # pylint: disable=no-value-for-parameter
+    User.delete().where(User.email == lower_strip(temp_email)).execute()  # pylint: disable=no-value-for-parameter
 
-    context.response = context.http_client.put(
+    context.response = context.http_client.patch(
         "/api/user/update",
         headers=_auth_headers(token),
         json={_AVATAR_SEED: uuid4().hex},
@@ -491,10 +523,10 @@ def verify_otp_sent(context: Context) -> None:
 @when("the OTP is expired and /api/auth/reset is called")
 def http_reset_expired_otp(context: Context) -> None:
     """Expire OTP in DB and attempt reset"""
-    user: Final[User | None] = User.get_or_none(User.email == context.user_email.lower().strip())
+    user: Final[User | None] = User.get_or_none(User.email == lower_strip(context.user_email))
     assert user is not None
     past = ZonedDateTime.now("UTC").subtract(minutes=30).to_stdlib()
-    OTP.update(expires=past).where(OTP.user_id == user.user).execute()  # pylint: disable=no-value-for-parameter
+    OTP.update(expires=past).where(OTP.user == user).execute()
 
     context.response = context.http_client.post(
         "/api/auth/reset",
@@ -526,9 +558,9 @@ def http_reset_wrong_otp(context: Context) -> None:
 @then("the OTP record is locked and deleted")
 def verify_otp_deleted(context: Context) -> None:
     """Verify OTP row was deleted after max failed attempts"""
-    user: Final[User | None] = User.get_or_none(User.email == context.user_email.lower().strip())
+    user: Final[User | None] = User.get_or_none(User.email == lower_strip(context.user_email))
     assert user is not None
-    assert OTP.get_or_none(OTP.user_id == user.user) is None, "OTP row should be deleted after 3 failed attempts"
+    assert OTP.get_or_none(OTP.user == user) is None, "OTP row should be deleted after 3 failed attempts"
 
 
 @when("/api/auth/reset is called with the valid OTP and new password")
@@ -634,17 +666,26 @@ def verify_substances_cached(_: Context) -> None:
     assert cache.misses == 1, f"Expected 1 substance cache miss, got {cache.misses}"
 
 
+@then("initial active streak is returned")
+def verify_initial_streak(context: Context) -> None:
+    """Verify newly created substance has one active streak"""
+    streaks: Final[list[dict[str, object]]] = context.created_substance.get("streaks", [])
+    assert len(streaks) == 1, f"Expected 1 initial streak, got {len(streaks)}"
+    assert streaks[0]["startDate"] is not None, "Missing startDate on initial streak"
+    assert streaks[0]["endDate"] is None, "Initial streak should have null endDate"
+
+
 @when("the substance is updated via HTTP")
 def http_update_substance(context: Context) -> None:
-    """Update created substance"""
-    pk: Final[int] = context.created_substance["id"]
-    context.old_date = context.created_substance["date"]
+    """Update created substance settings"""
+    substance_id: Final[int] = context.created_substance["id"]
+    context.new_substance_name = f"{fake.word()}_{uuid4().hex[:6]}"
     updated_payload: Final[dict[str, object]] = {
         **context.http_payload,
-        "date": fake.date_time().isoformat(),
+        "name": context.new_substance_name,
     }
-    context.response = context.http_client.put(
-        f"/api/substances/update/{pk}",
+    context.response = context.http_client.patch(
+        f"/api/substances/update/{substance_id}",
         headers=_auth_headers(context.primary_token),
         json=updated_payload,
     )
@@ -654,24 +695,74 @@ def http_update_substance(context: Context) -> None:
 def verify_updated_substance(context: Context) -> None:
     """Verify substance update response"""
     body: Final[dict[str, object]] = context.response.json()
-    assert body["date"] != context.old_date, "Substance date did not update"
+    assert body["name"] == context.new_substance_name, "Substance name did not update"
+    context.created_substance = body
+
+
+@when("the substance is reset via HTTP")
+def http_reset_substance(context: Context) -> None:
+    """Reset created substance streak"""
+    substance_id: Final[int] = context.created_substance["id"]
+    context.response = context.http_client.patch(
+        f"/api/substances/reset/{substance_id}",
+        headers=_auth_headers(context.primary_token),
+    )
+
+
+@then("a new active streak is started")
+def verify_substance_reset(context: Context) -> None:
+    """Verify old streak ended and a new active streak started"""
+    body: Final = context.response.json()
+    dto: Final[SubstanceDTO] = SubstanceDTO.model_validate(body)
+    num_streaks: Final[int] = 2
+    assert len(dto.streaks) == num_streaks, f"Expected 2 streaks after reset, got {len(dto.streaks)}"
+    assert dto.streaks[0].end_date is None, "Newest streak should be active (endDate=None)"
+    assert dto.streaks[1].end_date is not None, "Previous streak should be closed (endDate set)"
+    context.created_substance = body
+
+
+@when("the streak dates are updated via HTTP")
+def http_update_streak(context: Context) -> None:
+    """Backdate active streak startDate"""
+    dto: Final[SubstanceDTO] = SubstanceDTO.model_validate(context.created_substance)
+    assert dto.id is not None
+    context.updated_start_date = fake.date_time().isoformat()
+    context.response = context.http_client.patch(
+        f"/api/substances/update/{dto.id}/streak",
+        headers=_auth_headers(context.primary_token),
+        json={"startDate": context.updated_start_date},
+    )
+
+
+@then("updated streak dates are returned")
+def verify_updated_streak(context: Context) -> None:
+    """Verify updated streak startDate is returned"""
+    body: Final = context.response.json()
+    dto: Final[SubstanceDTO] = SubstanceDTO.model_validate(body)
+    assert dto.streaks[0].start_date is not None, "Missing updated startDate"
+    assert dto.streaks[0].end_date is None, "Active streak endDate should remain null"
+    assert body["streaks"][0]["startDate"] != context.created_substance["streaks"][0]["startDate"], (
+        "Streak startDate did not update"
+    )
+    context.created_substance = body
 
 
 @when("the substance is deleted via HTTP")
 def http_delete_substance(context: Context) -> None:
     """Delete created substance"""
-    pk: Final[int] = context.created_substance["id"]
+    substance_id: Final[int] = context.created_substance["id"]
     context.response = context.http_client.delete(
-        f"/api/substances/delete/{pk}",
+        f"/api/substances/delete/{substance_id}",
         headers=_auth_headers(context.primary_token),
     )
 
 
 @then("substance is deleted")
 def verify_substance_deleted(context: Context) -> None:
-    """Verify substance was removed from DB"""
-    pk: Final[int] = context.created_substance["id"]
-    assert Substance.get_or_none(Substance.id == pk) is None, "Substance was not deleted"
+    """Verify substance and its streaks were removed from DB"""
+    substance_id: Final[int] = context.created_substance["id"]
+    assert Substance.get_or_none(Substance.id == substance_id) is None, "Substance was not deleted"
+    assert Streak.get_or_none(Streak.substance == substance_id) is None, "Cascade delete failed for streaks"
 
 
 @when("the same substance name is added again for the same user via HTTP")
@@ -700,7 +791,7 @@ def http_update_duplicate_substance(context: Context) -> None:
     assert created.status_code == status.HTTP_201_CREATED, created.text
     second_id: Final[int] = created.json()["id"]
 
-    context.response = context.http_client.put(
+    context.response = context.http_client.patch(
         f"/api/substances/update/{second_id}",
         headers=_auth_headers(context.primary_token),
         json={**second_payload, "name": context.http_payload["name"]},
@@ -717,40 +808,135 @@ def http_add_same_name_other_user(context: Context) -> None:
     )
 
 
-@when("a substance with a future date is added via HTTP")
-def http_add_future_substance(context: Context) -> None:
-    """Attempt adding substance with future date"""
-    future_payload: Final[dict[str, object]] = {
-        **context.http_payload,
-        "date": Instant.now().add(hours=24).to_stdlib().isoformat(),
-        "name": fake.word(),
-    }
-    context.response = context.http_client.post(
-        "/api/substances/add",
+@when("a streak with a future date is updated via HTTP")
+def http_update_streak_future_date(context: Context) -> None:
+    """Attempt updating streak with a future startDate"""
+    substance_id: Final[int] = context.created_substance["id"]
+    future_iso: Final[str] = Instant.now().add(hours=24).to_stdlib().isoformat()
+
+    context.response = context.http_client.patch(
+        f"/api/substances/update/{substance_id}/streak",
         headers=_auth_headers(context.primary_token),
-        json=future_payload,
+        json={"startDate": future_iso},
+    )
+
+
+@when("a streak is updated to start before the previous streak endDate via HTTP")
+def http_update_streak_before_previous_end(context: Context) -> None:
+    """Reset substance, then attempt backdating active streak before previous streak's endDate"""
+    substance_id: Final[int] = context.created_substance["id"]
+    reset_res = context.http_client.patch(
+        f"/api/substances/reset/{substance_id}",
+        headers=_auth_headers(context.primary_token),
+    )
+    assert reset_res.status_code == status.HTTP_200_OK, reset_res.text
+
+    earlier_iso: Final[str] = Instant.now().subtract(days=7).to_stdlib().isoformat()
+    context.response = context.http_client.patch(
+        f"/api/substances/update/{substance_id}/streak",
+        headers=_auth_headers(context.primary_token),
+        json={"startDate": earlier_iso},
     )
 
 
 @when("another user updates the created substance via HTTP")
 def http_other_user_update(context: Context) -> None:
-    """Attempt PUT on another user's substance"""
-    pk: Final[int] = context.created_substance["id"]
-    context.response = context.http_client.put(
-        f"/api/substances/update/{pk}",
+    """Attempt PATCH on another user's substance"""
+    substance_id: Final[int] = context.created_substance["id"]
+    context.response = context.http_client.patch(
+        f"/api/substances/update/{substance_id}",
         headers=_auth_headers(context.other_token),
         json=context.http_payload,
+    )
+
+
+@when("another user resets the created substance via HTTP")
+def http_other_user_reset(context: Context) -> None:
+    """Attempt PATCH reset on another user's substance"""
+    substance_id: Final[int] = context.created_substance["id"]
+    context.response = context.http_client.patch(
+        f"/api/substances/reset/{substance_id}",
+        headers=_auth_headers(context.other_token),
+    )
+
+
+@when("another user updates the created substance streak via HTTP")
+def http_other_user_update_streak(context: Context) -> None:
+    """Attempt PATCH streak on another user's substance"""
+    substance_id: Final[int] = context.created_substance["id"]
+    context.response = context.http_client.patch(
+        f"/api/substances/update/{substance_id}/streak",
+        headers=_auth_headers(context.other_token),
+        json={"startDate": fake.date_time().isoformat()},
     )
 
 
 @when("another user deletes the created substance via HTTP")
 def http_other_user_delete(context: Context) -> None:
     """Attempt DELETE on another user's substance"""
-    pk: Final[int] = context.created_substance["id"]
+    substance_id: Final[int] = context.created_substance["id"]
     context.response = context.http_client.delete(
-        f"/api/substances/delete/{pk}",
+        f"/api/substances/delete/{substance_id}",
         headers=_auth_headers(context.other_token),
     )
+
+
+@when("a streak is updated when no active streak exists via HTTP")
+def http_update_missing_active_streak(context: Context) -> None:
+    """Close active streak in DB and attempt PATCH streak to hit 404"""
+    substance_id: Final[int] = context.created_substance["id"]
+    past_end: Final[datetime] = Instant.now().subtract(minutes=5).to_stdlib()
+    Streak.update(end_date=past_end).where(
+        Streak.substance == substance_id,
+    ).execute()
+
+    context.response = context.http_client.patch(
+        f"/api/substances/update/{substance_id}/streak",
+        headers=_auth_headers(context.primary_token),
+        json={"startDate": Instant.now().subtract(minutes=1).to_stdlib().isoformat()},
+    )
+
+
+@when("a user with an outdated password hash logs in via HTTP")
+def http_login_needs_rehash(context: Context) -> None:
+    """Log in user whose password hash requires rehashing"""
+    weak_hasher: Final[PasswordHasher] = PasswordHasher(time_cost=1, memory_cost=8192, parallelism=1)
+    pw: Final[str] = "ValidPass123!"
+    email: Final[str] = f"rehash_{uuid4().hex[:8]}@example.com"
+
+    user: Final[User] = User.create(
+        email=email,
+        name="Rehash User",
+        password=weak_hasher.hash(pw),
+    )
+    context.rehash_user_id = user.user_id
+    context.old_password_hash = user.password
+
+    context.response = context.http_client.post(
+        "/api/auth/login",
+        json={"email": email, "password": pw},
+    )
+
+
+@then("the user's password hash is upgraded in the database")
+def verify_password_rehashed(context: Context) -> None:
+    """Verify PH.check_needs_rehash upgraded the stored hash"""
+    refreshed: Final[User] = User.get(User.user_id == context.rehash_user_id)
+    assert refreshed.password != context.old_password_hash, "Password hash was not upgraded"
+
+
+@when("a race-condition IntegrityError occurs during registration via HTTP")
+def http_register_integrity_race(context: Context) -> None:
+    """Simulate concurrent duplicate registration hitting IntegrityError on User.create"""
+    with patch.object(User, "create", side_effect=IntegrityError("UNIQUE constraint failed: user.email")):
+        context.response = context.http_client.post(
+            "/api/auth/register",
+            json={
+                "email": f"race_{uuid4().hex[:8]}@example.com",
+                "name": "Race User",
+                "password": "ValidPass123!",
+            },
+        )
 
 
 # endregion

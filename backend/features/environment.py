@@ -14,9 +14,7 @@ from fastapi.testclient import TestClient
 
 import auth
 from api import ROUTER, get_substances
-
-# pylint: disable=import-private-name
-from auth import _get_cached_user
+from auth import _get_cached_user, verify_jwt  # pylint: disable=import-private-name
 from db import DB, User
 from dto import SubstanceDTO
 from env import env
@@ -40,7 +38,6 @@ def get_new_substance() -> SubstanceDTO:
     return SubstanceDTO(
         cost=(fake.decimal() if show_cost else Decimal()),
         costType=fake.enum_value(CostType),
-        date=fake.date_time(),
         id=fake.integer(),
         name=fake.word(),
         showCoin=fake.boolean(),
@@ -53,6 +50,8 @@ def get_new_substance() -> SubstanceDTO:
 
 def before_all(context: Context) -> None:
     """Run before all features"""
+    ROUTER.dependency_overrides.pop(verify_jwt, None)  # clear
+
     context.exit_stack = ExitStack()
 
     context.send_smtp_mock = context.exit_stack.enter_context(

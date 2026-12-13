@@ -14,6 +14,7 @@ from pydantic import (
     StrictInt,
     StrictStr,
     field_validator,
+    model_validator,
 )
 from pydantic.main import BaseModel as DTOModel
 
@@ -49,6 +50,7 @@ class _BaseValidation(DTOModel):
 
     model_config = ConfigDict(
         extra="ignore",
+        from_attributes=True,
         frozen=True,
         validate_by_name=True,
     )
@@ -114,7 +116,7 @@ class RegisterData(LoginData):
 
     @field_validator("name", mode="before")  # must be first decorator
     @classmethod
-    def sanitize_name(cls: type[RegisterData], name: str) -> str:
+    def _sanitize_name(cls: type[RegisterData], name: str) -> str:
         """Sanitize display name"""
         return sanitize(name)
 
@@ -147,6 +149,52 @@ class ResetPasswordData(LoginData):
 
 
 @final
+class StreakDTO(_BaseValidation):
+    """Streak domain model"""
+
+    end_date: AwareDatetime | None = Field(
+        alias="endDate",
+        default=None,
+    )
+    start_date: AwareDatetime = Field(alias="startDate")
+
+    @field_validator("start_date", "end_date")  # must be first decorator
+    @classmethod
+    def _future_date(cls: type[StreakDTO], date: AwareDatetime | None) -> AwareDatetime | None:
+        """Check date"""
+        if date is not None and date > get_datetime_now() + _SKEW:
+            msg: Final[str] = "Date cannot be in the future"
+
+            log(msg, format_datetime(date))
+
+            raise ValueError(msg)
+
+        return date
+
+    @model_validator(mode="after")
+    def _check_date_order(self: StreakDTO) -> StreakDTO:
+        """Ensure end_date is not before start_date"""
+        if self.end_date is not None and self.end_date < self.start_date:
+            msg: Final[str] = "End date cannot be before start date"
+
+            log(msg, str(self))
+
+            raise ValueError(msg)
+
+        return self
+
+    def __str__(self: StreakDTO) -> str:
+        """Show StreakDTO data as string"""
+        end: Final[str | None] = format_datetime(self.end_date) if self.end_date else None
+
+        return f"startDate={format_datetime(self.start_date)}, endDate={end}"
+
+    def __repr__(self: StreakDTO) -> str:
+        """Show StreakDTO data as string representation"""
+        return str(self)
+
+
+@final
 class SubstanceDTO(_BaseValidation):
     """Substance domain model"""
 
@@ -159,7 +207,6 @@ class SubstanceDTO(_BaseValidation):
         ge=0,
         lt=len(CostType),
     )
-    date: AwareDatetime
     id: StrictInt | None = Field(
         default=None,
         gt=0,
@@ -174,16 +221,37 @@ class SubstanceDTO(_BaseValidation):
         ge=0,
         lt=len(StatsType),
     )
+    streaks: list[StreakDTO] = Field(default_factory=list)
 
     @field_validator("name", mode="before")  # must be first decorator
     @classmethod
-    def sanitize_name(cls: type[SubstanceDTO], name: str) -> str:
+    def _sanitize_name(cls: type[SubstanceDTO], name: str) -> str:
         """Sanitize name"""
         return sanitize(name)
 
-    @field_validator("date")  # must be first decorator
+    def __str__(self: SubstanceDTO) -> str:
+        """Show SubstanceDTO data as string"""
+        return (
+            f"name={self.name}, "
+            f"showCoin={self.show_coin}, showCost={self.show_cost}, showDecimals={self.show_decimals}, "
+            f"showTime={self.show_time}, cost={self.cost}, costType={CostType(self.cost_type).name.title()}, "
+            f"statsType={StatsType(self.stats_type).name.title()}"
+        )
+
+    def __repr__(self: SubstanceDTO) -> str:
+        """Show SubstanceDTO data as string representation"""
+        return str(self)
+
+
+@final
+class UpdateStreakData(_BaseValidation):
+    """Update streak data"""
+
+    start_date: AwareDatetime = Field(alias="startDate")
+
+    @field_validator("start_date")  # must be first decorator
     @classmethod
-    def future_date(cls: type[SubstanceDTO], date: AwareDatetime) -> AwareDatetime:
+    def _future_date(cls: type[UpdateStreakData], date: AwareDatetime) -> AwareDatetime:
         """Check date"""
         if date > get_datetime_now() + _SKEW:
             msg: Final[str] = "Date cannot be in the future"
@@ -194,17 +262,12 @@ class SubstanceDTO(_BaseValidation):
 
         return date
 
-    def __str__(self: SubstanceDTO) -> str:
-        """Show SubstanceDTO data as string"""
-        return (
-            f"name={self.name}, date={self.date}, "
-            f"showCoin={self.show_coin}, showCost={self.show_cost}, showDecimals={self.show_decimals}, "
-            f"showTime={self.show_time}, cost={self.cost}, costType={CostType(self.cost_type).name.title()}, "
-            f"statsType={StatsType(self.stats_type).name.title()}"
-        )
+    def __str__(self: UpdateStreakData) -> str:
+        """Show UpdateStreakData data as string"""
+        return f"startDate={format_datetime(self.start_date)}"
 
-    def __repr__(self: SubstanceDTO) -> str:
-        """Show SubstanceDTO data as string representation"""
+    def __repr__(self: UpdateStreakData) -> str:
+        """Show UpdateStreakData data as string representation"""
         return str(self)
 
 
@@ -251,11 +314,12 @@ class UserDTO(_BaseValidation):
     )
     email: EmailStr
     name: StrictStr = Field(max_length=MAX_LEN_STR)
-    seen: AwareDatetime
+    seen: AwareDatetime = Field(validation_alias="seen_at")
     user: StrictStr = Field(
         max_length=LEN_UUID,
         min_length=LEN_UUID,
         pattern=UUID_PATTERN,
+        validation_alias="user_id",
     )
 
     def __str__(self: UserDTO) -> str:

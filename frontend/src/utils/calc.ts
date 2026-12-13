@@ -126,4 +126,4 @@ const getMilestones = (date: string, now: Dayjs): IMilestone[] => {
   })
 }
 
-export { calculateSavings, calculateStats, getMilestones, TIME }
+export { calculateSavings, calculateStats, getDiff, getMilestones, TIME }

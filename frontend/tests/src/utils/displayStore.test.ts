@@ -48,7 +48,7 @@ describe("displayStore", (): void => {
     const substance = getSubstance({
       cost,
       costType: CostType.Day,
-      date: dayjs().subtract(days, "days").format(DATETIME_FORMAT)
+      streaks: [{ startDate: dayjs().subtract(days, "days").format(DATETIME_FORMAT) }]
     })
 
     const { setSelectedSubstance, getSelectedSubstanceNow } = displayStore.getState().actions
@@ -67,7 +67,7 @@ describe("displayStore", (): void => {
 
     const substance = getSubstance({
       cost: 0,
-      date: dayjs().subtract(days, "days").format(DATETIME_FORMAT)
+      streaks: [{ startDate: dayjs().subtract(days, "days").format(DATETIME_FORMAT) }]
     })
 
     displayStore.getState().actions.setSelectedSubstance(substance)
@@ -82,7 +82,7 @@ describe("displayStore", (): void => {
     const substance = getSubstance({
       cost: Number(fake.commerce.price({ min: 1 })),
       costType: CostType.Day,
-      date: dayjs().subtract(DAYS, "days").format(DATETIME_FORMAT)
+      streaks: [{ startDate: dayjs().subtract(DAYS, "days").format(DATETIME_FORMAT) }]
     })
 
     const { setSelectedSubstance } = displayStore.getState().actions
@@ -91,7 +91,7 @@ describe("displayStore", (): void => {
     expect(displayStore.getState().days).toBe(DAYS)
     expect(displayStore.getState().cost).not.toBeNull()
 
-    const emptySubstance = getSubstance({ date: "" })
+    const emptySubstance = getSubstance({ streaks: [{ startDate: "" }] })
 
     setSelectedSubstance(emptySubstance)
     expect(displayStore.getState().selectedSubstance).toStrictEqual(emptySubstance)
@@ -107,7 +107,7 @@ describe("displayStore", (): void => {
     const substance = getSubstance({
       cost,
       costType: CostType.Day,
-      date: dayjs().subtract(days, "days").format(DATETIME_FORMAT)
+      streaks: [{ startDate: dayjs().subtract(days, "days").format(DATETIME_FORMAT) }]
     })
 
     displayStore.getState().actions.setSelectedSubstance(substance)
@@ -128,7 +128,7 @@ describe("displayStore", (): void => {
     const substance = getSubstance({
       cost,
       costType: CostType.Day,
-      date
+      streaks: [{ startDate: date }]
     })
 
     displayStore.getState().actions.setSelectedSubstance(substance)

@@ -21,7 +21,7 @@
   "type": "module",
   "scripts": {
     "build": "bun run --bun vite build && bun run size:dist",
-    "deps": "bunx --bun depcheck --ignores=\"@postfmly/config,@types/*,bun,bun:*,lcov-total\"",
+    "deps": "bun run --bun knip --cache",
     "dev": "bun run --bun vite",
     "env": "bun run --bun src/env.ts",
     "env:test": "NODE_ENV=test bun run env",
@@ -68,7 +68,7 @@
     "@mantine/notifications": "^9.9.1",
     "@mesh-gradient/react": "^2.0.2",
     "@postfmly/logger": "^1.2.12",
-    "@tabler/icons-react": "^3.57.0",
+    "@tabler/icons-react": "^3.58.0",
     "balloons-js": "^0.0.3",
     "colord": "^2.14.1",
     "dayjs": "^1.11.23",
@@ -88,7 +88,7 @@
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
     "@happy-dom/global-registrator": "^21.0.4",
-    "@postfmly/config": "^1.6.57",
+    "@postfmly/config": "^1.6.59",
     "@postfmly/types": "^1.0.15",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
@@ -100,6 +100,7 @@
     "csval": "^3.0.2",
     "cve-lite-cli": "^1.47.0",
     "jest-fetch-mock": "^4.2.0",
+    "knip": "^6.55.0",
     "lcov-total": "^2.1.1",
     "lefthook": "^2.3.2",
     "lightningcss": "^1.33.0",
@@ -112,6 +113,9 @@
     "bun": "^1.4.5"
   },
   "engineStrict": true,
+  "os": [
+    "linux"
+  ],
   "cpu": [
     "x64",
     "arm64"

@@ -6,12 +6,19 @@ import { fetchClient } from "../services/fetchClient.ts"
 import { Endpoint, HttpMethod } from "../utils/index.ts"
 import { type IFetchClientSettings } from "../utils/interfaces/IFetchClientSettings.ts"
 import { type ISubstance, SubstanceSchema } from "../utils/interfaces/ISubstance.ts"
-import { BooleanSchema, type IUpdateUser, type IUser, UserSchema } from "../utils/schemas.ts"
+import {
+  BooleanSchema,
+  type IUpdateStreak,
+  type IUpdateUser,
+  type IUser,
+  resolveEndpoint,
+  UserSchema
+} from "../utils/schemas.ts"
 
 type SubstanceKey = readonly [typeof Endpoint.Substances, string]
 type UserKey = readonly [typeof Endpoint.User, string]
 
-const addSubstanceFetcher = async (
+const addSubstance = async (
   [, token]: SubstanceKey,
   { arg: substance }: { arg: ISubstance }
 ): Promise<Nullable<ISubstance>> =>
@@ -25,7 +32,7 @@ const addSubstanceFetcher = async (
     SubstanceSchema
   )
 
-const updateSubstanceFetcher = async (
+const updateSubstance = async (
   [, token]: SubstanceKey,
   { arg: substance }: { arg: ISubstance }
 ): Promise<Nullable<ISubstance>> =>
@@ -34,16 +41,38 @@ const updateSubstanceFetcher = async (
       body: substance,
       endpoint: Endpoint.UpdateSubstance,
       id: substance.id,
-      method: HttpMethod.PUT,
+      method: HttpMethod.PATCH,
       token
     } satisfies IFetchClientSettings,
     SubstanceSchema
   )
 
-const deleteSubstanceFetcher = async (
+const resetSubstance = async ([, token]: SubstanceKey, { arg: id }: { arg: number }): Promise<Nullable<ISubstance>> =>
+  await fetchClient(
+    {
+      endpoint: Endpoint.ResetSubstance,
+      id,
+      method: HttpMethod.PATCH,
+      token
+    } satisfies IFetchClientSettings,
+    SubstanceSchema
+  )
+
+const updateStreak = async (
   [, token]: SubstanceKey,
-  { arg: id }: { arg: number }
-): Promise<Nullable<number>> => {
+  { arg: { id, startDate } }: { arg: IUpdateStreak }
+): Promise<Nullable<ISubstance>> =>
+  await fetchClient(
+    {
+      body: { startDate } satisfies IUpdateStreak,
+      endpoint: resolveEndpoint(Endpoint.UpdateStreak, id ?? 0),
+      method: HttpMethod.PATCH,
+      token
+    } satisfies IFetchClientSettings,
+    SubstanceSchema
+  )
+
+const deleteSubstance = async ([, token]: SubstanceKey, { arg: id }: { arg: number }): Promise<Nullable<number>> => {
   const isDeleted = await fetchClient(
     {
       endpoint: Endpoint.DeleteSubstance,
@@ -57,12 +86,12 @@ const deleteSubstanceFetcher = async (
   return isDeleted ? id : null
 }
 
-const updateUserFetcher = async ([, token]: UserKey, { arg: user }: { arg: IUpdateUser }): Promise<Nullable<IUser>> =>
+const updateUser = async ([, token]: UserKey, { arg: user }: { arg: IUpdateUser }): Promise<Nullable<IUser>> =>
   await fetchClient(
     {
       body: user,
       endpoint: Endpoint.UpdateUser,
-      method: HttpMethod.PUT,
+      method: HttpMethod.PATCH,
       token
     } satisfies IFetchClientSettings,
     UserSchema
@@ -73,7 +102,7 @@ export const useAddSubstance = (
 ): SWRMutationResponse<Nullable<ISubstance>, Error, Nullable<SubstanceKey>, ISubstance> => {
   const key: Nullable<SubstanceKey> = token ? [Endpoint.Substances, token] : null
 
-  return useSWRMutation(key, addSubstanceFetcher, {
+  return useSWRMutation(key, addSubstance, {
     revalidate: false,
     populateCache: (added: Nullable<ISubstance>, current: Optional<ISubstance[]> = []): ISubstance[] =>
       added ? [...current, added] : current
@@ -85,7 +114,7 @@ export const useUpdateSubstance = (
 ): SWRMutationResponse<Nullable<ISubstance>, Error, Nullable<SubstanceKey>, ISubstance> => {
   const key: Nullable<SubstanceKey> = token ? [Endpoint.Substances, token] : null
 
-  return useSWRMutation(key, updateSubstanceFetcher, {
+  return useSWRMutation(key, updateSubstance, {
     revalidate: false,
     populateCache: (updated: Nullable<ISubstance>, current: Optional<ISubstance[]> = []): ISubstance[] =>
       updated ? current.map((s: ISubstance): ISubstance => (s.id === updated.id ? updated : s)) : current
@@ -97,7 +126,7 @@ export const useDeleteSubstance = (
 ): SWRMutationResponse<Nullable<number>, Error, Nullable<SubstanceKey>, number> => {
   const key: Nullable<SubstanceKey> = token ? [Endpoint.Substances, token] : null
 
-  return useSWRMutation(key, deleteSubstanceFetcher, {
+  return useSWRMutation(key, deleteSubstance, {
     revalidate: false,
     populateCache: (deletedId: Nullable<number>, current: Optional<ISubstance[]> = []): ISubstance[] =>
       deletedId === null ? current : current.filter((s: ISubstance): boolean => s.id !== deletedId)
@@ -109,12 +138,32 @@ export const useUpdateUser = (
 ): SWRMutationResponse<Nullable<IUser>, Error, Nullable<UserKey>, IUpdateUser> => {
   const key: Nullable<UserKey> = token ? [Endpoint.User, token] : null
 
-  return useSWRMutation<Nullable<IUser>, Error, Nullable<UserKey>, IUpdateUser, Nullable<IUser>>(
-    key,
-    updateUserFetcher,
-    {
-      revalidate: false,
-      populateCache: (updated: Nullable<IUser>, current: Nullish<IUser>): Nullable<IUser> => updated ?? current ?? null
-    }
-  )
+  return useSWRMutation<Nullable<IUser>, Error, Nullable<UserKey>, IUpdateUser, Nullable<IUser>>(key, updateUser, {
+    revalidate: false,
+    populateCache: (updated: Nullable<IUser>, current: Nullish<IUser>): Nullable<IUser> => updated ?? current ?? null
+  })
+}
+
+export const useResetSubstance = (
+  token: Nullable<string>
+): SWRMutationResponse<Nullable<ISubstance>, Error, Nullable<SubstanceKey>, number> => {
+  const key: Nullable<SubstanceKey> = token ? [Endpoint.Substances, token] : null
+
+  return useSWRMutation(key, resetSubstance, {
+    revalidate: false,
+    populateCache: (updated: Nullable<ISubstance>, current: Optional<ISubstance[]> = []): ISubstance[] =>
+      updated ? current.map((s: ISubstance): ISubstance => (s.id === updated.id ? updated : s)) : current
+  })
+}
+
+export const useUpdateStreak = (
+  token: Nullable<string>
+): SWRMutationResponse<Nullable<ISubstance>, Error, Nullable<SubstanceKey>, IUpdateStreak> => {
+  const key: Nullable<SubstanceKey> = token ? [Endpoint.Substances, token] : null
+
+  return useSWRMutation(key, updateStreak, {
+    revalidate: false,
+    populateCache: (updated: Nullable<ISubstance>, current: Optional<ISubstance[]> = []): ISubstance[] =>
+      updated ? current.map((s: ISubstance): ISubstance => (s.id === updated.id ? updated : s)) : current
+  })
 }

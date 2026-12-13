@@ -27,7 +27,7 @@ pre-commit:
             run: bun run --bun csval {staged_files} csval.json
 
           - name: Deps
-            glob: "{package.json,bun.lock}"
+            glob: "package.json"
             run: bun run deps
 
           - name: Scan

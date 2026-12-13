@@ -20,10 +20,16 @@ import { Home } from "../../../src/pages/Home.tsx"
 import { Endpoint, HttpMethod, Metric, validate } from "../../../src/utils/index.ts"
 import { type ICost } from "../../../src/utils/interfaces/ICost.ts"
 import { defaultValues, type IDisplayStats } from "../../../src/utils/interfaces/IDisplay.ts"
-import { type ISubstance, SubstanceSchema } from "../../../src/utils/interfaces/ISubstance.ts"
+import { getStartDate, type ISubstance, SubstanceSchema } from "../../../src/utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../../../src/utils/interfaces/ISubstancesProps.ts"
-import { DATETIME_FORMAT, DATETIME_MANTINE, DateTimeSchema, StatsType } from "../../../src/utils/schemas.ts"
-import { getSubstance, toDisplay } from "../utils/helpers.ts"
+import {
+  DATETIME_FORMAT,
+  DATETIME_MANTINE,
+  DateTimeSchema,
+  StatsType,
+  UpdateStreakSchema
+} from "../../../src/utils/schemas.ts"
+import { getSubstance, HttpStatus, toDisplay } from "../utils/helpers.ts"
 
 type MockComponent = Record<string, unknown>
 
@@ -53,17 +59,24 @@ mock.module(
   })
 )
 
-const date = dayjs(fake.date.past()).format(DATETIME_MANTINE)
+const date = dayjs(fake.date.recent({ days: 5 })).format(DATETIME_MANTINE)
 
 interface IDateTimePickerMockProps {
   disabled?: boolean
+  minDate?: Date
   onChange?: (value: Nullable<string>) => void
   timePickerProps?: {
     leftSection?: JSX.Element
   }
   value?: string
 }
-const DateTimePicker = ({ disabled, onChange, timePickerProps, value }: IDateTimePickerMockProps): JSX.Element => (
+const DateTimePicker = ({
+  disabled,
+  minDate,
+  onChange,
+  timePickerProps,
+  value
+}: IDateTimePickerMockProps): JSX.Element => (
   <div data-testid="date-time-picker">
     <button disabled={disabled} type="button">
       {value ? dayjs(value).format(DATETIME_FORMAT) : ""}
@@ -88,6 +101,22 @@ const DateTimePicker = ({ disabled, onChange, timePickerProps, value }: IDateTim
       }}
       type="button">
       Trigger Date Change
+    </button>
+    <button
+      onClick={(): void => {
+        onChange?.(dayjs().add(2, "days").format(DATETIME_MANTINE))
+      }}
+      type="button">
+      Trigger Future Date
+    </button>
+    <button
+      onClick={(): void => {
+        if (minDate) {
+          onChange?.(dayjs(minDate).subtract(2, "days").format(DATETIME_MANTINE))
+        }
+      }}
+      type="button">
+      Trigger Before Min Date
     </button>
     <button
       onClick={(): void => {
@@ -133,14 +162,22 @@ let substance: ISubstance
 let setSelectedSubstance: ReturnType<typeof mock>
 let currentUser: Nullable<string>
 let fetchResponse: Nullable<ISubstance>
-let lastRequest: Nullable<Request> = null
+let requests: Request[] = []
+
+const RE_UPDATE_STREAK = /\/substances\/update\/\d+\/streak$/v
 
 const fetch = fetchMock.enableMocks().mockResponse((req: Request): Response => {
-  lastRequest = req
+  requests.push(req)
 
   return match<string, Response>(new URL(req.url).pathname)
+    .with(P.string.includes(Endpoint.ResetSubstance), () =>
+      fetchResponse === null ? new Response(null, { status: HttpStatus.NOT_FOUND }) : Response.json(fetchResponse)
+    )
+    .with(P.string.regex(RE_UPDATE_STREAK), () =>
+      fetchResponse === null ? new Response(null, { status: HttpStatus.NOT_FOUND }) : Response.json(fetchResponse)
+    )
     .with(P.string.includes(Endpoint.UpdateSubstance), () =>
-      fetchResponse === null ? new Response(null, { status: 404 }) : Response.json(fetchResponse)
+      fetchResponse === null ? new Response(null, { status: HttpStatus.NOT_FOUND }) : Response.json(fetchResponse)
     )
     .otherwise((s: string): never => {
       throw new Error(`Invalid API call: ${s}`)
@@ -170,21 +207,21 @@ const RE_COST_TYPE = /per (?:day|week|month|year)/v
 let yearRegex: RegExp
 
 beforeEach((): void => {
-  const pastDate = dayjs(fake.date.past())
+  const pastDate = dayjs(fake.date.past({ years: 1 }))
 
   yearRegex = new RegExp(String(pastDate.year()), "u")
 
   substance = getSubstance({
-    date: pastDate.format(DATETIME_FORMAT),
     showCoin: true,
     showCost: true,
     showTime: true,
-    statsType: StatsType.Alcohol
+    statsType: StatsType.Alcohol,
+    streaks: [{ startDate: pastDate.format(DATETIME_FORMAT) }]
   })
 
   fetchResponse = substance
 
-  lastRequest = null
+  requests = []
 
   currentUser = fake.internet.jwt()
 
@@ -290,7 +327,7 @@ describe("Home", (): void => {
   })
 
   test("disables date picker when selectedSubstance has no name", (): void => {
-    renderHome({ selectedSubstance: getSubstance({ date: substance.date, name: "" }) })
+    renderHome({ selectedSubstance: getSubstance({ name: "", streaks: substance.streaks }) })
 
     expect(screen.getByRole("button", { name: yearRegex })).toBeDisabled()
   })
@@ -305,9 +342,10 @@ describe("Home", (): void => {
 
   test("changes date", async (): Promise<void> => {
     const expectedDate = validate(dayjs(date).format(DATETIME_FORMAT), DateTimeSchema)
+
     const updated: ISubstance = {
       ...substance,
-      date: dayjs(date).format(DATETIME_FORMAT)
+      streaks: [{ startDate: dayjs(date).format(DATETIME_FORMAT) }]
     }
 
     fetchResponse = updated
@@ -322,9 +360,11 @@ describe("Home", (): void => {
       expect(fetch).toHaveBeenCalledTimes(1)
     })
 
-    expect(lastRequest?.url).toContain(`/api/${Endpoint.UpdateSubstance}/${substance.id}`)
-    expect(lastRequest?.method).toBe(HttpMethod.PUT)
-    expect(await lastRequest?.json()).toStrictEqual(expect.objectContaining({ date: expectedDate }))
+    const expectedEndpoint = Endpoint.UpdateStreak.replace("{id}", String(substance.id))
+
+    expect(requests.at(-1)?.url).toContain(`/api/${expectedEndpoint}`)
+    expect(requests.at(-1)?.method).toBe(HttpMethod.PATCH)
+    expect(await requests.at(-1)?.json()).toStrictEqual({ startDate: expectedDate })
 
     await waitFor((): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
@@ -333,17 +373,55 @@ describe("Home", (): void => {
         expect.objectContaining({
           id: "update",
           message: expect.stringContaining("Updated"),
-          title: "Saved"
+          title: "Updated"
         })
       )
     })
   })
 
-  test("unchecks set time", async (): Promise<void> => {
+  test("clamps date to previous streak endDate when selected date is earlier", async (): Promise<void> => {
+    const THIRTY = 30
+    const TEN = 10
+    const FIVE = 5
+
+    const completedStart = dayjs().subtract(THIRTY, "days").format(DATETIME_FORMAT)
+    const completedEnd = dayjs().subtract(TEN, "days").format(DATETIME_FORMAT)
+    const activeStart = dayjs().subtract(FIVE, "days").format(DATETIME_FORMAT)
+
+    substance = {
+      ...substance,
+      streaks: [{ endDate: completedEnd, startDate: completedStart }, { startDate: activeStart }]
+    }
+
+    const expectedClamped = validate(completedEnd, DateTimeSchema)
+
     const updated: ISubstance = {
       ...substance,
-      date: dayjs(substance.date).startOf("day").format(DATETIME_FORMAT),
-      showTime: false
+      streaks: [{ endDate: completedEnd, startDate: completedStart }, { startDate: completedEnd }]
+    }
+
+    fetchResponse = updated
+
+    renderHome()
+
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole("button", { name: "Trigger Before Min Date" }))
+
+    await waitFor((): void => {
+      expect(fetch).toHaveBeenCalledTimes(1)
+    })
+
+    expect(await requests.at(-1)?.json()).toStrictEqual({ startDate: expectedClamped })
+  })
+
+  test("unchecks set time", async (): Promise<void> => {
+    const startDate = getStartDate(substance)
+    const midnightDate = dayjs(startDate).startOf("day").format(DATETIME_FORMAT)
+    const updated: ISubstance = {
+      ...substance,
+      showTime: false,
+      streaks: [{ startDate: midnightDate }]
     }
 
     fetchResponse = updated
@@ -364,23 +442,26 @@ describe("Home", (): void => {
         expect.objectContaining({
           id: "update",
           message: expect.stringContaining("Updated"),
-          title: "Saved"
+          title: "Updated"
         })
       )
     })
 
     await waitFor((): void => {
-      expect(fetch).toHaveBeenCalledTimes(1)
+      expect(fetch).toHaveBeenCalledTimes(2)
     })
 
-    expect(lastRequest?.url).toContain(`/api/${Endpoint.UpdateSubstance}/${substance.id}`)
-    expect(lastRequest?.method).toBe(HttpMethod.PUT)
-    expect(await lastRequest?.json()).toStrictEqual(
-      expect.objectContaining({
-        date: validate(updated.date, DateTimeSchema),
-        showTime: false
-      })
-    )
+    expect(requests[0]?.url).toContain(`/api/${Endpoint.UpdateSubstance}/${substance.id}`)
+    expect(requests[0]?.method).toBe(HttpMethod.PATCH)
+    expect(await requests[0]?.json()).toStrictEqual(expect.objectContaining({ showTime: false }))
+
+    const expectedStreakEndpoint = Endpoint.UpdateStreak.replace("{id}", String(substance.id))
+
+    expect(requests[1]?.url).toContain(`/api/${expectedStreakEndpoint}`)
+    expect(requests[1]?.method).toBe(HttpMethod.PATCH)
+    expect(await requests[1]?.json()).toStrictEqual({
+      startDate: validate(midnightDate, DateTimeSchema)
+    })
   })
 
   test("checks set time", async (): Promise<void> => {
@@ -389,7 +470,7 @@ describe("Home", (): void => {
       showTime: false
     }
 
-    const updated = {
+    const updated: ISubstance = {
       ...substance,
       showTime: true
     }
@@ -412,22 +493,18 @@ describe("Home", (): void => {
         expect.objectContaining({
           id: "update",
           message: expect.stringContaining("Updated"),
-          title: "Saved"
+          title: "Updated"
         })
       )
     })
 
     await waitFor((): void => {
-      expect(fetch).toHaveBeenCalledTimes(1)
+      expect(fetch).toHaveBeenCalledTimes(2)
     })
 
-    expect(lastRequest?.url).toContain(`/api/${Endpoint.UpdateSubstance}/${substance.id}`)
-    expect(lastRequest?.method).toBe(HttpMethod.PUT)
-    expect(await lastRequest?.json()).toStrictEqual(
-      expect.objectContaining({
-        showTime: true
-      })
-    )
+    expect(requests[0]?.url).toContain(`/api/${Endpoint.UpdateSubstance}/${substance.id}`)
+    expect(requests[0]?.method).toBe(HttpMethod.PATCH)
+    expect(await requests[0]?.json()).toStrictEqual(expect.objectContaining({ showTime: true }))
   })
 
   test("does not update substance when user is null", async (): Promise<void> => {
@@ -447,6 +524,7 @@ describe("Home", (): void => {
     const user = userEvent.setup()
 
     await user.click(screen.getByRole("button", { name: "Trigger Null Date" }))
+
     await user.click(screen.getByRole("button", { name: "Trigger Invalid Date" }))
 
     expect(fetch).not.toHaveBeenCalled()
@@ -463,7 +541,7 @@ describe("Home", (): void => {
     await user.click(await screen.findByRole("checkbox"))
 
     await waitFor((): void => {
-      expect(fetch).toHaveBeenCalledTimes(1)
+      expect(fetch).toHaveBeenCalledTimes(2)
     })
 
     expect(setSelectedSubstance).not.toHaveBeenCalled()
@@ -471,13 +549,15 @@ describe("Home", (): void => {
   })
 
   test("changes time on same day", async (): Promise<void> => {
-    const newTime = dayjs(substance.date)
-      .hour((dayjs(substance.date).hour() + 1) % 24)
+    const currentStart = getStartDate(substance)
+
+    const newTime = dayjs(currentStart)
+      .hour((dayjs(currentStart).hour() + 1) % 24)
       .format(DATETIME_FORMAT)
 
     const updated: ISubstance = {
       ...substance,
-      date: newTime
+      streaks: [{ startDate: newTime }]
     }
 
     fetchResponse = updated
@@ -493,16 +573,16 @@ describe("Home", (): void => {
         expect.objectContaining({
           id: "update",
           message: expect.stringContaining("Updated"),
-          title: "Saved"
+          title: "Updated"
         })
       )
     })
   })
 
   test("disables reset button when selectedSubstance has no name", (): void => {
-    renderHome({ selectedSubstance: getSubstance({ date: substance.date, name: "" }) })
+    renderHome({ selectedSubstance: getSubstance({ name: "", streaks: substance.streaks }) })
 
-    expect(screen.getByRole("button", { name: "Reset" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Reset Streak" })).toBeDisabled()
   })
 
   test("cancels reset modal without updating", async (): Promise<void> => {
@@ -510,9 +590,9 @@ describe("Home", (): void => {
 
     const user = userEvent.setup()
 
-    await user.click(screen.getByRole("button", { name: "Reset" }))
+    await user.click(screen.getByRole("button", { name: "Reset Streak" }))
 
-    expect(await screen.findByText("Reset Substance")).toBeInTheDocument()
+    expect(await screen.findByText("Reset Substance Streak")).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Cancel" }))
 
@@ -523,8 +603,7 @@ describe("Home", (): void => {
   test("resets sober date and time", async (): Promise<void> => {
     const updated: ISubstance = {
       ...substance,
-      date: dayjs().format(DATETIME_FORMAT),
-      showTime: true
+      streaks: [{ startDate: dayjs().format(DATETIME_FORMAT) }]
     }
 
     fetchResponse = updated
@@ -533,7 +612,7 @@ describe("Home", (): void => {
 
     const user = userEvent.setup()
 
-    await user.click(screen.getByRole("button", { name: "Reset" }))
+    await user.click(screen.getByRole("button", { name: "Reset Streak" }))
 
     const confirmButtons = await screen.findAllByRole("button", { name: "Reset" })
 
@@ -549,23 +628,85 @@ describe("Home", (): void => {
       expect(fetch).toHaveBeenCalledTimes(1)
     })
 
-    expect(lastRequest?.url).toContain(`/api/${Endpoint.UpdateSubstance}/${substance.id}`)
-    expect(lastRequest?.method).toBe(HttpMethod.PUT)
-    expect(await lastRequest?.json()).toStrictEqual(
-      expect.objectContaining({
-        showTime: true
-      })
-    )
+    expect(requests.at(-1)?.url).toContain(`/api/${Endpoint.ResetSubstance}/${substance.id}`)
+    expect(requests.at(-1)?.method).toBe(HttpMethod.PATCH)
 
     await waitFor((): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
       expect(showNotificationMock).toHaveBeenCalledWith(
         expect.objectContaining({
-          id: "update",
-          message: expect.stringContaining("Reset"),
-          title: "Saved"
+          message: expect.stringContaining("Reset streak"),
+          title: "Reset Streak"
         })
       )
     })
+  })
+
+  test("shows error notification when reset fails", async (): Promise<void> => {
+    fetchResponse = null
+
+    renderHome()
+
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole("button", { name: "Reset Streak" }))
+
+    const confirmButtons = await screen.findAllByRole("button", { name: "Reset" })
+
+    const confirmButton = confirmButtons.at(-1)
+
+    if (confirmButton) {
+      await user.click(confirmButton)
+    }
+
+    await waitFor((): void => {
+      expect(fetch).toHaveBeenCalledTimes(1)
+    })
+
+    expect(setSelectedSubstance).not.toHaveBeenCalled()
+    expect(showNotificationMock).toHaveBeenCalledWith(expect.objectContaining({ title: "Reset Streak Failed" }))
+  })
+
+  test("does not reset substance when user is null", async (): Promise<void> => {
+    renderHome({ user: null })
+
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole("button", { name: "Reset Streak" }))
+
+    const confirmButtons = await screen.findAllByRole("button", { name: "Reset Streak" })
+
+    const confirmButton = confirmButtons.at(-1)
+
+    if (confirmButton) {
+      await user.click(confirmButton)
+    }
+
+    expect(fetch).not.toHaveBeenCalled()
+    expect(setSelectedSubstance).not.toHaveBeenCalled()
+  })
+
+  test("clamps future date to current time", async (): Promise<void> => {
+    const updated: ISubstance = {
+      ...substance,
+      streaks: [{ startDate: dayjs().format(DATETIME_FORMAT) }]
+    }
+
+    fetchResponse = updated
+
+    renderHome()
+
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole("button", { name: "Trigger Future Date" }))
+
+    await waitFor((): void => {
+      expect(fetch).toHaveBeenCalledTimes(1)
+    })
+
+    const body = validate(await requests.at(-1)?.json(), UpdateStreakSchema)
+
+    expect(dayjs(body?.startDate).isAfter(dayjs())).toBe(false)
+    expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
   })
 })

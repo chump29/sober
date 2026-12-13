@@ -15,16 +15,17 @@ import { Endpoint, HttpMethod, MAX_SUBSTANCES, validate } from "../../../src/uti
 import { defaultSubstance, type ISubstance, SubstanceSchema } from "../../../src/utils/interfaces/ISubstance.ts"
 import { type ISubstanceDisplay } from "../../../src/utils/interfaces/ISubstanceDisplay.ts"
 import { type ISubstancesProps } from "../../../src/utils/interfaces/ISubstancesProps.ts"
-import { getSubstance, toDisplay } from "../utils/helpers.ts"
+import { getSubstance, HttpStatus, toDisplay } from "../utils/helpers.ts"
 
 let substance = getSubstance()
+
 const fetch = fetchMock.enableMocks().mockResponse(
   (req: Request): Response =>
     match<string, Response>(new URL(req.url).pathname)
       .with(P.string.endsWith(Endpoint.AddSubstance), P.string.includes(Endpoint.UpdateSubstance), () =>
         Response.json(substance)
       )
-      .with(P.string.includes(Endpoint.DeleteSubstance), () => new Response(null, { status: 200 }))
+      .with(P.string.includes(Endpoint.DeleteSubstance), () => new Response(null, { status: HttpStatus.OK }))
       .otherwise((s: string): never => {
         throw new Error(`Invalid API call: ${s}`)
       })
@@ -286,7 +287,7 @@ describe("Substances", (): void => {
         expect.stringContaining(`${Endpoint.UpdateSubstance}/${substance1.id}`),
         expect.objectContaining({
           body: expect.stringContaining(title),
-          method: HttpMethod.PUT
+          method: HttpMethod.PATCH
         })
       )
     })
@@ -403,7 +404,7 @@ describe("Substances", (): void => {
   test("shows error notification when remove fails", async (): Promise<void> => {
     const user = userEvent.setup()
 
-    fetch.mockResolvedValueOnce(new Response(null, { status: 404 }))
+    fetch.mockResolvedValueOnce(new Response(null, { status: HttpStatus.NOT_FOUND }))
 
     renderSubstances()
 
@@ -427,9 +428,7 @@ describe("Substances", (): void => {
 
     renderSubstances()
 
-    const InternalServerError = 500
-
-    fetch.mockResolvedValueOnce(new Response(null, { status: InternalServerError }))
+    fetch.mockResolvedValueOnce(new Response(null, { status: HttpStatus.INTERNAL_SERVER_ERROR }))
 
     await user.click(screen.getByRole("button", { name: "Add" }))
 
@@ -441,7 +440,7 @@ describe("Substances", (): void => {
 
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }))
 
-    fetch.mockResolvedValueOnce(new Response(null, { status: InternalServerError }))
+    fetch.mockResolvedValueOnce(new Response(null, { status: HttpStatus.INTERNAL_SERVER_ERROR }))
 
     fireEvent.doubleClick(screen.getByRole("radio", { name: substance1.name }))
 
@@ -456,5 +455,17 @@ describe("Substances", (): void => {
     })
 
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }))
+  })
+
+  test("does not add substance when user is null", async (): Promise<void> => {
+    const user = userEvent.setup()
+
+    renderSubstances({ user: null })
+
+    await user.click(screen.getByRole("button", { name: "Add" }))
+    await user.type(screen.getByPlaceholderText("Enter substance name…"), `${fake.lorem.word()}{Enter}`)
+
+    expect(fetch).not.toHaveBeenCalled()
+    expect(setSelectedSubstance).not.toHaveBeenCalled()
   })
 })

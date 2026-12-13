@@ -25,6 +25,7 @@ class EnvBox(Box):
     DB_FILE: str
     DB_PATH: Path
     DEBUG: bool
+    DISABLE_AUTH: bool
     JWT_KEY: str
     MAIL_FROM: str
     MAIL_NAME: str
@@ -48,6 +49,7 @@ env: Final[EnvBox] = EnvBox(
             "DB_FILE": str_(default="sober.db", validate=_is_non_empty),
             "DB_PATH": path_(default=Path("./db")),
             "DEBUG": bool_(default=False),
+            "DISABLE_AUTH": bool_(default=False),
             "JWT_KEY": str_(validate=_is_non_empty),
             "MAIL_FROM": str_(default="admin@postfmly.com", validate=_is_non_empty),
             "MAIL_NAME": str_(default="Sober Tracker"),

@@ -101,25 +101,31 @@ Scenario: Forgot and reset password via OTP
 		When /api/auth/forgot is called and SMTP fails
 		Then HTTP status 202 is returned
 
-
-Scenario: Substance CRUD and caching via HTTP
+Scenario: Substance CRUD, streaks, and caching via HTTP
 	Given an HTTP test client
 		When /api/substances is called for a user with no substances
 		Then HTTP status 200 is returned
 			And JSON response is null
 		When a substance is added via HTTP
 		Then HTTP status 201 is returned
+			And initial active streak is returned
 		When /api/substances is called twice for that user
 		Then HTTP status 200 is returned
 			And substances are returned and cached
 		When the substance is updated via HTTP
 		Then HTTP status 200 is returned
 			And updated substance is returned
+		When the streak dates are updated via HTTP
+		Then HTTP status 200 is returned
+			And updated streak dates are returned
+		When the substance is reset via HTTP
+		Then HTTP status 200 is returned
+			And a new active streak is started
 		When the substance is deleted via HTTP
 		Then HTTP status 200 is returned
 			And substance is deleted
 
-Scenario: Enforce per-user unique substance name, reject future dates, and isolate users
+Scenario: Enforce per-user unique substance name, validate streak dates, and isolate users
 	Given an HTTP test client
 		When a substance is added via HTTP
 		Then HTTP status 201 is returned
@@ -129,9 +135,22 @@ Scenario: Enforce per-user unique substance name, reject future dates, and isola
 		Then HTTP status 409 is returned
 		When the same substance name is added for another user via HTTP
 		Then HTTP status 201 is returned
-		When a substance with a future date is added via HTTP
+		When a streak with a future date is updated via HTTP
 		Then HTTP status 422 is returned
+		When a streak is updated to start before the previous streak endDate via HTTP
+		Then HTTP status 400 is returned
 		When another user updates the created substance via HTTP
+		Then HTTP status 404 is returned
+		When another user resets the created substance via HTTP
+		Then HTTP status 404 is returned
+		When another user updates the created substance streak via HTTP
 		Then HTTP status 404 is returned
 		When another user deletes the created substance via HTTP
 		Then HTTP status 404 is returned
+		When a streak is updated when no active streak exists via HTTP
+		Then HTTP status 404 is returned
+		When a user with an outdated password hash logs in via HTTP
+		Then HTTP status 200 is returned
+			And the user's password hash is upgraded in the database
+		When a race-condition IntegrityError occurs during registration via HTTP
+		Then HTTP status 409 is returned
