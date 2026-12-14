@@ -184,6 +184,9 @@ const getRandomElement = <T>(arr: readonly T[]): Optional<T> => {
   return arr[Math.floor(Math.random() * arr.length)]
 }
 
+/** One second, in milliseconds */
+const ONE_SECOND_IN_MS = 1000
+
 export {
   currencyFormatter,
   Endpoint,
@@ -197,6 +200,7 @@ export {
   Metric,
   Milestone,
   Mode,
+  ONE_SECOND_IN_MS,
   Page,
   Per,
   round,

@@ -10,7 +10,7 @@ import { type Nullable } from "@postfmly/types"
 
 import { fakerEN_US as fake } from "@faker-js/faker"
 import { parse as ms } from "@lukeed/ms"
-import { render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { type UserEvent, userEvent } from "@testing-library/user-event"
 import { default as dayjs } from "dayjs"
 import { default as fetchMock } from "jest-fetch-mock"
@@ -18,10 +18,17 @@ import { match, P } from "ts-pattern"
 
 import { Endpoint, HttpMethod, handleError, Page, validate } from "../../src/utils/index.ts"
 import { type IDisplayActions } from "../../src/utils/interfaces/IDisplay.ts"
+import { type IModalProps } from "../../src/utils/interfaces/IModalProps.ts"
 import { getStartDate, type ISubstance, SubstanceSchema } from "../../src/utils/interfaces/ISubstance.ts"
-import { type ISupportProps } from "../../src/utils/interfaces/ISupportProps.ts"
 import { type IUserAvatarProps } from "../../src/utils/interfaces/IUserAvatarProps.ts"
-import { AvatarType, DATETIME_FORMAT, type IUser, OTP_LEN } from "../../src/utils/schemas.ts"
+import {
+  AvatarType,
+  DATETIME_FORMAT,
+  type IUser,
+  MAX_LEN_EMAIL,
+  MAX_LEN_STR,
+  OTP_LEN
+} from "../../src/utils/schemas.ts"
 import { getSubstance } from "./utils/helpers.ts"
 
 const version = fake.system.semver()
@@ -155,12 +162,12 @@ mock.module(
 
 const setSelectedSubstance = mock((): void => undefined)
 const setDisplay = mock((): void => undefined)
-const getSelectedSubstanceNow = mock((): ISubstance => substance)
+const getSelectedSubstance = mock((): ISubstance => substance)
 mock.module(
   "../../src/utils/displayStore.ts",
   (): MockComponent => ({
-    displayStoreActions: (): IDisplayActions => ({
-      getSelectedSubstanceNow,
+    useDisplayStoreActions: (): IDisplayActions => ({
+      getSelectedSubstance,
       setDisplay,
       setSelectedSubstance
     }),
@@ -232,10 +239,10 @@ mock.module(
   })
 )
 
-const Support = ({ closeSupport, openedSupport }: ISupportProps): Nullable<JSX.Element> =>
-  openedSupport ? (
+const Support = ({ close, isOpened }: IModalProps): Nullable<JSX.Element> =>
+  isOpened ? (
     <div data-testid="support">
-      <button onClick={closeSupport} type="button">
+      <button onClick={close} type="button">
         Close Support
       </button>
     </div>
@@ -246,6 +253,16 @@ const UserAvatar = ({ name, onClick }: IUserAvatarProps): JSX.Element => (
   <Avatar alt={name} onClick={onClick} src="data:image/svg+xml," />
 )
 mock.module("../../src/components/UserAvatar.tsx", (): MockComponent => ({ UserAvatar }))
+
+const Craving = ({ close, isOpened }: IModalProps): Nullable<JSX.Element> =>
+  isOpened ? (
+    <div data-testid="craving">
+      <button onClick={close} type="button">
+        Close Craving
+      </button>
+    </div>
+  ) : null
+mock.module("../../src/components/Craving.tsx", (): MockComponent => ({ Craving }))
 
 const theme = createTheme({
   components: {
@@ -891,5 +908,164 @@ describe("App", (): void => {
     await user.click(loggedInSupportBtn)
 
     expect(screen.getByTestId("support")).toBeInTheDocument()
+  })
+
+  test("opens and closes craving modal", async (): Promise<void> => {
+    const user = userEvent.setup()
+
+    expect(screen.queryByTestId("craving")).toBeNull()
+
+    const [desktopCravingBtn] = screen.getAllByRole("button", { name: "Craving" })
+
+    if (!desktopCravingBtn) {
+      throw new Error("Expected Craving button")
+    }
+
+    await user.click(desktopCravingBtn)
+
+    expect(screen.getByTestId("craving")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Close Craving" }))
+
+    expect(screen.queryByTestId("craving")).toBeNull()
+  })
+
+  test("validates max length rules on auth inputs", async (): Promise<void> => {
+    const user = await openLogin()
+
+    await user.click(screen.getByRole("button", { name: "Register" }))
+
+    const nameInput = screen.getByPlaceholderText("Enter name…")
+
+    const emailInput = screen.getByPlaceholderText("Enter email…")
+
+    const passInput = screen.getByPlaceholderText("Enter password…")
+
+    fireEvent.change(nameInput, { target: { value: "a".repeat(MAX_LEN_STR + 1) } })
+
+    expect(await screen.findByText(`Name must be less than ${MAX_LEN_STR + 1} characters`)).toBeInTheDocument()
+
+    fireEvent.change(emailInput, { target: { value: `${"a".repeat(MAX_LEN_EMAIL)}@example.com` } })
+
+    expect(await screen.findByText(`Email must be less than ${MAX_LEN_EMAIL + 1} characters`)).toBeInTheDocument()
+
+    fireEvent.change(passInput, { target: { value: "a".repeat(MAX_LEN_STR + 1) } })
+
+    expect(await screen.findByText(`Password must be less than ${MAX_LEN_STR + 1} characters`)).toBeInTheDocument()
+  })
+
+  test("logs user out automatically if fetchUser returns null", async (): Promise<void> => {
+    const fetchClientMod = await import("../../src/services/fetchClient.ts")
+
+    const loginThenNullUserSpy = spyOn(fetchClientMod, "fetchClient")
+      .mockResolvedValueOnce({ access_token: token, token_type: "Bearer" })
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce([])
+
+    await doLogin()
+
+    await waitFor((): void => {
+      expect(updateCacheMock).toHaveBeenCalledWith([Endpoint.User, token], null, { revalidate: false })
+    })
+
+    expect(updateCacheMock).toHaveBeenCalledWith([Endpoint.Substances, token], [], { revalidate: false })
+
+    loginThenNullUserSpy.mockRestore()
+  })
+
+  test("skips updating selected substance when SWR onSuccess returns unchanged substance", async (): Promise<void> => {
+    getSelectedSubstance.mockReturnValue(substance)
+
+    await doLogin()
+
+    await waitFor((): void => {
+      expect(localStorage.getItem("soberUser")).toBe(token)
+    })
+
+    expect(setSelectedSubstance).toHaveBeenCalledWith(substance)
+  })
+
+  test("resets selected substance to default when SWR onSuccess returns empty list", async (): Promise<void> => {
+    substances = []
+
+    await doLogin()
+
+    await waitFor((): void => {
+      expect(localStorage.getItem("soberUser")).toBe(token)
+    })
+
+    expect(setSelectedSubstance).toHaveBeenCalledWith(expect.objectContaining({ name: "" }))
+  })
+
+  test("handles unexpected network errors during login", async (): Promise<void> => {
+    const fetchClientMod = await import("../../src/services/fetchClient.ts")
+
+    const errorSpy = spyOn(fetchClientMod, "fetchClient").mockRejectedValueOnce(new Error("Network error"))
+
+    await doLogin()
+
+    await waitFor((): void => {
+      expect(screen.getByRole("button", { name: "Log In" })).toBeEnabled()
+    })
+
+    expect(localStorage.getItem("soberUser")).toBeNull()
+
+    errorSpy.mockRestore()
+  })
+
+  test("updates selected substance via SWR onSuccess when restored session substance differs", async (): Promise<void> => {
+    const otherSubstance = validate({ ...substance, name: `${fake.lorem.word()}-other` }, SubstanceSchema)
+
+    if (!otherSubstance) {
+      throw new Error("Invalid test substance")
+    }
+
+    getSelectedSubstance.mockReturnValueOnce(otherSubstance)
+
+    localStorage.setItem("soberUser", token)
+
+    await act((): Promise<void> => {
+      render(
+        <MantineProvider theme={theme}>
+          <App />
+        </MantineProvider>
+      )
+
+      return Promise.resolve()
+    })
+
+    expect(setSelectedSubstance).toHaveBeenCalledWith(substance)
+  })
+
+  test("disables Cancel and keeps modal open while login request is in flight", async (): Promise<void> => {
+    const fetchClientMod = await import("../../src/services/fetchClient.ts")
+
+    let resolveLogin: ((val: unknown) => void) | undefined
+
+    const pendingLoginSpy = spyOn(fetchClientMod, "fetchClient").mockImplementationOnce(
+      (): Promise<unknown> =>
+        new Promise((resolve) => {
+          resolveLogin = resolve
+        })
+    )
+
+    const user = await openLogin()
+
+    await fillCredentials(user)
+
+    fireEvent.click(screen.getByText("Log In"))
+
+    expect(screen.getByText("Cancel").closest("button")).toBeDisabled()
+    expect(screen.getByPlaceholderText("Enter email…")).toBeInTheDocument()
+
+    await act((): Promise<void> => {
+      resolveLogin?.(null)
+
+      return Promise.resolve()
+    })
+
+    expect(screen.getByText("Log In").closest("button")).toBeEnabled()
+
+    pendingLoginSpy.mockRestore()
   })
 })

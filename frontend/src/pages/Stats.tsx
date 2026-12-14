@@ -1,6 +1,6 @@
 // cSpell: ignore mehta,niaaa,nida,samhsa,neuroadaptation,neurochemical,hyperexcitability,gaba
 
-import { type JSX } from "react"
+import { type CSSProperties, type JSX } from "react"
 
 import {
   IconCalendarEvent,
@@ -71,12 +71,16 @@ const DECIMALS = [
 
 const DEFAULT_DECIMALS = 2
 
-const getDecimalScale = (val: number): number => DECIMALS.find(({ max }) => val < max)?.decimals ?? DEFAULT_DECIMALS
+const getDecimalScale = (val: number): number =>
+  DECIMALS.find(({ max }: { max: number }): boolean => val < max)?.decimals ?? DEFAULT_DECIMALS
 
-// NOTE: Recovery percentages are modeled using standard exponential saturation curves (1 − e⁻ᵏᵗ)
-// calibrated to clinical abstinence milestones from The Lancet (Wood et al., 2018), BMJ Open (Mehta et al., 2018),
-// NIAAA/PMC organ recovery reviews, CDC/American Cancer Society smoking cessation timelines, and NIDA/SAMHSA
-// withdrawal and neuroadaptation recovery guidelines.
+/*
+ * Recovery percentages are modeled using standard exponential saturation curves (1 − e⁻ᵏᵗ)
+ * calibrated to clinical abstinence milestones from The Lancet (Wood et al., 2018), BMJ Open (Mehta et al., 2018),
+ * NIAAA/PMC organ recovery reviews, CDC/American Cancer Society smoking cessation timelines, and NIDA/SAMHSA
+ * withdrawal and neuroadaptation recovery guidelines.
+ */
+
 const K = {
   [StatsType.Alcohol]: {
     BP: 0.012,
@@ -241,12 +245,13 @@ const HealthBars = ({ items }: { items: IHealthBarItem[] }): JSX.Element => (
 )
 
 const ICON_SIZE = "clamp(1rem, 2vw, 1.25rem)"
+const iconStyle: CSSProperties = { height: ICON_SIZE, width: ICON_SIZE }
 
 const Stat = (stat: IStat): JSX.Element => {
   const Icon = stat.icon
 
   const statValue = match<Pick<IStat, "isMoney" | "value">, JSX.Element>(stat)
-    .with({ value: 0 }, () => <IconCircleOff style={{ height: ICON_SIZE, width: ICON_SIZE }} />)
+    .with({ value: 0 }, () => <IconCircleOff style={iconStyle} />)
     .with({ isMoney: true, value: P.number }, ({ value }) => (
       <RollingNumber decimalScale={2} fixedDecimalScale={true} prefix="$" thousandSeparator={true} value={value} />
     ))

@@ -8,12 +8,12 @@ import { render, screen } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event"
 
 import { Support } from "../../../src/components/Support.tsx"
-import { type ISupportProps } from "../../../src/utils/interfaces/ISupportProps.ts"
+import { type IModalProps } from "../../../src/utils/interfaces/IModalProps.ts"
 
-const renderSupport = (overrides: Partial<ISupportProps> = {}): { closeSupport: ReturnType<typeof mock> } => {
+const renderSupport = (overrides: Partial<IModalProps> = {}): { closeSupport: ReturnType<typeof mock> } => {
   const closeSupport = mock((): void => undefined)
 
-  render(<Support closeSupport={closeSupport} openedSupport={true} {...overrides} />, {
+  render(<Support close={closeSupport} isOpened={true} {...overrides} />, {
     wrapper: MantineProvider
   })
 
@@ -23,7 +23,7 @@ const renderSupport = (overrides: Partial<ISupportProps> = {}): { closeSupport: 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
 describe("Support", (): void => {
   test("does not render content when closed", (): void => {
-    renderSupport({ openedSupport: false })
+    renderSupport({ isOpened: false })
 
     expect(screen.queryByText("Crisis & Support")).toBeNull()
   })

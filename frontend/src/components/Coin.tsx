@@ -81,7 +81,7 @@ const AACoin = ({ numeral }: { numeral: string }): JSX.Element => (
   </Box>
 )
 
-export const Coin = memo(({ closeCoin, months, openCoin, openedCoin, years }: ICoinProps): JSX.Element => {
+export const Coin = memo(({ close, months, open, isOpened, years }: ICoinProps): JSX.Element => {
   const { label, value } =
     Math.trunc(years) > 0
       ? { label: pluralize("Year", years, true), value: years }
@@ -96,46 +96,44 @@ export const Coin = memo(({ closeCoin, months, openCoin, openedCoin, years }: IC
 
   return (
     <>
-      {openedCoin === true && (
-        <Modal onClose={closeCoin} opened={openedCoin}>
+      <Modal onClose={close} opened={isOpened}>
+        <Stack align="center">
+          <Group justify="flex-end" w="100%">
+            <Tooltip label="Close">
+              <Button aria-label="Close" data-testid="close" onClick={close} p="xs" variant="transparent">
+                <IconX size={20} />
+              </Button>
+            </Tooltip>
+          </Group>
+          <Text c="var(--text-primary)" fw="bolder" size="xxl" ta="center">
+            AA Milestone Coin
+          </Text>
+          <AACoin numeral={numeral} />
           <Stack align="center">
-            <Group justify="flex-end" w="100%">
-              <Tooltip label="Close">
-                <Button aria-label="Close" data-testid="close" onClick={closeCoin} p="xs" variant="transparent">
-                  <IconX size={20} />
-                </Button>
-              </Tooltip>
-            </Group>
-            <Text c="var(--text-primary)" fw="bolder" size="xxl" ta="center">
-              AA Milestone Coin
+            <Text c="var(--accent-orange)" fw="bolder" size="xxl" ta="center">
+              {label}
             </Text>
-            <AACoin numeral={numeral} />
-            <Stack align="center">
-              <Text c="var(--accent-orange)" fw="bolder" size="xxl" ta="center">
-                {label}
-              </Text>
-              <Stack align="center" c="var(--text-secondary)" maw={320}>
-                <Text ta="center">Your commitment, strength, and perseverance brought you here.</Text>
-                <Text c="var(--text-muted)" fs="italic" size="sm" ta="center">
-                  Keep moving forward, <b>one day at a time</b>.
-                </Text>
-              </Stack>
-              <Box
-                bg="var(--border-default)"
-                h={1}
-                style={{
-                  opacity: 0.7
-                }}
-                w="100%"
-              />
-              <Text c="var(--text-muted)" maw={320} size="xxs" ta="center">
-                This is a personal recovery-tracking feature created by Sober Tracker. It is not affiliated with or
-                endorsed by Alcoholics Anonymous and is not an official AA medallion or award.
+            <Stack align="center" c="var(--text-secondary)" maw={320}>
+              <Text ta="center">Your commitment, strength, and perseverance brought you here.</Text>
+              <Text c="var(--text-muted)" fs="italic" size="sm" ta="center">
+                Keep moving forward, <b>one day at a time</b>.
               </Text>
             </Stack>
+            <Box
+              bg="var(--border-default)"
+              h={1}
+              style={{
+                opacity: 0.7
+              }}
+              w="100%"
+            />
+            <Text c="var(--text-muted)" maw={320} size="xxs" ta="center">
+              This is a personal recovery-tracking feature created by Sober Tracker. It is not affiliated with or
+              endorsed by Alcoholics Anonymous and is not an official AA medallion or award.
+            </Text>
           </Stack>
-        </Modal>
-      )}
+        </Stack>
+      </Modal>
       <Group justify="center">
         <Tooltip label="Show AA Coin">
           <Button
@@ -146,7 +144,7 @@ export const Coin = memo(({ closeCoin, months, openCoin, openedCoin, years }: IC
                 <IconCoins size={12} />
               </ThemeIcon>
             }
-            onClick={openCoin}>
+            onClick={open}>
             Show AA Coin
           </Button>
         </Tooltip>

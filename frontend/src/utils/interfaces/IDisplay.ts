@@ -4,7 +4,7 @@ import { type ICost } from "./ICost.ts"
 import { type ISubstance } from "./ISubstance.ts"
 
 export interface IDisplayActions {
-  getSelectedSubstanceNow: () => ISubstance
+  getSelectedSubstance: () => ISubstance
 
   setDisplay: (date: Nullish<string>) => void
   setSelectedSubstance: (data: ISubstance) => void
@@ -27,7 +27,7 @@ export interface IDisplay extends IDisplayStats {
   selectedSubstance: ISubstance
 }
 
-export const defaultValues: IDisplayStats = {
+export const defaultValues: Readonly<IDisplayStats> = {
   days: 0,
   fortnights: 0,
   hours: 0,
@@ -36,4 +36,4 @@ export const defaultValues: IDisplayStats = {
   seconds: 0,
   weeks: 0,
   years: 0
-} as const
+}

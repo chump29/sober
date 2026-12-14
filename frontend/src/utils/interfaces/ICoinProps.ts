@@ -1,7 +1,7 @@
-export interface ICoinProps {
-  closeCoin: () => void
+import { type IModalProps } from "./IModalProps.ts"
+
+export interface ICoinProps extends IModalProps {
   months: number
-  openCoin: () => void
-  openedCoin: boolean
+  open: () => void
   years: number
 }

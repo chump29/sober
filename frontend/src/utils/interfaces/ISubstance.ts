@@ -60,7 +60,7 @@ type ISubstance = InferOutput<SubstanceSchema>
  * Default SubstanceSchema values
  * @see {@link ISubstance}
  */
-const defaultSubstance: ISubstance = {
+const defaultSubstance: Readonly<ISubstance> = {
   cost: 0,
   costType: CostType.Day,
   id: undefined,

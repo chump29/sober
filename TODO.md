@@ -11,11 +11,6 @@
 
 ---
 
-- [ ] **Serene Craving Countdown (`3–5 min` Grounding Screen)** <sup>*1-2hrs [UI]*</sup>
-- Full-screen dark overlay with a `3` or `5` minute countdown, slow fading breathing prompts (`4-4-4-4`), and a subtle **"End Early"** button.
-
----
-
 ## Research
 
 - [ ] Domain *(for frontend/email)*

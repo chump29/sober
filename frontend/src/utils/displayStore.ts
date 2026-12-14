@@ -29,7 +29,7 @@ export const displayStore = create<IDisplay>()(
   (set, get): IDisplay =>
     ({
       actions: {
-        getSelectedSubstanceNow: (): ISubstance => get().selectedSubstance,
+        getSelectedSubstance: (): ISubstance => get().selectedSubstance,
         setDisplay: (date: Nullish<string>): void => {
           const substance = get().selectedSubstance
 
@@ -96,5 +96,5 @@ export const useYears = (): number => displayStore((state: IDisplay): number => 
 export const useSelectedSubstance = (): ISubstance =>
   displayStore((state: IDisplay): ISubstance => state.selectedSubstance)
 
-export const displayStoreActions = (): IDisplayActions =>
+export const useDisplayStoreActions = (): IDisplayActions =>
   displayStore((state: IDisplay): IDisplayActions => state.actions)

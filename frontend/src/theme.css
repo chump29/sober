@@ -13,6 +13,8 @@
 
   --bg-aa: oklch(18% 0.04 255deg / 22%);
   --bg-active: oklch(29.3% 0.074 255.97deg);
+  --bg-craving-outer: oklch(78% 0.14 190deg / 10%);
+  --bg-craving-inner: oklch(78% 0.14 190deg / 14%);
   --bg-days: oklch(80% 0.15 65deg / 18%);
   --bg-disabled: oklch(14% 0.03 255.33deg);
   --bg-fortnights: oklch(75% 0.14 250deg / 18%);
@@ -34,6 +36,7 @@
   --border-coin: oklch(84% 0.098 87.3);
   --border-coin-burst: oklch(41.48% 0.1133 69.41 / 35%);
   --border-coin-ring: oklch(41.48% 0.1044 71.01 / 55%);
+  --border-craving: oklch(80.69% 0.1375 203.67deg / 32%);
   --border-default: oklch(32.19% 0.0784 253.52deg);
   --border-login-input: oklch(42.39% 0.1155 249.9deg);
   --border-modal: oklch(55.36% 0.1541 250.06deg);

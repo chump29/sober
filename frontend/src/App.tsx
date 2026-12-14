@@ -1,4 +1,14 @@
-import { type JSX, type KeyboardEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
+import {
+  type JSX,
+  type KeyboardEvent,
+  lazy,
+  Suspense,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState
+} from "react"
 
 import {
   IconArrowLeft,
@@ -47,14 +57,13 @@ import {
   Tooltip
 } from "@mantine/core"
 import { useField } from "@mantine/form"
-import { useDisclosure, useLocalStorage } from "@mantine/hooks"
+import { useDisclosure, useInterval, useLocalStorage } from "@mantine/hooks"
 import { showNotification } from "@mantine/notifications"
 
 import { info } from "@postfmly/logger"
 import { type Nullable, type Optional } from "@postfmly/types"
 
 import { default as pluralize } from "@jarrodek/pluralize"
-import { parse as ms } from "@lukeed/ms"
 import { balloons } from "balloons-js"
 import { default as dayjs } from "dayjs"
 import { dequal as equal } from "dequal/lite"
@@ -66,6 +75,7 @@ import { array, safeParse } from "valibot"
 
 import { version } from "../package.json" with { type: "json" }
 import { Banner } from "./components/Banner.tsx"
+import { Craving } from "./components/Craving.tsx"
 import { Logo } from "./components/Logo.tsx"
 import { Quote } from "./components/Quote.tsx"
 import { Substances } from "./components/Substances.tsx"
@@ -74,8 +84,8 @@ import { UserAvatar } from "./components/UserAvatar.tsx"
 import { env } from "./env.ts"
 import { fetchClient } from "./services/fetchClient.ts"
 import { getMilestones } from "./utils/calc.ts"
-import { displayStoreActions, useSelectedSubstance } from "./utils/displayStore.ts"
-import { Endpoint, HttpMethod, handleError, Mode, Page, validate } from "./utils/index.ts"
+import { useDisplayStoreActions, useSelectedSubstance } from "./utils/displayStore.ts"
+import { Endpoint, HttpMethod, handleError, Mode, ONE_SECOND_IN_MS, Page, validate } from "./utils/index.ts"
 import { type IFetchClientSettings } from "./utils/interfaces/IFetchClientSettings.ts"
 import { type IMilestone, type IMilestoneReached } from "./utils/interfaces/IMilestone.ts"
 import { type INav } from "./utils/interfaces/INav.ts"
@@ -163,8 +173,6 @@ const navItems: readonly INav<Page>[] = [
     value: Page.Settings
   }
 ]
-
-const INTERVAL_MS = ms("1s")
 
 const StatePanel = ({ title, description }: IStatePanel): JSX.Element => (
   <Paper>
@@ -324,11 +332,12 @@ export const App = (): JSX.Element => {
 
   const [openedLogin, { open: openLogin, close: closeLogin }] = useDisclosure(false)
   const [openedLogout, { open: openLogout, close: closeLogout }] = useDisclosure(false)
+  const [openedCraving, { open: openCraving, close: closeCraving }] = useDisclosure(false)
   const [openedSupport, { open: openSupport, close: closeSupport }] = useDisclosure(false)
 
   const selectedSubstance = useSelectedSubstance()
 
-  const { getSelectedSubstanceNow: getSelectedSubstance, setDisplay, setSelectedSubstance } = displayStoreActions()
+  const { getSelectedSubstance, setDisplay, setSelectedSubstance } = useDisplayStoreActions()
 
   const { mutate: updateCache } = useSWRConfig()
 
@@ -777,23 +786,29 @@ export const App = (): JSX.Element => {
     }
   }
 
+  const onTick = useEffectEvent((): void => {
+    const startDate = getStartDate(getSelectedSubstance())
+
+    if (startDate) {
+      setDisplay(startDate)
+    }
+  })
+
+  const { start, stop } = useInterval(onTick, ONE_SECOND_IN_MS)
+
   useEffect((): (() => void) | undefined => {
     if (!validToken) {
+      stop()
+
       return
     }
 
-    const interval = setInterval((): void => {
-      const startDate = getStartDate(getSelectedSubstance())
+    queueMicrotask(onTick)
 
-      if (startDate) {
-        setDisplay(startDate)
-      }
-    }, INTERVAL_MS)
+    start()
 
-    return (): void => {
-      clearInterval(interval)
-    }
-  }, [validToken, getSelectedSubstance, setDisplay])
+    return stop // cleanup
+  }, [start, stop, validToken])
 
   useEffect((): void => {
     if (soberUser === INVALID_USER) {
@@ -1003,7 +1018,7 @@ export const App = (): JSX.Element => {
                   fz="sm"
                   onClick={(): void => switchMode(Mode.Login)}
                   type="button">
-                  <Group gap={4}>
+                  <Group gap="xs">
                     <IconArrowLeft size={20} />
                     <span>Back to Login</span>
                   </Group>
@@ -1074,7 +1089,8 @@ export const App = (): JSX.Element => {
           </Group>
         </Stack>
       </Modal>
-      <Support closeSupport={closeSupport} openedSupport={openedSupport} />
+      <Craving close={closeCraving} isOpened={openedCraving} />
+      <Support close={closeSupport} isOpened={openedSupport} />
       <AppShell
         footer={{ height: 28 }}
         header={{ height: 60 }}
@@ -1150,16 +1166,41 @@ export const App = (): JSX.Element => {
           <Group h="100%" justify="space-between">
             <Group>
               <Burger color="var(--text-primary)" hiddenFrom="sm" onClick={toggleNav} opened={openedNav} size="sm" />
+              {/* * NOTE: for desktop */}
+              <Tooltip label="Craving">
+                <Button
+                  c="var(--accent-orange)"
+                  leftSection={<IconExclamationCircle size={20} />}
+                  onClick={openCraving}
+                  size="xs"
+                  variant="light"
+                  visibleFrom="sm">
+                  Craving
+                </Button>
+              </Tooltip>
+              {/* * NOTE: for mobile */}
+              <Tooltip label="Craving">
+                <ActionIcon
+                  aria-label="Craving"
+                  c="var(--accent-orange)"
+                  hiddenFrom="sm"
+                  ml={10}
+                  onClick={openCraving}
+                  size="lg"
+                  variant="light">
+                  <IconExclamationCircle size={20} />
+                </ActionIcon>
+              </Tooltip>
             </Group>
             <Group>
               {/* * NOTE: for desktop */}
               <Tooltip label="Get Support">
                 <Button
-                  c="var(--text-secondary)"
+                  c="var(--accent-lime)"
                   leftSection={<IconLifebuoy size={20} />}
                   onClick={openSupport}
                   size="xs"
-                  variant="subtle"
+                  variant="light"
                   visibleFrom="sm">
                   Get Support
                 </Button>
@@ -1168,11 +1209,12 @@ export const App = (): JSX.Element => {
               <Tooltip label="Get Support">
                 <ActionIcon
                   aria-label="Get Support"
-                  c="var(--text-secondary)"
+                  c="var(--accent-lime)"
                   hiddenFrom="sm"
+                  mr={10}
                   onClick={openSupport}
                   size="lg"
-                  variant="subtle">
+                  variant="light">
                   <IconLifebuoy size={20} />
                 </ActionIcon>
               </Tooltip>

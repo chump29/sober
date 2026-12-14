@@ -88,7 +88,7 @@ const calculateSavings = (date: string, cost: number, costType: CostType, now: D
 
 const FIVE_YEARS = 5
 
-const milestoneDefinitions: IMilestoneDefinition[] = [
+const milestoneDefinitions: readonly IMilestoneDefinition[] = [
   { days: 1, label: Milestone.Day },
   { days: TIME.DAYS_PER_WEEK, label: Milestone.Week },
   { days: TIME.DAYS_PER_FORTNIGHT, label: Milestone.Fortnight },
@@ -98,7 +98,7 @@ const milestoneDefinitions: IMilestoneDefinition[] = [
   { label: Milestone.Year, months: TIME.MONTHS_PER_YEAR },
   { label: Milestone.Years2, months: TIME.MONTHS_PER_YEAR * 2 },
   { label: Milestone.Years5, months: TIME.MONTHS_PER_YEAR * FIVE_YEARS }
-] as const
+]
 
 const getMilestones = (date: string, now: Dayjs): IMilestone[] => {
   const startDate = dayjs(date)

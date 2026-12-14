@@ -1,4 +1,4 @@
-import { type ChangeEvent, type JSX } from "react"
+import { type ChangeEvent, type CSSProperties, type JSX } from "react"
 
 import {
   IconCalendar,
@@ -75,7 +75,7 @@ import {
 import "@mantine/dates/styles.css"
 import "./Home.css"
 
-const metrics: IMetric[] = [
+const metrics: readonly IMetric[] = [
   {
     icon: IconStopwatch,
     label: Metric.Seconds
@@ -108,7 +108,7 @@ const metrics: IMetric[] = [
     icon: IconCalendar,
     label: Metric.Years
   }
-] as const
+]
 
 const dateTimePickerStyles: DateTimePickerProps["styles"] = {
   calendarHeaderLevel: {
@@ -276,6 +276,7 @@ export const Home = ({
   }
 
   const ICON_SIZE = "clamp(1rem, 2vw, 1.25rem)"
+  const iconStyle: CSSProperties = { height: ICON_SIZE, width: ICON_SIZE }
 
   return (
     <>
@@ -443,7 +444,7 @@ export const Home = ({
                           fontVariantNumeric: "tabular-nums"
                         }}>
                         {stats[metric.label] === 0 ? (
-                          <IconCircleOff style={{ height: ICON_SIZE, width: ICON_SIZE }} />
+                          <IconCircleOff style={iconStyle} />
                         ) : (
                           <RollingNumber thousandSeparator={true} value={stats[metric.label]} />
                         )}
@@ -485,10 +486,10 @@ export const Home = ({
           selectedSubstance.showCoin === true &&
           stats.months > 0 && (
             <Coin
-              closeCoin={closeCoin}
+              close={closeCoin}
+              isOpened={openedCoin}
               months={Math.trunc(stats.months)}
-              openCoin={openCoin}
-              openedCoin={openedCoin}
+              open={openCoin}
               years={Math.trunc(stats.years)}
             />
           )}

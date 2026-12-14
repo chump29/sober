@@ -37,7 +37,7 @@ jobs:
         run: bun ci
 
       - name: CSpell
-        uses: streetsidesoftware/cspell-action@v9
+        uses: streetsidesoftware/cspell-action@v10
         with:
           check_dot_files: true
           config: frontend/node_modules/@postfmly/config/.vscode/cspell.json

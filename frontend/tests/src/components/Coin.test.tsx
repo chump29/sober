@@ -21,13 +21,13 @@ const theme = createTheme({
 
 const renderCoin = (overrides: Partial<ICoinProps> = {}): void => {
   const props = {
-    closeCoin: mock((): void => undefined),
+    close: mock((): void => undefined),
+    isOpened: false,
     months: 0,
-    openCoin: mock((): void => undefined),
-    openedCoin: false,
+    open: mock((): void => undefined),
     years: 0,
     ...overrides
-  }
+  } satisfies ICoinProps
 
   render(
     <MantineProvider theme={theme}>
@@ -43,7 +43,7 @@ describe("Coin", (): void => {
   test("displays button and calls openCoin when clicked", (): void => {
     const openCoin = mock((): void => undefined)
 
-    renderCoin({ openCoin })
+    renderCoin({ open: openCoin })
 
     expect(screen.queryByText("AA Milestone Coin")).not.toBeInTheDocument()
 
@@ -71,7 +71,7 @@ describe("Coin", (): void => {
     "displays coin for %s",
     // biome-ignore lint/complexity/useMaxParams: using five parameters
     (_case: string, months: number, years: number, expectedLabel: string, expectedNumeral: string): void => {
-      renderCoin({ months, openedCoin: true, years })
+      renderCoin({ months, isOpened: true, years })
 
       expect(screen.getByText("AA Milestone Coin")).toBeInTheDocument()
       expect(screen.getByText(expectedLabel)).toBeInTheDocument()
@@ -94,7 +94,7 @@ describe("Coin", (): void => {
   test("calls closeCoin", (): void => {
     const closeCoin = mock((): void => undefined)
 
-    renderCoin({ closeCoin, openedCoin: true })
+    renderCoin({ close: closeCoin, isOpened: true })
 
     fireEvent.click(screen.getByTestId("close"))
 

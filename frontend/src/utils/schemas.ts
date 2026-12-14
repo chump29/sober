@@ -33,7 +33,7 @@ import {
   trim
 } from "valibot"
 
-import { Endpoint, HttpMethod } from "./index.ts"
+import { Endpoint, HttpMethod, ONE_SECOND_IN_MS } from "./index.ts"
 
 /**
  * Validate string
@@ -110,14 +110,13 @@ const DATETIME_FORMAT_MILESTONE = "MMM D, YYYY"
  */
 const DATETIME_MANTINE = "YYYY-MM-DD HH:mm:ss"
 
-const MIN_TIMEOUT = ms("1s")
 const MAX_TIMEOUT = ms("2m")
 
 /**
  * Validate API timeout
- * @summary Integer, min value = {@link MIN_TIMEOUT}, max value = {@link MAX_TIMEOUT}, in ms
+ * @summary Integer, min value = {@link ONE_SECOND_IN_MS}, max value = {@link MAX_TIMEOUT}, in ms
  */
-const TimeoutSchema = pipe(number(), integer(), minValue(MIN_TIMEOUT), maxValue(MAX_TIMEOUT))
+const TimeoutSchema = pipe(number(), integer(), minValue(ONE_SECOND_IN_MS), maxValue(MAX_TIMEOUT))
 
 type TimeoutSchema = typeof TimeoutSchema
 

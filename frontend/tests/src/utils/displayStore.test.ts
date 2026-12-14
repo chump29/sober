@@ -9,9 +9,9 @@ import { default as dayjs } from "dayjs"
 import { TIME } from "../../../src/utils/calc.ts"
 import {
   displayStore,
-  displayStoreActions,
   useCost,
   useDays,
+  useDisplayStoreActions,
   useFortnights,
   useHours,
   useMinutes,
@@ -51,13 +51,13 @@ describe("displayStore", (): void => {
       streaks: [{ startDate: dayjs().subtract(days, "days").format(DATETIME_FORMAT) }]
     })
 
-    const { setSelectedSubstance, getSelectedSubstanceNow } = displayStore.getState().actions
+    const { setSelectedSubstance, getSelectedSubstance } = displayStore.getState().actions
 
     setSelectedSubstance(substance)
 
     const state = displayStore.getState()
 
-    expect(getSelectedSubstanceNow()).toStrictEqual(substance)
+    expect(getSelectedSubstance()).toStrictEqual(substance)
     expect(state.days).toBe(days)
     expect(state.cost?.costPer).toBe(cost)
   })
@@ -161,7 +161,7 @@ describe("displayStore", (): void => {
     expect(renderHook((): number => useWeeks()).result.current).toBe(displayStore.getState().weeks)
     expect(renderHook((): number => useYears()).result.current).toBe(displayStore.getState().years)
     expect(renderHook((): ISubstance => useSelectedSubstance()).result.current).toStrictEqual(substance)
-    expect(renderHook((): IDisplayActions => displayStoreActions()).result.current).toBe(
+    expect(renderHook((): IDisplayActions => useDisplayStoreActions()).result.current).toBe(
       displayStore.getState().actions
     )
   })

@@ -6,8 +6,8 @@ import { IconLifebuoy, IconMessage, IconPhone, IconX } from "@tabler/icons-react
 
 import { Button, Group, Modal, Paper, Stack, Text, ThemeIcon, Title, Tooltip } from "@mantine/core"
 
+import { type IModalProps } from "../utils/interfaces/IModalProps.ts"
 import { type ISupport } from "../utils/interfaces/ISupport.ts"
-import { type ISupportProps } from "../utils/interfaces/ISupportProps.ts"
 
 const numbers: readonly ISupport[] = [
   {
@@ -39,12 +39,12 @@ const numbers: readonly ISupport[] = [
   }
 ]
 
-export const Support = ({ closeSupport, openedSupport }: ISupportProps): JSX.Element => (
-  <Modal onClose={closeSupport} opened={openedSupport}>
+export const Support = ({ close, isOpened }: IModalProps): JSX.Element => (
+  <Modal onClose={close} opened={isOpened}>
     <Stack gap="sm">
       <Group justify="flex-end" w="100%">
         <Tooltip label="Close">
-          <Button aria-label="Close" data-testid="close" onClick={closeSupport} p="xs" variant="transparent">
+          <Button aria-label="Close" data-testid="close" onClick={close} p="xs" variant="transparent">
             <IconX size={20} />
           </Button>
         </Tooltip>
