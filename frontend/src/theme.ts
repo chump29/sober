@@ -12,6 +12,7 @@ import {
   ProgressRoot,
   ProgressSection,
   RollingNumber,
+  Slider,
   Switch,
   ThemeIcon,
   Title,
@@ -135,6 +136,29 @@ export const theme: MantineThemeOverride = createTheme({
     RollingNumber: RollingNumber.extend({
       defaultProps: {
         animationDuration: 500
+      }
+    }),
+    Slider: Slider.extend({
+      defaultProps: {
+        color: "var(--accent-cyan)",
+        size: "xs"
+      },
+      styles: {
+        label: {
+          backgroundColor: "var(--bg-active)",
+          border: "1px solid var(--text-primary)",
+          color: "var(--text-secondary)",
+          padding: "2px 8px"
+        },
+        root: {
+          "--slider-track-bg": "var(--bg-active)"
+        },
+        thumb: {
+          borderColor: "var(--accent-cyan)"
+        },
+        track: {
+          backgroundColor: "var(--bg-active)"
+        }
       }
     }),
     Switch: Switch.extend({

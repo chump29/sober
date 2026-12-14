@@ -10,7 +10,7 @@ import { Page } from "../utils/index.ts"
 import { type IBannerProps } from "../utils/interfaces/IBannerProps.ts"
 import { getRandomColor } from "../utils/palette.ts"
 
-const quotes: Record<Page, [string, string]> = {
+const quotes: Readonly<Record<Page, readonly [string, string]>> = {
   home: ["Progress, Not Perfection", "One second, one minute, one hour, one day at a time."],
   milestones: ["Progress, a Celebration", "Every milestone is a reminder of how far you've come."],
   settings: ["Progress, Your Way", "Make this space your own."],

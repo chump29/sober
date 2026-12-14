@@ -6,7 +6,7 @@ import { act, type JSX } from "react"
 
 import { Avatar, createTheme, MantineProvider, Modal } from "@mantine/core"
 
-import { type Nullable } from "@postfmly/types"
+import { type Nullable, type Optional } from "@postfmly/types"
 
 import { fakerEN_US as fake } from "@faker-js/faker"
 import { parse as ms } from "@lukeed/ms"
@@ -1040,7 +1040,7 @@ describe("App", (): void => {
   test("disables Cancel and keeps modal open while login request is in flight", async (): Promise<void> => {
     const fetchClientMod = await import("../../src/services/fetchClient.ts")
 
-    let resolveLogin: ((val: unknown) => void) | undefined
+    let resolveLogin: Optional<(val: unknown) => void>
 
     const pendingLoginSpy = spyOn(fetchClientMod, "fetchClient").mockImplementationOnce(
       (): Promise<unknown> =>

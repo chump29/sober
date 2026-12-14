@@ -796,7 +796,7 @@ export const App = (): JSX.Element => {
 
   const { start, stop } = useInterval(onTick, ONE_SECOND_IN_MS)
 
-  useEffect((): (() => void) | undefined => {
+  useEffect((): Optional<() => void> => {
     if (!validToken) {
       stop()
 

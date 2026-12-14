@@ -1,15 +1,18 @@
 // cSpell: ignore allister,martaindale,psychoneuroendocrinology
 
-import { type CSSProperties, type JSX, useEffect } from "react"
+import { type CSSProperties, type JSX, useEffect, useRef, useState } from "react"
 
-import { IconArrowBack } from "@tabler/icons-react"
+import { IconArrowBack, IconVolume, IconVolumeOff } from "@tabler/icons-react"
 
-import { Box, Button, Center, Group, Modal, Stack, Text, Tooltip, Transition } from "@mantine/core"
+import { ActionIcon, Box, Button, Center, Modal, Slider, Stack, Text, Tooltip, Transition } from "@mantine/core"
 import { useCounter, useInterval } from "@mantine/hooks"
+
+import { type Nullable, type Optional } from "@postfmly/types"
 
 import { default as dayjs } from "dayjs"
 
 import { ONE_SECOND_IN_MS } from "../utils/index.ts"
+import { type IAudioControlsProps } from "../utils/interfaces/IAudioControlsProps.ts"
 import { type IModalProps } from "../utils/interfaces/IModalProps.ts"
 import { type IPhase } from "../utils/interfaces/IPhase.ts"
 
@@ -63,12 +66,166 @@ const Back = ({ close }: { close: () => void }): JSX.Element => (
   </Tooltip>
 )
 
+const clampVolume = (value: number): number => Math.min(1, Math.max(0, value))
+
+const FADE_DURATION_MS = 750
+
+const DEFAULT_VOLUME = 0.5
+
+const AUDIO_FILE = "/craving.mp3"
+
+const useAmbientAudio = (src: string, isOpened: boolean, isPlaying: boolean, volume: number): void => {
+  const audioRef = useRef<Nullable<HTMLAudioElement>>(null)
+
+  const frameRef = useRef<Nullable<number>>(null)
+
+  const targetVolumeRef = useRef<number>(volume)
+
+  useEffect((): void => {
+    targetVolumeRef.current = volume
+  }, [volume])
+
+  useEffect((): (() => void) => {
+    const audio = new Audio(src)
+
+    audio.loop = true
+
+    audio.volume = 0
+
+    audioRef.current = audio
+
+    return (): void => {
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current)
+      }
+
+      audio.pause()
+
+      audio.src = ""
+
+      audioRef.current = null
+    }
+  }, [src])
+
+  useEffect((): void => {
+    const audio = audioRef.current
+
+    if (!isOpened) {
+      audio?.pause()
+
+      if (audio) {
+        audio.volume = 0
+
+        audio.currentTime = 0
+      }
+
+      return
+    }
+
+    if (audio) {
+      audio.currentTime = 0
+    }
+  }, [isOpened])
+
+  useEffect((): Optional<() => void> => {
+    const audio = audioRef.current
+
+    if (!(audio && isOpened)) {
+      return
+    }
+
+    if (!isPlaying && audio.volume === 0) {
+      audio.pause()
+
+      return
+    }
+
+    const startVolume = audio.volume
+
+    const endVolume = isPlaying ? clampVolume(targetVolumeRef.current) : 0
+
+    const startTime = performance.now()
+
+    if (isPlaying && audio.paused) {
+      audio.play().catch((): void => undefined)
+    }
+
+    const step = (now: number): void => {
+      const progress = Math.min(1, (now - startTime) / FADE_DURATION_MS)
+
+      const currentTarget = isPlaying ? clampVolume(targetVolumeRef.current) : 0
+
+      audio.volume = clampVolume(startVolume + (currentTarget - startVolume) * progress)
+
+      if (progress < 1) {
+        frameRef.current = requestAnimationFrame(step)
+      } else {
+        frameRef.current = null
+
+        if (!isPlaying && endVolume === 0) {
+          audio.pause()
+        }
+      }
+    }
+
+    frameRef.current = requestAnimationFrame(step)
+
+    return (): void => {
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current)
+
+        frameRef.current = null
+      }
+    }
+  }, [isOpened, isPlaying])
+
+  useEffect((): void => {
+    const audio = audioRef.current
+
+    if (audio && isPlaying && frameRef.current === null) {
+      audio.volume = clampVolume(volume)
+    }
+  }, [isPlaying, volume])
+}
+
+const MAX_VOLUME = 100
+
+const AudioControls = ({ isMuted, onToggleMute, onVolumeChange, volume }: IAudioControlsProps): JSX.Element => {
+  const label = isMuted ? "Unmute" : "Mute"
+
+  return (
+    <Stack align="center" gap="xs" left={-10} pos="absolute" style={{ zIndex: 2 }} top={-10}>
+      <Tooltip label={label} position="right">
+        <ActionIcon aria-label={label} c="var(--accent-cyan)" onClick={onToggleMute} size="md" variant="subtle">
+          {isMuted ? <IconVolumeOff size={20} /> : <IconVolume size={20} />}
+        </ActionIcon>
+      </Tooltip>
+      {!isMuted && (
+        <Slider
+          aria-label="Volume"
+          label={(val: number): string => `${Math.round(val * MAX_VOLUME)}%`}
+          max={1}
+          min={0}
+          onChange={onVolumeChange}
+          step={0.1}
+          value={volume}
+          w={44}
+        />
+      )}
+    </Stack>
+  )
+}
+
 export const Craving = ({ close, isOpened }: IModalProps): JSX.Element => {
+  const [isMuted, setIsMuted] = useState<boolean>(false)
+  const [volume, setVolume] = useState<number>(DEFAULT_VOLUME)
+
   const [seconds, counter] = useCounter(INITIAL_SECONDS, { min: 0 })
 
   const isReady = seconds > TOTAL_SECONDS
-
   const isFinished = seconds === 0
+
+  useAmbientAudio(AUDIO_FILE, isOpened, isOpened && !isFinished && !isMuted, volume)
 
   const sessionSeconds = Math.min(seconds, TOTAL_SECONDS)
   const elapsed = TOTAL_SECONDS - sessionSeconds
@@ -85,7 +242,19 @@ export const Craving = ({ close, isOpened }: IModalProps): JSX.Element => {
     counter.decrement()
   }, ONE_SECOND_IN_MS)
 
-  useEffect((): (() => void) | undefined => {
+  const handleClose = (): void => {
+    stop()
+
+    setIsMuted(false)
+
+    setVolume(DEFAULT_VOLUME)
+
+    close()
+  }
+
+  const handleToggleMute = (): void => setIsMuted((isMute: boolean): boolean => !isMute)
+
+  useEffect((): Optional<() => void> => {
     if (!isOpened) {
       stop()
 
@@ -105,12 +274,6 @@ export const Craving = ({ close, isOpened }: IModalProps): JSX.Element => {
     }
   }, [isFinished, stop])
 
-  const handleClose = (): void => {
-    stop()
-
-    close()
-  }
-
   return (
     <Modal
       onClose={handleClose}
@@ -118,7 +281,10 @@ export const Craving = ({ close, isOpened }: IModalProps): JSX.Element => {
       overlayProps={{ backgroundOpacity: 1 }}
       size="sm"
       transitionProps={{ onEntered: start }}>
-      <Box mih={390} mx="lg" pos="relative" pt="lg">
+      <Box mih={448} mx={{ base: "xs", sm: "md" }} pos="relative" pt={56}>
+        {!isFinished && (
+          <AudioControls isMuted={isMuted} onToggleMute={handleToggleMute} onVolumeChange={setVolume} volume={volume} />
+        )}
         <Transition duration={500} keepMounted={true} mounted={!isFinished} transition="fade">
           {(styles: CSSProperties): JSX.Element => (
             <Stack
@@ -167,9 +333,7 @@ export const Craving = ({ close, isOpened }: IModalProps): JSX.Element => {
                 <Text c="var(--text-muted)" fz="xxs" lts={1.25} ta="center">
                   4s IN • 4s HOLD • 4s OUT • 4s HOLD
                 </Text>
-                <Group justify="center">
-                  <Back close={handleClose} />
-                </Group>
+                <Back close={handleClose} />
               </Stack>
             </Stack>
           )}

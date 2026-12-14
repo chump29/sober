@@ -5,6 +5,7 @@
 biome.json
 bunfig.toml
 coverage/
+csval.json
 dist/
 Dockerfile
 knip.json
