@@ -77,7 +77,7 @@ export const Support = ({ close, isOpened }: IModalProps): JSX.Element => (
                   </Text>
                   <Text c="var(--accent-orange)" ff="monospace" fw="bold" size="sm" style={{ whiteSpace: "nowrap" }}>
                     {(hasPhone ? support.number : smsTarget) ?? null}
-                    {support.ext === undefined ? null : <Text component="sup" size="xs">{` (${support.ext})`}</Text>}
+                    {support.ext === undefined ? null : <Text component="sup" size="xxs">{` (${support.ext})`}</Text>}
                     {hasPhone && hasSMS && smsTarget !== undefined ? ` / ${smsTarget}` : null}
                   </Text>
                 </Group>

@@ -1,0 +1,4 @@
+{
+  "$schema": "https://biomejs.dev/schemas/latest/schema.json",
+  "extends": ["./frontend/node_modules/@postfmly/config/biome.json"]
+}

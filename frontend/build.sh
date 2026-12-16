@@ -19,10 +19,10 @@ echo -e "${_task} ${_yellow}Installing dependencies${_nc}:\n"
 bun ci
 
 echo -e "\n${_lint} ${_yellow}Linting${_nc}:"
-bun run lint
+bun lint
 
 echo -e "\n${_test} ${_yellow}Testing${_nc}:"
-bun run test:coverage
+bun test:coverage
 
 echo -e "\n${_build} ${_yellow}Building${_nc}:\n"
 ./Dockerfile

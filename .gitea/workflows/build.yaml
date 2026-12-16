@@ -48,13 +48,13 @@ jobs:
       - name: Scanning
         env:
           NPM_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
-        run: bun run scan
+        run: bun scan
 
       - name: Linting
-        run: bun run lint:ci
+        run: bun lint:ci
 
       - name: Testing
-        run: bun run test:coverage
+        run: bun test:coverage
 
   check-backend:
     runs-on: amd64
