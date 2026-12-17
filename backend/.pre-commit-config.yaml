@@ -15,7 +15,7 @@ repos:
           - audit-command
       - id: ty
         name: ty
-        entry: uv --directory backend run ty
+        entry: uv run ty
         language: unsupported
         pass_filenames: false
         types:

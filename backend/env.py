@@ -72,6 +72,6 @@ if __name__ == "__main__":
     out: Final[Box] = Box(env, frozen_box=False)
     out.DB_PATH = str(out.DB_PATH)
     for key in ("JWT_KEY", "MAILJET_PRIVATE", "MAILJET_PUBLIC", "OTP_KEY"):
-        out[key] = "[HIDDEN]"
+        out[key] = "[REDACTED]"
 
     show(Panel(JSON(out.to_json()), title="[bold red]Current Environment[/bold red]", expand=False))
