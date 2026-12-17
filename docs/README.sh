@@ -34,11 +34,6 @@ for _env in frontend backend; do
     export _faker
     echo -e " • @faker-js/faker: $_faker"
 
-    _lefthook=$(jq -r '.devDependencies.lefthook // "❓"' package.json)
-    _lefthook=${_lefthook:1}
-    export _lefthook
-    echo -e " • lefthook: $_lefthook"
-
     _mantine=$(jq -r '.dependencies."@mantine/core" // "❓"' package.json)
     _mantine=${_mantine:1}
     export _mantine

@@ -9,6 +9,10 @@
     "tracker"
   ],
   "homepage": "https://github.com/chump29/sober",
+  "bugs": {
+    "url": "https://github.com/chump29/sober/issues",
+    "email": "admin@postfmly.com"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/chump29/sober.git"
@@ -21,16 +25,17 @@
   "type": "module",
   "scripts": {
     "build": "bun --bun vite build && bun size:dist",
-    "deps": "bun --bun knip --cache",
+    "deps": "knip-bun --cache",
     "dev": "bun --bun vite",
     "env": "bun src/env.ts",
     "env:test": "NODE_ENV=test bun src/env.ts",
     "preinstall": "bunx --bun only-allow bun",
-    "lint": "bun lint:spell && bun lint:ts && bun lint:biome && bun lint:csv",
+    "lint": "bun lint:package && bun lint:spell && bun lint:ts && bun lint:biome && bun lint:csv",
     "lint:biome": "biome check --write --verbose --error-on-warnings . ../*.{md,yaml}",
     "lint:biome:ci": "biome ci --verbose --reporter=default --reporter=github --error-on-warnings . ../*.{md,yaml}",
     "lint:ci": "bun lint:ts && bun lint:biome:ci",
     "lint:csv": "bun --bun csval src/components/quotes.csv csval.json",
+    "lint:package": "bunx --bun package-json-validator-cli --warnings --recommendations",
     "lint:spell": "bun --bun cspell --dot --root .. .",
     "lint:ts": "bun check",
     "prepare": "cd .. && lefthook install || :",
@@ -98,11 +103,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "csval": "^3.0.2",
-    "cve-lite-cli": "^1.48.0",
     "jest-fetch-mock": "^4.2.0",
-    "knip": "^6.56.0",
-    "lcov-total": "^2.1.1",
-    "lefthook": "^2.3.3",
     "lightningcss": "^1.33.0",
     "rollup-plugin-jsx-remove-attributes": "^3.1.2",
     "vite": "^8.4.4",

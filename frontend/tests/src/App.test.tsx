@@ -923,7 +923,7 @@ describe("App", (): void => {
 
     await user.click(desktopCravingBtn)
 
-    expect(screen.getByTestId("craving")).toBeInTheDocument()
+    expect(await screen.findByTestId("craving")).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Close Craving" }))
 

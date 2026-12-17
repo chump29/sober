@@ -9,10 +9,8 @@ pre-commit:
     - name: cSpell
       run: bun --bun ./frontend/node_modules/.bin/cspell --dot --no-must-find-files {staged_files}
 
-    - &biome
-      name: MD/YAML
-      glob: "**/*.{md,yaml}"
-      exclude: "{frontend,backend}/**"
+    - name: CSS/HTML/JSON/MD/TS/TSX/YAML
+      glob: "**/*.{css,html,json,md,ts,tsx,yaml}"
       run: ./frontend/node_modules/.bin/biome ci --no-errors-on-unmatched --error-on-warnings {staged_files}
 
     - name: frontend
@@ -20,13 +18,13 @@ pre-commit:
       group:
         parallel: true
         jobs:
+          - name: package.json
+            glob: "**/package.json"
+            run: bun lint:package
+
           - name: TS
             glob: "**/*.{ts,tsx}"
             run: bun check
-
-          - name: CSS/HTML/JSON/MD/TS/TSX/YAML
-            glob: "**/*.{css,html,json,md,ts,tsx,yaml}"
-            run: bun biome ci --no-errors-on-unmatched --error-on-warnings {staged_files}
 
           - name: CSV
             glob: "**/*.csv"
@@ -42,13 +40,5 @@ pre-commit:
 
     - name: backend
       root: backend/
-      group:
-        parallel: true
-        jobs:
-          - <<: *biome
-            exclude: []
-            run: ../frontend/node_modules/.bin/biome ci --no-errors-on-unmatched --error-on-warnings {staged_files}
-
-          - name: pre-commit
-            glob: "**/*.{py,sh,toml,yaml}"
-            run: uv run pre-commit run --files {staged_files}
+      glob: "**/*.{lock,py,sh,toml,yaml}"
+      run: uv run pre-commit run --files {staged_files}

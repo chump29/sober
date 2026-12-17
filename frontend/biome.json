@@ -1,5 +1,4 @@
 {
   "$schema": "https://biomejs.dev/schemas/latest/schema.json",
-  "extends": "//",
-  "root": false
+  "extends": "//"
 }

@@ -7,7 +7,6 @@
 ![Bun](https://img.shields.io/badge/Bun-1.4.5-informational?style=plastic&logo=bun "Bun") &nbsp;
 ![DiceBear](https://img.shields.io/badge/DiceBear-11.2.0-informational?style=plastic&logo=dicebear "DiceBear") &nbsp;
 ![Faker](https://img.shields.io/badge/Faker-10.6.0-informational?style=plastic&logo=faker "Faker") &nbsp;
-![Lefthook](https://img.shields.io/badge/Lefthook-2.3.3-informational?style=plastic&logo=lefthook "Lefthook") &nbsp;
 ![Mantine](https://img.shields.io/badge/Mantine-9.9.1-informational?style=plastic&logo=mantine "Mantine") &nbsp;
 ![React](https://img.shields.io/badge/React-19.3.1-informational?style=plastic&logo=react "React") &nbsp;
 ![SWR](https://img.shields.io/badge/SWR-2.5.1-informational?style=plastic&logo=swr "SWR") &nbsp;

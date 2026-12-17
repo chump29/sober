@@ -75,7 +75,6 @@ import { array, safeParse } from "valibot"
 
 import { version } from "../package.json" with { type: "json" }
 import { Banner } from "./components/Banner.tsx"
-import { Craving } from "./components/Craving.tsx"
 import { Logo } from "./components/Logo.tsx"
 import { Quote } from "./components/Quote.tsx"
 import { Substances } from "./components/Substances.tsx"
@@ -120,6 +119,7 @@ const Home = lazy(() => import("./pages/Home.tsx").then((m) => ({ default: m.Hom
 const Stats = lazy(() => import("./pages/Stats.tsx").then((m) => ({ default: m.Stats })))
 const Milestones = lazy(() => import("./pages/Milestones.tsx").then((m) => ({ default: m.Milestones })))
 const Settings = lazy(() => import("./pages/Settings.tsx").then((m) => ({ default: m.Settings })))
+const Craving = lazy(() => import("./components/Craving.tsx").then((m) => ({ default: m.Craving })))
 
 const loading: JSX.Element = (
   <Paper>
@@ -1089,7 +1089,11 @@ export const App = (): JSX.Element => {
           </Group>
         </Stack>
       </Modal>
-      <Craving close={closeCraving} isOpened={openedCraving} />
+      {openedCraving === true && (
+        <Suspense fallback={null}>
+          <Craving close={closeCraving} isOpened={openedCraving} />
+        </Suspense>
+      )}
       <Support close={closeSupport} isOpened={openedSupport} />
       <AppShell
         footer={{ height: 28 }}

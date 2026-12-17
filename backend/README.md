@@ -9,7 +9,7 @@
 ![Pydantic](https://img.shields.io/badge/Pydantic->=2.14.4-informational?style=plastic&logo=pydantic "Pydantic") &nbsp;
 ![SQLite](https://img.shields.io/badge/SQLite-3.54.1-informational?style=plastic&logo=sqlite "SQLite") &nbsp;
 ![ty](https://img.shields.io/badge/ty->=1.4.0-informational?style=plastic&logo=ty "ty") &nbsp;
-![uv](https://img.shields.io/badge/uv-0.13.15-informational?style=plastic&logo=uv "uv")
+![uv](https://img.shields.io/badge/uv-0.13.17-informational?style=plastic&logo=uv "uv")
 
 ![Coverage](https://img.shields.io/badge/Coverage-97.21%25-success?style=plastic "Coverage")
 

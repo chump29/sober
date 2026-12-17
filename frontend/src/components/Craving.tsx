@@ -72,6 +72,7 @@ const FADE_DURATION_MS = 750
 
 const DEFAULT_VOLUME = 0.5
 
+// ^ from https://pixabay.com/music/meditationspiritual-meditation-background-589188/
 const AUDIO_FILE = "/craving.mp3"
 
 const useAmbientAudio = (src: string, isOpened: boolean, isPlaying: boolean, volume: number): void => {
