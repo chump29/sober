@@ -19,11 +19,7 @@ const originalEnv = cleanEnv(import.meta.env, {
 
 type OriginalEnv = typeof originalEnv
 
-type Env = Omit<OriginalEnv, "VITE_API_URL" | "VITE_DEBUG" | "VITE_TITLE"> & {
-  readonly API_URL: string
-  readonly DEBUG: boolean
-  readonly TITLE: string
-}
+type Env = { readonly [K in keyof OriginalEnv as K extends `VITE_${infer Rest}` ? Rest : K]: OriginalEnv[K] }
 
 const { VITE_API_URL, VITE_DEBUG, VITE_TITLE, ...original }: OriginalEnv = originalEnv
 

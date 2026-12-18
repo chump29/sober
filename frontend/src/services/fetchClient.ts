@@ -20,9 +20,7 @@ export const fetchClient = async <S extends GenericSchema>(
   schema?: S
 ): Promise<Nullable<InferOutput<S>>> => {
   const s = validate(settings, FetchClientSettingsSchema)
-  if (!s) {
-    handleError("Invalid fetch settings")
-
+  if (s === null) {
     return null
   }
 
@@ -52,7 +50,7 @@ export const fetchClient = async <S extends GenericSchema>(
       throw new FetchError(response)
     }
 
-    if (!schema) {
+    if (schema === undefined) {
       // fire-and-forget
       return null
     }

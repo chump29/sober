@@ -9,6 +9,7 @@ import { type RenderResult, render, screen, waitFor } from "@testing-library/rea
 import { colord, extend } from "colord"
 import { default as mixPlugin } from "colord/plugins/mix"
 
+import { getObjectValues } from "../../../src/utils/index.ts"
 import { type IUserAvatarProps } from "../../../src/utils/interfaces/IUserAvatarProps.ts"
 import { AvatarType } from "../../../src/utils/schemas.ts"
 
@@ -246,7 +247,7 @@ describe("UserAvatar", () => {
     })
   })
 
-  test.each(Object.values(AvatarType))("loads style %s", async (type: AvatarType): Promise<void> => {
+  test.each(getObjectValues(AvatarType))("loads style %s", async (type: AvatarType): Promise<void> => {
     const name = fake.person.firstName()
 
     render(<UserAvatar name={name} type={type} />, { wrapper: MantineProvider })

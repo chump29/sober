@@ -57,7 +57,7 @@ import {
   useWeeks,
   useYears
 } from "../utils/displayStore.ts"
-import { currencyFormatter, handleError, Metric, validate } from "../utils/index.ts"
+import { currencyFormatter, handleError, isDefined, Metric, validate } from "../utils/index.ts"
 import { type IDisplayStats } from "../utils/interfaces/IDisplay.ts"
 import { type IMetric } from "../utils/interfaces/IMetric.ts"
 import { getStartDate, type IStreak, type ISubstance } from "../utils/interfaces/ISubstance.ts"
@@ -142,23 +142,24 @@ export const Home = ({
 
   const startDate = getStartDate(selectedSubstance)
 
-  const previousStreak = selectedSubstance.streaks.findLast((s: IStreak): boolean => Boolean(s.endDate))
+  const previousStreak = selectedSubstance.streaks.findLast((s: IStreak): boolean => isDefined(s.endDate))
 
   const today = dayjs().format(DATETIME_MANTINE)
-  const minDate = previousStreak?.endDate
+
+  const minDate = isDefined(previousStreak?.endDate)
     ? dayjs(previousStreak.endDate).startOf("day").format(DATETIME_MANTINE)
     : undefined
 
   const handleResetStreak = async (): Promise<void> => {
     const { id } = selectedSubstance
 
-    if (!user || id === undefined || isUpdating) {
+    if (!isDefined(user) || id === undefined || isUpdating) {
       return
     }
 
     const data = await reset(id)
 
-    if (!data) {
+    if (data === null) {
       const message = `Could not reset streak for ${selectedSubstance.name}`
 
       showNotification({
@@ -194,13 +195,13 @@ export const Home = ({
   ): Promise<void> => {
     const { id } = selectedSubstance
 
-    if (!user || id === undefined || !newDate || isUpdating) {
+    if (!isDefined(user) || id === undefined || !isDefined(newDate) || isUpdating) {
       return
     }
 
     let date = validate(dayjs(newDate).format(DATETIME_FORMAT), DateTimeSchema) // convert from DATETIME_MANTINE
 
-    if (!date || (date === startDate && options.isShowTime === undefined)) {
+    if (!isDefined(date) || (date === startDate && options.isShowTime === undefined)) {
       return
     }
 
@@ -208,7 +209,7 @@ export const Home = ({
       date = dayjs().format(DATETIME_FORMAT)
     }
 
-    if (previousStreak?.endDate && dayjs(date).isBefore(dayjs(previousStreak.endDate))) {
+    if (isDefined(previousStreak?.endDate) && dayjs(date).isBefore(dayjs(previousStreak.endDate))) {
       date = dayjs(previousStreak.endDate).format(DATETIME_FORMAT)
     }
 
@@ -224,7 +225,7 @@ export const Home = ({
       startDate: date
     } satisfies IUpdateStreak)
 
-    if (!data) {
+    if (data === null) {
       const message = `Could not update date for ${selectedSubstance.name}.`
 
       showNotification({
@@ -359,7 +360,7 @@ export const Home = ({
                   <Tooltip label="Reset Streak">
                     <Button
                       color="var(--accent-orange)"
-                      disabled={!selectedSubstance.name || isUpdating}
+                      disabled={!isDefined(selectedSubstance.name) || isUpdating}
                       leftSection={<IconRefresh size={20} />}
                       onClick={openReset}
                       size="xs"
@@ -370,7 +371,7 @@ export const Home = ({
                 </Group>
                 <Tooltip label="Set Sober Date">
                   <DateTimePicker
-                    disabled={!selectedSubstance.name}
+                    disabled={!isDefined(selectedSubstance.name)}
                     dropdownType="modal"
                     firstDayOfWeek={0}
                     highlightToday={true}
@@ -456,7 +457,7 @@ export const Home = ({
             )
           })}
         </Grid>
-        {selectedSubstance.showCost === true && cost && (
+        {selectedSubstance.showCost === true && cost !== null && (
           <Paper bg="var(--gradient-savings)">
             <Group align="flex-start" justify="center" wrap="nowrap">
               <ThemeIcon bg="var(--bg-savings)" size={36}>

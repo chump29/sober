@@ -5,7 +5,7 @@ import { dequal as equal } from "dequal"
 import { create } from "zustand"
 
 import { calculateSavings, calculateStats } from "./calc.ts"
-import { getKeyByValue, round } from "./index.ts"
+import { getKeyByValue, isDefined, round } from "./index.ts"
 import { type ICost } from "./interfaces/ICost.ts"
 import { defaultValues, type IDisplay, type IDisplayActions } from "./interfaces/IDisplay.ts"
 import { defaultSubstance, getStartDate, type ISubstance } from "./interfaces/ISubstance.ts"
@@ -33,7 +33,7 @@ export const displayStore = create<IDisplay>()(
         setDisplay: (date: Nullish<string>): void => {
           const substance = get().selectedSubstance
 
-          if (!date) {
+          if (!isDefined(date)) {
             if (get().seconds !== 0 || get().minutes !== 0 || get().cost !== null) {
               set({
                 ...defaultValues,
@@ -58,7 +58,7 @@ export const displayStore = create<IDisplay>()(
         setSelectedSubstance: (data: ISubstance): void => {
           const startDate = getStartDate(data)
 
-          if (!startDate) {
+          if (!isDefined(startDate)) {
             set({
               ...defaultValues,
               cost: null,

@@ -1,5 +1,7 @@
 import { type Optional } from "@postfmly/types"
 
+import { isDefined } from "./index.ts"
+
 /**
  * Get request headers
  * @summary Includes Bearer JWT when authenticated
@@ -10,7 +12,7 @@ export const getHeaders = (token: Optional<string>): Headers => {
   const t = token?.trim()
 
   return new Headers({
-    ...(t && { Authorization: `Bearer ${t}` }),
+    ...(isDefined(t) && { Authorization: `Bearer ${t}` }),
     "Content-Type": "application/json"
   } satisfies HeadersInit)
 }

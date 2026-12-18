@@ -84,7 +84,7 @@ import { env } from "./env.ts"
 import { fetchClient } from "./services/fetchClient.ts"
 import { getMilestones } from "./utils/calc.ts"
 import { useDisplayStoreActions, useSelectedSubstance } from "./utils/displayStore.ts"
-import { Endpoint, HttpMethod, handleError, Mode, ONE_SECOND_IN_MS, Page, validate } from "./utils/index.ts"
+import { Endpoint, HttpMethod, handleError, isDefined, Mode, ONE_SECOND_IN_MS, Page, validate } from "./utils/index.ts"
 import { type IFetchClientSettings } from "./utils/interfaces/IFetchClientSettings.ts"
 import { type IMilestone, type IMilestoneReached } from "./utils/interfaces/IMilestone.ts"
 import { type INav } from "./utils/interfaces/INav.ts"
@@ -139,7 +139,7 @@ const fetchVersion = async (): Promise<string> => {
       StringSchema
     )
 
-    return data ? `v${data}` : "N/A"
+    return isDefined(data) ? `v${data}` : "N/A"
   } catch {
     return "N/A"
   }
@@ -219,13 +219,13 @@ export const App = (): JSX.Element => {
     getInitialValueInEffect: false,
     key: "soberUser",
     deserialize: (data: Optional<string>): Optional<string> => {
-      if (!data) {
+      if (!isDefined(data)) {
         return // not set
       }
 
       return validate(data, StringSchema) ?? INVALID_USER
     },
-    serialize: (data: Optional<string>): string => (data ? (validate(data, StringSchema) ?? "") : "")
+    serialize: (data: Optional<string>): string => (isDefined(data) ? (validate(data, StringSchema) ?? "") : "")
   })
 
   const validToken = soberUser === INVALID_USER ? undefined : soberUser
@@ -318,10 +318,10 @@ export const App = (): JSX.Element => {
   const isForgot = mode === Mode.Forgot
   const isReset = mode === Mode.Reset
 
-  const isEmailReady = !emailField.error && emailField.getValue().trim().length > 0
-  const isPassReady = !passField.error && passField.getValue().trim().length > 0
-  const isNameReady = !nameField.error && nameField.getValue().trim().length > 0
-  const isCodeReady = !codeField.error && codeField.getValue().trim().length === OTP_LEN
+  const isEmailReady = emailField.error === null && isDefined(emailField.getValue().trim())
+  const isPassReady = passField.error === null && isDefined(passField.getValue().trim())
+  const isNameReady = nameField.error === null && isDefined(nameField.getValue().trim())
+  const isCodeReady = codeField.error === null && codeField.getValue().trim().length === OTP_LEN
 
   const isSubmitDisabled =
     loggingIn ||
@@ -342,7 +342,7 @@ export const App = (): JSX.Element => {
   const { mutate: updateCache } = useSWRConfig()
 
   const resetUserAndRefresh = async (): Promise<void> => {
-    if (validToken) {
+    if (isDefined(validToken)) {
       await Promise.all([
         updateCache([Endpoint.User, validToken], undefined, { revalidate: false }),
         updateCache([Endpoint.Substances, validToken], undefined, { revalidate: false })
@@ -370,7 +370,7 @@ export const App = (): JSX.Element => {
       UserSchema
     )
 
-    if (!user) {
+    if (user === null) {
       await resetUserAndRefresh()
 
       return null
@@ -383,7 +383,7 @@ export const App = (): JSX.Element => {
     return user
   }
 
-  const { data: user } = useSWR<Nullable<IUser>>(validToken ? [Endpoint.User, validToken] : null, fetchUser)
+  const { data: user } = useSWR<Nullable<IUser>>(isDefined(validToken) ? [Endpoint.User, validToken] : null, fetchUser)
 
   const fetchSubstances = async ([, token]: readonly [string, string]): Promise<ISubstance[]> => {
     const data = await fetchClient(
@@ -395,7 +395,7 @@ export const App = (): JSX.Element => {
       array(SubstanceSchema)
     )
 
-    if (!data) {
+    if (data === null) {
       return []
     }
 
@@ -410,11 +410,11 @@ export const App = (): JSX.Element => {
     data: substances,
     isLoading,
     isValidating
-  } = useSWR<ISubstance[]>(validToken ? [Endpoint.Substances, validToken] : null, fetchSubstances, {
+  } = useSWR<ISubstance[]>(isDefined(validToken) ? [Endpoint.Substances, validToken] : null, fetchSubstances, {
     onSuccess: (s: ISubstance[]): void => {
       const subs = validate(s, array(SubstanceSchema))
 
-      if (!subs || subs.length === 0) {
+      if (!isDefined(subs)) {
         setSelectedSubstance(defaultSubstance)
 
         return
@@ -424,7 +424,7 @@ export const App = (): JSX.Element => {
 
       const substance = subs.find((sub: ISubstance): boolean => sub.name === selectedSubstanceNow.name) ?? subs[0]
 
-      if (!substance) {
+      if (!isDefined(substance)) {
         setSelectedSubstance(defaultSubstance)
 
         return
@@ -482,7 +482,7 @@ export const App = (): JSX.Element => {
           JWTSchema
         )
 
-        if (!data) {
+        if (data === null) {
           showNotification({
             color: "var(--accent-red)",
             icon: <IconExclamationCircle color="var(--text-primary)" size={20} />,
@@ -509,7 +509,7 @@ export const App = (): JSX.Element => {
 
         setPage(Page.Home)
 
-        const greeting = loggedInUser ? `, ${loggedInUser.name}` : ""
+        const greeting = isDefined(loggedInUser) ? `, ${loggedInUser.name}` : ""
 
         showNotification({
           color: "var(--accent-green)",
@@ -529,7 +529,7 @@ export const App = (): JSX.Element => {
           JWTSchema
         )
 
-        if (!data) {
+        if (data === null) {
           showNotification({
             color: "var(--accent-red)",
             icon: <IconExclamationCircle color="var(--text-primary)" size={20} />,
@@ -584,7 +584,7 @@ export const App = (): JSX.Element => {
           BooleanSchema
         )
 
-        if (!ok) {
+        if (ok !== true) {
           showNotification({
             color: "var(--accent-red)",
             icon: <IconExclamationCircle color="var(--text-primary)" size={20} />,
@@ -615,7 +615,7 @@ export const App = (): JSX.Element => {
           BooleanSchema
         )
 
-        if (!ok) {
+        if (ok !== true) {
           showNotification({
             color: "var(--accent-red)",
             icon: <IconExclamationCircle color="var(--text-primary)" size={20} />,
@@ -680,7 +680,7 @@ export const App = (): JSX.Element => {
     setLoggingOut(true)
 
     try {
-      if (validToken) {
+      if (isDefined(validToken)) {
         await fetchClient({
           endpoint: Endpoint.Evict,
           method: HttpMethod.DELETE,
@@ -688,7 +688,7 @@ export const App = (): JSX.Element => {
         } satisfies IFetchClientSettings)
       }
 
-      const salutation = user ? `, ${user.name}` : ""
+      const salutation = isDefined(user) ? `, ${user.name}` : ""
 
       showNotification({
         color: "var(--accent-green)",
@@ -709,7 +709,7 @@ export const App = (): JSX.Element => {
 
   const substancesDisplay = useMemo(
     (): ISubstanceDisplay[] =>
-      substances
+      isDefined(substances)
         ? substances.map(
             (s: ISubstance): ISubstanceDisplay =>
               ({
@@ -728,7 +728,7 @@ export const App = (): JSX.Element => {
   )
 
   const renderPage = (): JSX.Element => {
-    if (!validToken) {
+    if (!isDefined(validToken)) {
       return <StatePanel description="Please log in to continue." title="Not Logged In" />
     }
 
@@ -746,7 +746,7 @@ export const App = (): JSX.Element => {
           return loading
         }
 
-        if (substances && substances.length > 0) {
+        if (isDefined(substances)) {
           return (
             <Suspense fallback={loading}>
               <Home {...sharedProps} />
@@ -789,7 +789,7 @@ export const App = (): JSX.Element => {
   const onTick = useEffectEvent((): void => {
     const startDate = getStartDate(getSelectedSubstance())
 
-    if (startDate) {
+    if (isDefined(startDate)) {
       setDisplay(startDate)
     }
   })
@@ -797,7 +797,7 @@ export const App = (): JSX.Element => {
   const { start, stop } = useInterval(onTick, ONE_SECOND_IN_MS)
 
   useEffect((): Optional<() => void> => {
-    if (!validToken) {
+    if (!isDefined(validToken)) {
       stop()
 
       return
@@ -832,13 +832,13 @@ export const App = (): JSX.Element => {
   const celebratedRef = useRef<boolean>(false)
 
   useEffect((): void => {
-    if (!validToken) {
+    if (!isDefined(validToken)) {
       celebratedRef.current = false
 
       return
     }
 
-    if (celebratedRef.current || !user || !substances || substances.length === 0) {
+    if (celebratedRef.current || !isDefined(user) || !isDefined(substances)) {
       return
     }
 
@@ -1118,8 +1118,9 @@ export const App = (): JSX.Element => {
                 const hasSubstances = (substances?.length ?? 0) > 0
 
                 const isHidden =
-                  (item.value === Page.Settings && !validToken) ||
-                  ((item.value === Page.Stats || item.value === Page.Milestones) && !(validToken && hasSubstances))
+                  (item.value === Page.Settings && !isDefined(validToken)) ||
+                  ((item.value === Page.Stats || item.value === Page.Milestones) &&
+                    !(isDefined(validToken) && hasSubstances))
 
                 if (isHidden) {
                   return null
@@ -1222,7 +1223,7 @@ export const App = (): JSX.Element => {
                   <IconLifebuoy size={20} />
                 </ActionIcon>
               </Tooltip>
-              {validToken ? (
+              {isDefined(validToken) ? (
                 <Tooltip label="Log Out">
                   <UserAvatar
                     name={user?.name ?? "User"}
@@ -1262,7 +1263,7 @@ export const App = (): JSX.Element => {
             w="100%">
             <Banner page={page} />
             {renderPage()}
-            {Boolean(validToken) && <Quote />}
+            {isDefined(validToken) && <Quote />}
           </Stack>
         </AppShell.Main>
         <AppShell.Footer

@@ -33,7 +33,7 @@ import {
   trim
 } from "valibot"
 
-import { Endpoint, HttpMethod, ONE_SECOND_IN_MS } from "./index.ts"
+import { Endpoint, getObjectValues, HttpMethod, ONE_SECOND_IN_MS } from "./index.ts"
 
 /**
  * Validate string
@@ -206,22 +206,23 @@ type CostTypeSchema = typeof CostTypeSchema
 
 type DynamicEndpoint<
   TPath extends string,
-  TValue extends string
+  TValue extends string = `${number}`
 > = TPath extends `${infer Prefix}{${string}}${infer Suffix}` ? `${Prefix}${TValue}${Suffix}` : TPath
-type ApiEndpoint = DynamicEndpoint<(typeof Endpoint)[keyof typeof Endpoint], string>
+type ApiEndpoint = DynamicEndpoint<Endpoint>
 const RE_PLACEHOLDER = /\{[^}]+\}/u
-const staticEndpoints = new Set<string>(
-  Object.values(Endpoint).filter((path: string): boolean => !RE_PLACEHOLDER.test(path))
-)
-const dynamicRegexes = Object.values(Endpoint)
-  .filter((path: string): boolean => RE_PLACEHOLDER.test(path))
-  .map((path: string): RegExp => {
+const staticEndpoints = new Set<string>()
+const dynamicRegexes: RegExp[] = []
+for (const path of getObjectValues(Endpoint)) {
+  if (RE_PLACEHOLDER.test(path)) {
     const pattern = path
       .split(RE_PLACEHOLDER)
       .map((part: string): string => RegExp.escape(part))
       .join("\\d+")
-    return new RegExp(`^${pattern}$`, "v")
-  })
+    dynamicRegexes.push(new RegExp(`^${pattern}$`, "v"))
+  } else {
+    staticEndpoints.add(path)
+  }
+}
 const isApiEndpoint = (val: string): val is ApiEndpoint =>
   staticEndpoints.has(val) || dynamicRegexes.some((re: RegExp): boolean => re.test(val))
 
@@ -230,8 +231,10 @@ const EndpointSchema = pipe(StringSchema, guard(isApiEndpoint))
 
 type EndpointSchema = typeof EndpointSchema
 
+type DynamicEndpointRoute = Extract<Endpoint, `${string}{${string}}${string}`>
+
 /** Resolves dynamic endpoint */
-const resolveEndpoint = (endpoint: (typeof Endpoint)[keyof typeof Endpoint], id: number): ApiEndpoint =>
+const resolveEndpoint = (endpoint: DynamicEndpointRoute, id: number): ApiEndpoint =>
   parse(EndpointSchema, endpoint.replace(RE_PLACEHOLDER, String(id)))
 
 /** Stats type */

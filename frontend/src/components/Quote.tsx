@@ -75,11 +75,11 @@ export const Quote = (): Nullable<JSX.Element> => {
           <Center px="xl">
             <Stack gap="xs">
               <Text c="var(--text-primary)" fs="italic" fw="bold">
-                “{quote?.quote}”
+                “{quote.quote}”
               </Text>
               <Group gap="xs" justify="flex-end">
                 <Text c="var(--text-secondary)" size="xs">
-                  &ndash; {quote?.author}
+                  &ndash; {quote.author}
                 </Text>
               </Group>
             </Stack>

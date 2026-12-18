@@ -115,6 +115,8 @@ const Endpoint = {
   Version: "version"
 } as const
 
+type Endpoint = (typeof Endpoint)[keyof typeof Endpoint]
+
 /** Maximum number of substances allowed */
 const MAX_SUBSTANCES = 5
 
@@ -187,15 +189,47 @@ const getRandomElement = <T>(arr: readonly T[]): Optional<T> => {
 /** One second, in milliseconds */
 const ONE_SECOND_IN_MS = 1000
 
+/**
+ * Get object values
+ * @summary Works on Record<string, string | number>
+ * @param obj Object
+ * @returns Array of object values
+ */
+const getObjectValues = <T extends string | number>(obj: Record<string, T>): T[] =>
+  Object.values(obj).filter((value: unknown): value is T => typeof value === "string" || typeof value === "number")
+
+/** Determine if object is defined */
+const isDefined = <T>(obj: T): obj is NonNullable<T> => {
+  if (obj === null || obj === undefined) {
+    return false
+  }
+
+  if (typeof obj === "string" || Array.isArray(obj)) {
+    return obj.length > 0
+  }
+
+  if (obj instanceof Map || obj instanceof Set) {
+    return obj.size > 0
+  }
+
+  if (typeof obj === "object") {
+    return Object.keys(obj).length > 0
+  }
+
+  return true // primitives
+}
+
 export {
   currencyFormatter,
   Endpoint,
   FACTOR,
   FetchError,
   getKeyByValue,
+  getObjectValues,
   getRandomElement,
   HttpMethod,
   handleError,
+  isDefined,
   MAX_SUBSTANCES,
   Metric,
   Milestone,

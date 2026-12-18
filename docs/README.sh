@@ -69,7 +69,7 @@ for _env in frontend backend; do
 
     _coverage=0
     if [[ -f tests/coverage/lcov.info ]]; then
-      _coverage=$(bun --bun lcov-total tests/coverage/lcov.info)
+      _coverage=$(bun lcov-total tests/coverage/lcov.info)
     fi
     export _coverage
     echo -e "\n☂️  Coverage: $_coverage%"

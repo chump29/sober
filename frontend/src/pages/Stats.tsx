@@ -34,7 +34,7 @@ import { match, P } from "ts-pattern"
 
 import { Substances } from "../components/Substances.tsx"
 import { calculateSavings, calculateStats, getDiff, TIME } from "../utils/calc.ts"
-import { currencyFormatter, FACTOR, Per, round } from "../utils/index.ts"
+import { currencyFormatter, FACTOR, isDefined, Per, round } from "../utils/index.ts"
 import { type IInterval } from "../utils/interfaces/IInterval.ts"
 import { type ISavings } from "../utils/interfaces/ISavings.ts"
 import {
@@ -556,7 +556,7 @@ export const Stats = ({
   const longestStreak = (): number => {
     const streak = getLongestStreak(selectedSubstance, now)
 
-    const end = streak.endDate ? dayjs(streak.endDate) : now
+    const end = isDefined(streak.endDate) ? dayjs(streak.endDate) : now
 
     const diff = getDiff(streak.startDate, end)
 

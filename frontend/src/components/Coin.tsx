@@ -5,7 +5,7 @@ import { IconCoins, IconX } from "@tabler/icons-react"
 import { Box, Button, Group, Modal, Stack, Text, ThemeIcon, Tooltip } from "@mantine/core"
 
 import { default as pluralize } from "@jarrodek/pluralize"
-import { default as romans } from "romans"
+import { convertNumberToRoman, numeralValidation } from "cr-numeral"
 
 import { type ICoinProps } from "../utils/interfaces/ICoinProps.ts"
 
@@ -81,17 +81,26 @@ const AACoin = ({ numeral }: { numeral: string }): JSX.Element => (
   </Box>
 )
 
-export const Coin = memo(({ close, months, open, isOpened, years }: ICoinProps): JSX.Element => {
-  const { label, value } =
-    Math.trunc(years) > 0
-      ? { label: pluralize("Year", years, true), value: years }
-      : { label: pluralize("Month", months, true), value: months }
+const MAX_YEARS = 3999
 
-  let numeral: string
-  try {
-    numeral = romans.romanize(Math.trunc(value)).toString() // * NOTE: 4,000 years max limit
-  } catch {
-    numeral = ""
+export const Coin = memo(({ close, months, open, isOpened, years }: ICoinProps): JSX.Element => {
+  const m = Math.trunc(months)
+  const y = Math.trunc(years)
+
+  const { label, value } =
+    y > 0 ? { label: pluralize("Year", y, true), value: y } : { label: pluralize("Month", m, true), value: m }
+
+  let numeral = ""
+  if (value > 0 && value <= MAX_YEARS) {
+    const roman = convertNumberToRoman(value)
+
+    if (typeof roman === "string") {
+      const validation = numeralValidation(roman)
+
+      if (typeof validation === "object" && validation.isStrictValid === true) {
+        numeral = roman
+      }
+    }
   }
 
   return (

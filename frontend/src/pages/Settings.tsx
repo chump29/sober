@@ -38,7 +38,7 @@ import { match, P } from "ts-pattern"
 import { Substances } from "../components/Substances.tsx"
 import { env } from "../env.ts"
 import { useUpdateSubstance, useUpdateUser } from "../hooks/mutate.ts"
-import { Endpoint, getKeyByValue, handleError, validate } from "../utils/index.ts"
+import { Endpoint, getKeyByValue, handleError, isDefined, validate } from "../utils/index.ts"
 import { type ISelectOption } from "../utils/interfaces/ISelectOption.ts"
 import { type ISubstance } from "../utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../utils/interfaces/ISubstancesProps.ts"
@@ -121,7 +121,7 @@ export const Settings = ({
   const { isMutating: isUpdatingSubstance, trigger: updateSubstance } = useUpdateSubstance(user)
   const { isMutating: isUpdatingUser, trigger: updateUser } = useUpdateUser(user)
 
-  const { data: currentUser } = useSWR<Nullable<IUser>>(user ? [Endpoint.User, user] : null)
+  const { data: currentUser } = useSWR<Nullable<IUser>>(isDefined(user) ? [Endpoint.User, user] : null)
 
   const isUpdating = isUpdatingSubstance || isUpdatingUser
 
@@ -138,7 +138,7 @@ export const Settings = ({
   const handleUpdateSubstance = async (updates: Partial<ISubstance>, label: string): Promise<void> => {
     const { id } = selectedSubstance
 
-    if (!(user && id) || isUpdating) {
+    if (!isDefined(user) || id === undefined || isUpdating) {
       return
     }
 
@@ -147,7 +147,7 @@ export const Settings = ({
       ...updates
     } satisfies ISubstance)
 
-    if (!data) {
+    if (data === null) {
       const message = `Could not update ${label} for ${selectedSubstance.name}`
 
       showNotification({
@@ -178,7 +178,7 @@ export const Settings = ({
   }
 
   const handleUpdateUser = async (userData: IUpdateUser): Promise<void> => {
-    if (!user || isUpdating) {
+    if (!isDefined(user) || isUpdating) {
       return
     }
 
@@ -186,7 +186,7 @@ export const Settings = ({
 
     const label = userData.avatarType === undefined ? Label.Seed : Label.AvatarType
 
-    if (!data) {
+    if (data === null) {
       const message = `Could not update ${label}`
 
       showNotification({
@@ -422,7 +422,7 @@ export const Settings = ({
                       <Button
                         bg="var(--gradient-primary)"
                         c="var(--text-dark)"
-                        disabled={isUpdating || !currentUser?.avatarSeed}
+                        disabled={isUpdating || !isDefined(currentUser?.avatarSeed)}
                         leftSection={
                           <ThemeIcon bg="var(--bg-aa)" size={24}>
                             <IconCircleLetterX size={12} />

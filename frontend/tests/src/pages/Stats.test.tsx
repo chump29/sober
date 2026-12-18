@@ -17,7 +17,7 @@ import { default as dayjs } from "dayjs"
 
 import { Stats } from "../../../src/pages/Stats.tsx"
 import { TIME } from "../../../src/utils/calc.ts"
-import { currencyFormatter, Per } from "../../../src/utils/index.ts"
+import { currencyFormatter, getObjectValues, Per } from "../../../src/utils/index.ts"
 import { defaultValues, type IDisplayStats } from "../../../src/utils/interfaces/IDisplay.ts"
 import { type ISavings } from "../../../src/utils/interfaces/ISavings.ts"
 import { type IChart } from "../../../src/utils/interfaces/IStats.ts"
@@ -265,7 +265,7 @@ describe("Stats", (): void => {
     expect(screen.getByText("SAVINGS BREAKDOWN")).toBeInTheDocument()
     expect(screen.getByText("Estimated savings based on your selected frequency and amount")).toBeInTheDocument()
 
-    for (const label of Object.values(Per)) {
+    for (const label of getObjectValues(Per)) {
       expect(screen.getByText(label)).toBeInTheDocument()
     }
 
@@ -292,14 +292,14 @@ describe("Stats", (): void => {
 
     const chartProps = getLastChartProps()
 
+    expect(chartProps).toBeDefined()
+    if (chartProps === undefined) {
+      throw new Error("Expected chartProps to be defined")
+    }
+
     expect(chartProps?.data.some((d: IChart): boolean => d.label === "30 Days")).toBe(false)
     expect(chartProps?.data.some((d: IChart): boolean => d.label === "Today (30 Days)")).toBe(true)
     expect(chartProps?.data.some((d: IChart): boolean => d.label === "1 Year From Now")).toBe(true)
-
-    expect(chartProps).toBeDefined()
-    if (!chartProps) {
-      throw new Error("Expected chartProps to be defined")
-    }
 
     const daysOrder = chartProps.data.map((d: IChart): number => d.days)
     expect(daysOrder).toStrictEqual([...daysOrder].sort((a: number, b: number): number => a - b))

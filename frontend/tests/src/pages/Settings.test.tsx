@@ -15,7 +15,7 @@ import { default as fetchMock } from "jest-fetch-mock"
 import { type Cache, SWRConfig, unstable_serialize } from "swr"
 import { match, P } from "ts-pattern"
 
-import { Endpoint, getKeyByValue, HttpMethod, validate } from "../../../src/utils/index.ts"
+import { Endpoint, getKeyByValue, HttpMethod, isDefined, validate } from "../../../src/utils/index.ts"
 import { defaultSubstance, type ISubstance, SubstanceSchema } from "../../../src/utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../../../src/utils/interfaces/ISubstancesProps.ts"
 import { AvatarType, CostType, type IUser, StatsType, UserSchema } from "../../../src/utils/schemas.ts"
@@ -77,7 +77,7 @@ const renderSettings = async (overrides: Partial<ISubstancesProps> = {}): Promis
   }
 
   const cache: Cache = new Map()
-  if (props.user && userProfile) {
+  if (isDefined(props.user) && isDefined(userProfile)) {
     cache.set(unstable_serialize([Endpoint.User, props.user]), { data: userProfile })
   }
 

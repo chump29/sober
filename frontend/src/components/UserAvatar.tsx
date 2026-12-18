@@ -9,7 +9,7 @@ import { colord, extend } from "colord"
 import { default as a11yPlugin } from "colord/plugins/a11y"
 import { default as mixPlugin } from "colord/plugins/mix"
 
-import { handleError } from "../utils/index.ts"
+import { handleError, isDefined } from "../utils/index.ts"
 import { type IUserAvatarProps } from "../utils/interfaces/IUserAvatarProps.ts"
 import { getAllColors } from "../utils/palette.ts"
 import { AvatarType } from "../utils/schemas.ts"
@@ -50,7 +50,7 @@ interface IAvatarState {
 const getTextColor = (svg: string): string => {
   const raw = RE_FIRST_COLOR.exec(svg)?.groups?.["color"]
 
-  if (!raw) {
+  if (!isDefined(raw)) {
     return FALLBACK_COLOR
   }
 
@@ -74,7 +74,7 @@ export const UserAvatar = ({ name, seed, type, ...others }: IUserAvatarProps): J
 
   const cachedStyle = hasType ? cache.get(type) : undefined
 
-  if (hasType && !cachedStyle) {
+  if (hasType && cachedStyle === undefined) {
     const existing = pending.get(type)
 
     if (existing === undefined) {
@@ -105,7 +105,7 @@ export const UserAvatar = ({ name, seed, type, ...others }: IUserAvatarProps): J
   const userSeed = seed ?? cleanName
 
   const { color, src } = useMemo((): IAvatarState => {
-    if (!activeStyle) {
+    if (activeStyle === null) {
       return { color: FALLBACK_COLOR, src: null }
     }
 
@@ -124,7 +124,7 @@ export const UserAvatar = ({ name, seed, type, ...others }: IUserAvatarProps): J
 
   return (
     <Box display="inline-block" h={36} pos="relative" w={36}>
-      <Avatar alt={cleanName || "User"} size={36} src={src} {...others} />
+      <Avatar alt={isDefined(cleanName) ? cleanName : "User"} size={36} src={src} {...others} />
       <Text
         aria-hidden="true"
         c={color}
@@ -135,7 +135,7 @@ export const UserAvatar = ({ name, seed, type, ...others }: IUserAvatarProps): J
         lh={1}
         pos="absolute"
         style={textStyle}>
-        {cleanName.charAt(0).toUpperCase() || "?"}
+        {isDefined(cleanName) ? cleanName.charAt(0).toUpperCase() : "?"}
       </Text>
     </Box>
   )

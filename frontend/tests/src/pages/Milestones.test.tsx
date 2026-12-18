@@ -14,7 +14,7 @@ import { default as dayjs } from "dayjs"
 
 import { Milestones } from "../../../src/pages/Milestones.tsx"
 import { TIME } from "../../../src/utils/calc.ts"
-import { FACTOR, Milestone } from "../../../src/utils/index.ts"
+import { FACTOR, getObjectValues, Milestone } from "../../../src/utils/index.ts"
 import { getStartDate, type ISubstance } from "../../../src/utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../../../src/utils/interfaces/ISubstancesProps.ts"
 import { DATETIME_FORMAT, DATETIME_FORMAT_MILESTONE, DATETIME_FORMAT_SHORT } from "../../../src/utils/schemas.ts"
@@ -75,7 +75,7 @@ describe("Milestones", (): void => {
   test("displays milestones", (): void => {
     renderMilestones()
 
-    for (const m of Object.values(Milestone)) {
+    for (const m of getObjectValues(Milestone)) {
       expect(screen.getByText(m)).toBeInTheDocument()
     }
   })

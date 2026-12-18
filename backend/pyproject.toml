@@ -24,7 +24,7 @@ dependencies = [
     "cachetools>=8.0.5",
     "email-validator>=2.4.0",
     "fastapi-guard>=8.1.2",
-    "fastapi[standard-no-fastapi-cloud-cli]>=0.168.1",
+    "fastapi[standard-no-fastapi-cloud-cli]>=0.168.3",
     "loadfig>=0.1.1",
     "mjml>=0.12.0",
     "nh3>=0.3.8",
@@ -38,7 +38,7 @@ dependencies = [
     "semver>=3.2.2",
     "uvicorn>=0.58.0",
     "venvalid>=0.3.0",
-    "whenever>=0.11.0",
+    "whenever>=0.11.1",
 ]
 description = "Sobriety tracker (Backend)"
 keywords = ["sober", "sobriety", "tracker"]
@@ -54,11 +54,11 @@ GitHub = "https://github.com/chump29/sober"
 dev = [
     "behave>=1.3.3",
     "coverage>=7.18.0",
-    "mimesis>=22.2.0",
+    "mimesis>=23.0.0",
     "pre-commit>=4.7.0",
-    "ty>=1.4.0",
-    "types-behave>=1.3.0.20261205",
-    "types-peewee>=4.5.3.20261216",
+    "ty>=1.5.0",
+    "types-behave>=1.3.0.20261217",
+    "types-peewee>=4.5.3.20261217",
 ]
 
 [tool.bandit]
@@ -170,7 +170,7 @@ extra-paths = ["."]
 
 [tool.uv]
 python-downloads = "manual"
-required-version = ">=0.13.17"
+required-version = ">=0.14.0"
 
 [tool.uv.build-backend]
 module-root = ""

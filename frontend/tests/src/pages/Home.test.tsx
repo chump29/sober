@@ -17,7 +17,7 @@ import { type Cache, SWRConfig } from "swr"
 import { match, P } from "ts-pattern"
 
 import { Home } from "../../../src/pages/Home.tsx"
-import { Endpoint, HttpMethod, Metric, validate } from "../../../src/utils/index.ts"
+import { Endpoint, getObjectValues, HttpMethod, isDefined, Metric, validate } from "../../../src/utils/index.ts"
 import { type ICost } from "../../../src/utils/interfaces/ICost.ts"
 import { defaultValues, type IDisplayStats } from "../../../src/utils/interfaces/IDisplay.ts"
 import { getStartDate, type ISubstance, SubstanceSchema } from "../../../src/utils/interfaces/ISubstance.ts"
@@ -79,7 +79,7 @@ const DateTimePicker = ({
 }: IDateTimePickerMockProps): JSX.Element => (
   <div data-testid="date-time-picker">
     <button disabled={disabled} type="button">
-      {value ? dayjs(value).format(DATETIME_FORMAT) : ""}
+      {isDefined(value) ? dayjs(value).format(DATETIME_FORMAT) : ""}
     </button>
     <button
       onClick={(): void => {
@@ -258,7 +258,7 @@ describe("Home", (): void => {
 
     expect(screen.getByText("SOBER SINCE")).toBeInTheDocument()
 
-    for (const m of Object.values(Metric)) {
+    for (const m of getObjectValues(Metric)) {
       expect(screen.getByText(m.toUpperCase())).toBeInTheDocument()
     }
   })

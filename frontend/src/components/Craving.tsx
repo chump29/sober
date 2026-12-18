@@ -114,7 +114,7 @@ const useAmbientAudio = (src: string, isOpened: boolean, isPlaying: boolean, vol
     if (!isOpened) {
       audio?.pause()
 
-      if (audio) {
+      if (audio !== null) {
         audio.volume = 0
 
         audio.currentTime = 0
@@ -123,7 +123,7 @@ const useAmbientAudio = (src: string, isOpened: boolean, isPlaying: boolean, vol
       return
     }
 
-    if (audio) {
+    if (audio !== null) {
       audio.currentTime = 0
     }
   }, [isOpened])
@@ -131,7 +131,7 @@ const useAmbientAudio = (src: string, isOpened: boolean, isPlaying: boolean, vol
   useEffect((): Optional<() => void> => {
     const audio = audioRef.current
 
-    if (!(audio && isOpened)) {
+    if (audio === null || !isOpened) {
       return
     }
 
@@ -183,7 +183,7 @@ const useAmbientAudio = (src: string, isOpened: boolean, isPlaying: boolean, vol
   useEffect((): void => {
     const audio = audioRef.current
 
-    if (audio && isPlaying && frameRef.current === null) {
+    if (audio !== null && isPlaying && frameRef.current === null) {
       audio.volume = clampVolume(volume)
     }
   }, [isPlaying, volume])

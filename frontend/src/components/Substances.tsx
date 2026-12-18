@@ -36,7 +36,7 @@ import { titleCase } from "title-case"
 
 import { env } from "../env.ts"
 import { useAddSubstance, useDeleteSubstance, useUpdateSubstance } from "../hooks/mutate.ts"
-import { handleError, MAX_SUBSTANCES } from "../utils/index.ts"
+import { handleError, isDefined, MAX_SUBSTANCES } from "../utils/index.ts"
 import { defaultSubstance, type ISubstance } from "../utils/interfaces/ISubstance.ts"
 import { type ISubstancesProps } from "../utils/interfaces/ISubstancesProps.ts"
 import { DATETIME_FORMAT, MAX_LEN_STR } from "../utils/schemas.ts"
@@ -101,7 +101,7 @@ export const Substances = ({
   const canAddSubstance = (): boolean => allSubstances !== undefined && allSubstances.length < MAX_SUBSTANCES
 
   const hasAddedSubstance = async (substanceName: string): Promise<boolean> => {
-    if (!user) {
+    if (!isDefined(user)) {
       return false
     }
 
@@ -113,7 +113,7 @@ export const Substances = ({
       streaks: [{ startDate: dayjs().format(DATETIME_FORMAT) }]
     } satisfies ISubstance)
 
-    if (!data) {
+    if (data === null) {
       const message = `Could not add substance: ${name}`
 
       showNotification({
@@ -158,7 +158,7 @@ export const Substances = ({
       allSubstances?.some(
         (s: ISubstance): boolean =>
           (!isRenaming || s.id !== selectedSubstance?.id) && s.name.toLowerCase() === name.toLowerCase()
-      )
+      ) === true
     ) {
       substanceNameField.setError("Substance already added")
 
@@ -169,7 +169,7 @@ export const Substances = ({
   }
 
   const doRename = async (name: string): Promise<void> => {
-    if (!(user && selectedSubstance)) {
+    if (!isDefined(user)) {
       return
     }
 
@@ -188,7 +188,7 @@ export const Substances = ({
       name
     } satisfies ISubstance)
 
-    if (!data) {
+    if (data === null) {
       const message = `Could not rename ${oldName}`
 
       showNotification({
@@ -238,7 +238,7 @@ export const Substances = ({
         return
       }
 
-      if (!allSubstances) {
+      if (allSubstances === undefined) {
         return
       }
 
@@ -270,7 +270,7 @@ export const Substances = ({
   }
 
   const handleRemove = async (): Promise<void> => {
-    if (isRemoving || !(user && selectedSubstance)) {
+    if (isRemoving || !isDefined(user)) {
       return
     }
 
@@ -280,14 +280,13 @@ export const Substances = ({
 
     const { id, name } = selectedSubstance
 
-    // handles falsy values
-    if (!id) {
+    if (id === undefined || id === 0) {
       return
     }
 
     const deletedId = await remove(id)
 
-    if (!deletedId) {
+    if (deletedId === null) {
       const message = `Could not remove ${name}`
 
       showNotification({
@@ -323,7 +322,7 @@ export const Substances = ({
 
   const handleChange = (name: string): void => {
     const substance = allSubstances?.find((s: ISubstance): boolean => s.name === name)
-    if (!substance) {
+    if (substance === undefined) {
       return
     }
 
@@ -351,7 +350,7 @@ export const Substances = ({
   }
 
   const handleRename = (): void => {
-    if (!(isHome && selectedSubstance.name)) {
+    if (!(isHome && isDefined(selectedSubstance.name))) {
       return
     }
 
@@ -403,7 +402,7 @@ export const Substances = ({
               <Button
                 bg="var(--gradient-add)"
                 c="var(--text-dark)"
-                disabled={isSubmitting || !substanceNameField.getValue().trim()}
+                disabled={isSubmitting || !isDefined(substanceNameField.getValue().trim())}
                 leftSection={isRenaming ? <IconPencil size={20} /> : <IconPlus size={20} />}
                 loading={isSubmitting}
                 onClick={handleAdd}>
@@ -481,7 +480,7 @@ export const Substances = ({
                 <Tooltip label="Remove">
                   <Button
                     color="var(--accent-red)"
-                    disabled={!(allSubstances?.length && selectedSubstance) || isRemoving || isSubmitting}
+                    disabled={!isDefined(allSubstances) || isRemoving || isSubmitting}
                     leftSection={<IconMinus size={20} />}
                     onClick={openRemove}
                     size="xs"

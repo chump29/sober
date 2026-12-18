@@ -60,14 +60,14 @@ describe("Coin", (): void => {
   const SIX_MONTHS = 6
   const ONE_YEAR = 1
   const LONGEST = 3888
-  const ERROR = 4000
+  const INVALID = 4000
 
   test.each<[string, number, number, string, string]>([
     ["one month", ONE_MONTH, 0, "1 Month", "I"],
     ["six months", SIX_MONTHS, 0, "6 Months", "VI"],
     ["one year", 0, ONE_YEAR, "1 Year", "I"],
     ["longest", 0, LONGEST, "3,888 Years", "MMMDCCCLXXXVIII"],
-    ["invalid (> 3999)", 0, ERROR, "4,000 Years", ""]
+    ["invalid (> 3999)", 0, INVALID, "4,000 Years", ""]
   ])(
     "displays coin for %s",
     // biome-ignore lint/complexity/useMaxParams: using five parameters
