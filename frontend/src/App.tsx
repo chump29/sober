@@ -88,31 +88,24 @@ import { type SharedProps } from "./types/shared.ts"
 import { defaultSubstance, type SubstanceDisplay } from "./types/substances.ts"
 import { getMilestones } from "./utils/calc.ts"
 import { useDisplayStoreActions, useSelectedSubstance } from "./utils/displayStore.ts"
-import {
-  Endpoint,
-  getStartDate,
-  HttpMethod,
-  handleError,
-  isDefined,
-  Mode,
-  ONE_SECOND_IN_MS,
-  Page,
-  validate
-} from "./utils/index.ts"
+import { getStartDate, handleError, isDefined, Mode, Page, validate } from "./utils/index.ts"
 import { getAllColors } from "./utils/palette.ts"
 import {
   AvatarType,
   BooleanSchema,
   DATETIME_FORMAT_MILESTONE,
   EmailSchema,
+  Endpoint,
   type FetchClientSettings,
   type Forgot,
+  HttpMethod,
   JWTSchema,
   type Login,
   MAX_LEN_EMAIL,
   MAX_LEN_STR,
   MIN_LEN_STR,
   NameSchema,
+  ONE_SECOND_IN_MS,
   OTP_LEN,
   OTPSchema,
   PassSchema,

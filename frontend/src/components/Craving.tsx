@@ -12,7 +12,7 @@ import { type NonEmptyArray, type Nullable, type Optional } from "@postfmly/type
 import { default as dayjs } from "dayjs"
 
 import { type ModalProps } from "../types/ui.ts"
-import { ONE_SECOND_IN_MS } from "../utils/index.ts"
+import { ONE_SECOND_IN_MS } from "../utils/schemas.ts"
 
 /*
  * McAllister, M. J., Martaindale, M. H., Sutton, N., & Andersen, J. P. (2026).

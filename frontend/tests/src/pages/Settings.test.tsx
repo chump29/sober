@@ -17,10 +17,12 @@ import { match, P } from "ts-pattern"
 
 import { type SharedProps } from "../../../src/types/shared.ts"
 import { defaultSubstance } from "../../../src/types/substances.ts"
-import { Endpoint, getKeyByValue, HttpMethod, isDefined, validate } from "../../../src/utils/index.ts"
+import { getKeyByValue, isDefined, validate } from "../../../src/utils/index.ts"
 import {
   AvatarType,
   CostType,
+  Endpoint,
+  HttpMethod,
   StatsType,
   type Substance,
   SubstanceSchema,

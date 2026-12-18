@@ -64,16 +64,6 @@ const validate = <S extends GenericSchema>(o: unknown, s: S): Nullable<InferOutp
 const getKeyByValue = <T extends Record<string, number>>(obj: T, value: number): string =>
   Object.keys(obj).find((key: string): boolean => obj[key] === value) ?? ""
 
-/** {@link https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods HTTP request methods} */
-const HttpMethod = {
-  DELETE: "DELETE",
-  GET: "GET",
-  HEAD: "HEAD",
-  PATCH: "PATCH",
-  POST: "POST",
-  PUT: "PUT"
-} as const
-
 /** Percentage multiplier (0-100) */
 const FACTOR = 100
 
@@ -99,26 +89,6 @@ const Page = {
 } as const
 
 type Page = ValueOf<typeof Page>
-
-/** Endpoints */
-const Endpoint = {
-  AddSubstance: "substances/add",
-  DeleteSubstance: "substances/delete",
-  Evict: "user/evict",
-  Forgot: "auth/forgot",
-  Login: "auth/login",
-  Register: "auth/register",
-  Reset: "auth/reset",
-  ResetSubstance: "substances/reset",
-  Substances: "substances",
-  UpdateStreak: "substances/update/{id}/streak",
-  UpdateSubstance: "substances/update",
-  UpdateUser: "user/update",
-  User: "user",
-  Version: "version"
-} as const
-
-type Endpoint = ValueOf<typeof Endpoint>
 
 /** Maximum number of substances allowed */
 const MAX_SUBSTANCES = 5
@@ -189,18 +159,6 @@ const getRandomElement = <T>(arr: readonly T[]): Optional<T> => {
   return arr[Math.floor(Math.random() * arr.length)]
 }
 
-/** One second, in milliseconds */
-const ONE_SECOND_IN_MS = 1000
-
-/**
- * Get object values
- * @remarks Works on Record<string, string | number>
- * @param obj Object
- * @returns Array of object values
- */
-const getObjectValues = <T extends string | number>(obj: Record<string, T>): T[] =>
-  Object.values(obj).filter((value: unknown): value is T => typeof value === "string" || typeof value === "number")
-
 /** Determine if object is defined */
 const isDefined = <T>(obj: T): obj is NonNullable<T> => {
   if (obj === null || obj === undefined) {
@@ -233,22 +191,18 @@ const getLongestStreak = (substance: Substance, now: Dayjs = dayjs()): Streak =>
 
 export {
   currencyFormatter,
-  Endpoint,
   FACTOR,
   FetchError,
   getKeyByValue,
   getLongestStreak,
-  getObjectValues,
   getRandomElement,
   getStartDate,
-  HttpMethod,
   handleError,
   isDefined,
   MAX_SUBSTANCES,
   MetricUnit,
   Milestone,
   Mode,
-  ONE_SECOND_IN_MS,
   Page,
   Per,
   round,

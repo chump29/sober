@@ -37,8 +37,6 @@ import {
   union
 } from "valibot"
 
-import { Endpoint, getObjectValues, HttpMethod, ONE_SECOND_IN_MS } from "./index.ts"
-
 /**
  * Validate string
  * @remarks Non-empty string
@@ -116,6 +114,9 @@ const DATETIME_MANTINE = "YYYY-MM-DD HH:mm:ss"
 
 const MAX_TIMEOUT = ms("2m")
 
+/** One second, in milliseconds */
+const ONE_SECOND_IN_MS = 1000
+
 /**
  * Validate API timeout
  * @remarks Integer, min value = {@link ONE_SECOND_IN_MS}, max value = {@link MAX_TIMEOUT}, in ms
@@ -181,6 +182,16 @@ type EmailSchema = typeof EmailSchema
  */
 const IdSchema = optional(pipe(number(), integer(), gtValue(0)))
 
+/** {@link https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods HTTP request methods} */
+const HttpMethod = {
+  DELETE: "DELETE",
+  GET: "GET",
+  HEAD: "HEAD",
+  PATCH: "PATCH",
+  POST: "POST",
+  PUT: "PUT"
+} as const
+
 /**
  * Validate HTTP method
  * @remarks Valid HTTP method
@@ -201,6 +212,35 @@ type CostType = ValueOf<typeof CostType>
 const CostTypeSchema = enum_(CostType)
 
 type CostTypeSchema = typeof CostTypeSchema
+
+/**
+ * Get object values
+ * @remarks Works on Record<string, string | number>
+ * @param obj Object
+ * @returns Array of object values
+ */
+const getObjectValues = <T extends string | number>(obj: Record<string, T>): T[] =>
+  Object.values(obj).filter((value: unknown): value is T => typeof value === "string" || typeof value === "number")
+
+/** Endpoints */
+const Endpoint = {
+  AddSubstance: "substances/add",
+  DeleteSubstance: "substances/delete",
+  Evict: "user/evict",
+  Forgot: "auth/forgot",
+  Login: "auth/login",
+  Register: "auth/register",
+  Reset: "auth/reset",
+  ResetSubstance: "substances/reset",
+  Substances: "substances",
+  UpdateStreak: "substances/update/{id}/streak",
+  UpdateSubstance: "substances/update",
+  UpdateUser: "user/update",
+  User: "user",
+  Version: "version"
+} as const
+
+type Endpoint = ValueOf<typeof Endpoint>
 
 type DynamicEndpoint<
   TPath extends string,
@@ -425,15 +465,19 @@ export {
   DATETIME_MANTINE,
   DateTimeSchema,
   EmailSchema,
+  Endpoint,
   type FetchClientSettings,
   FetchClientSettingsSchema,
   type Forgot,
+  getObjectValues,
+  HttpMethod,
   JWTSchema,
   type Login,
   MAX_LEN_EMAIL,
   MAX_LEN_STR,
   MIN_LEN_STR,
   NameSchema,
+  ONE_SECOND_IN_MS,
   OTP_LEN,
   OTPSchema,
   PassSchema,

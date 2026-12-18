@@ -40,12 +40,13 @@ import { env } from "../env.ts"
 import { useUpdateSubstance, useUpdateUser } from "../hooks/mutate.ts"
 import { type SharedProps } from "../types/shared.ts"
 import { type SelectOption } from "../types/ui.ts"
-import { Endpoint, getKeyByValue, handleError, isDefined, validate } from "../utils/index.ts"
+import { getKeyByValue, handleError, isDefined, validate } from "../utils/index.ts"
 import {
   AvatarType,
   AvatarTypeSchema,
   CostType,
   CostTypeSchema,
+  Endpoint,
   StatsType,
   StatsTypeSchema,
   type Substance,

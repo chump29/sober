@@ -23,10 +23,12 @@ import {
   useUpdateUser
 } from "../../../src/hooks/mutate.ts"
 import { fetchClient } from "../../../src/services/fetchClient.ts"
-import { Endpoint, HttpMethod, validate } from "../../../src/utils/index.ts"
+import { validate } from "../../../src/utils/index.ts"
 import {
   DATETIME_FORMAT,
+  Endpoint,
   type FetchClientSettings,
+  HttpMethod,
   type Substance,
   SubstanceSchema,
   type User,

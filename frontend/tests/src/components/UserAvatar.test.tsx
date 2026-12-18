@@ -12,8 +12,7 @@ import { colord, extend } from "colord"
 import { default as mixPlugin } from "colord/plugins/mix"
 
 import { type UserAvatarProps } from "../../../src/types/shared.ts"
-import { getObjectValues } from "../../../src/utils/index.ts"
-import { AvatarType } from "../../../src/utils/schemas.ts"
+import { AvatarType, getObjectValues } from "../../../src/utils/schemas.ts"
 
 extend([mixPlugin])
 

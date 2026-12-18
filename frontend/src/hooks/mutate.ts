@@ -3,10 +3,12 @@ import { type Nullable, type Nullish, type Optional } from "@postfmly/types"
 import { type SWRMutationResponse, default as useSWRMutation } from "swr/mutation"
 
 import { fetchClient } from "../services/fetchClient.ts"
-import { Endpoint, HttpMethod, isDefined } from "../utils/index.ts"
+import { isDefined } from "../utils/index.ts"
 import {
   BooleanSchema,
+  Endpoint,
   type FetchClientSettings,
+  HttpMethod,
   resolveEndpoint,
   type Substance,
   SubstanceSchema,

@@ -19,10 +19,12 @@ import { match, P } from "ts-pattern"
 import { type UserAvatarProps } from "../../src/types/shared.ts"
 import { type ModalProps } from "../../src/types/ui.ts"
 import { type DisplayActions } from "../../src/utils/displayStore.ts"
-import { Endpoint, getStartDate, HttpMethod, handleError, Page, validate } from "../../src/utils/index.ts"
+import { getStartDate, handleError, Page, validate } from "../../src/utils/index.ts"
 import {
   AvatarType,
   DATETIME_FORMAT,
+  Endpoint,
+  HttpMethod,
   MAX_LEN_EMAIL,
   MAX_LEN_STR,
   OTP_LEN,

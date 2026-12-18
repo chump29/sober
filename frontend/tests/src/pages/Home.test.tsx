@@ -20,19 +20,14 @@ import { Home } from "../../../src/pages/Home.tsx"
 import { type Cost } from "../../../src/types/metrics.ts"
 import { type SharedProps } from "../../../src/types/shared.ts"
 import { type DisplayStats, defaultValues } from "../../../src/utils/displayStore.ts"
-import {
-  Endpoint,
-  getObjectValues,
-  getStartDate,
-  HttpMethod,
-  isDefined,
-  MetricUnit,
-  validate
-} from "../../../src/utils/index.ts"
+import { getStartDate, isDefined, MetricUnit, validate } from "../../../src/utils/index.ts"
 import {
   DATETIME_FORMAT,
   DATETIME_MANTINE,
   DateTimeSchema,
+  Endpoint,
+  getObjectValues,
+  HttpMethod,
   StatsType,
   type Substance,
   SubstanceSchema,

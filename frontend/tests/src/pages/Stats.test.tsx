@@ -20,11 +20,12 @@ import { type Chart, type Savings } from "../../../src/types/metrics.ts"
 import { type SharedProps } from "../../../src/types/shared.ts"
 import { TIME } from "../../../src/utils/calc.ts"
 import { type DisplayStats, defaultValues } from "../../../src/utils/displayStore.ts"
-import { currencyFormatter, getObjectValues, getStartDate, Per } from "../../../src/utils/index.ts"
+import { currencyFormatter, getStartDate, Per } from "../../../src/utils/index.ts"
 import {
   CostType,
   DATETIME_FORMAT,
   DATETIME_FORMAT_SHORT,
+  getObjectValues,
   StatsType,
   type Substance
 } from "../../../src/utils/schemas.ts"

@@ -15,11 +15,12 @@ import { default as dayjs } from "dayjs"
 import { Milestones } from "../../../src/pages/Milestones.tsx"
 import { type SharedProps } from "../../../src/types/shared.ts"
 import { TIME } from "../../../src/utils/calc.ts"
-import { FACTOR, getObjectValues, getStartDate, Milestone } from "../../../src/utils/index.ts"
+import { FACTOR, getStartDate, Milestone } from "../../../src/utils/index.ts"
 import {
   DATETIME_FORMAT,
   DATETIME_FORMAT_MILESTONE,
   DATETIME_FORMAT_SHORT,
+  getObjectValues,
   type Substance
 } from "../../../src/utils/schemas.ts"
 import { getSubstance, toDisplay } from "../utils/helpers.ts"

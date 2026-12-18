@@ -13,8 +13,8 @@ import { match, P } from "ts-pattern"
 import { Substances } from "../../../src/components/Substances.tsx"
 import { type SharedProps } from "../../../src/types/shared.ts"
 import { defaultSubstance, type SubstanceDisplay } from "../../../src/types/substances.ts"
-import { Endpoint, HttpMethod, MAX_SUBSTANCES, validate } from "../../../src/utils/index.ts"
-import { type Substance, SubstanceSchema } from "../../../src/utils/schemas.ts"
+import { MAX_SUBSTANCES, validate } from "../../../src/utils/index.ts"
+import { Endpoint, HttpMethod, type Substance, SubstanceSchema } from "../../../src/utils/schemas.ts"
 import { getSubstance, HttpStatus, toDisplay } from "../utils/helpers.ts"
 
 let substance = getSubstance()
