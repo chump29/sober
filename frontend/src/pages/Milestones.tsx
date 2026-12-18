@@ -14,15 +14,14 @@ import { Box, Group, Paper, Progress, SimpleGrid, Stack, Text, ThemeIcon, Title 
 import { default as dayjs } from "dayjs"
 
 import { Substances } from "../components/Substances.tsx"
+import { type Milestone } from "../types/metrics.ts"
+import { type SharedProps } from "../types/shared.ts"
 import { getMilestones } from "../utils/calc.ts"
 import { useMinutes } from "../utils/displayStore.ts"
-import { FACTOR } from "../utils/index.ts"
-import { type IMilestone } from "../utils/interfaces/IMilestone.ts"
-import { getStartDate } from "../utils/interfaces/ISubstance.ts"
-import { type ISubstancesProps } from "../utils/interfaces/ISubstancesProps.ts"
+import { FACTOR, getStartDate } from "../utils/index.ts"
 import { DATETIME_FORMAT_MILESTONE, DATETIME_FORMAT_SHORT } from "../utils/schemas.ts"
 
-const MilestoneItem = ({ completed, label, targetDate }: IMilestone): JSX.Element => {
+const MilestoneItem = ({ completed, label, targetDate }: Milestone): JSX.Element => {
   const Icon = completed ? IconLockOpen2 : IconLock
 
   return (
@@ -62,13 +61,13 @@ const MilestoneItem = ({ completed, label, targetDate }: IMilestone): JSX.Elemen
   )
 }
 
-export const Milestones = ({
+const Milestones = ({
   allSubstances,
   selectedSubstance,
   setSelectedSubstance,
   substances,
   user
-}: ISubstancesProps): JSX.Element => {
+}: SharedProps): JSX.Element => {
   useMinutes() // trigger render every minute
 
   const now = dayjs()
@@ -77,7 +76,7 @@ export const Milestones = ({
 
   const milestones = getMilestones(startDate, now)
 
-  const completed = milestones.filter((milestone: IMilestone): boolean => milestone.completed).length
+  const completed = milestones.filter((milestone: Milestone): boolean => milestone.completed).length
 
   const percentage = Math.trunc((completed / milestones.length) * FACTOR)
 
@@ -134,7 +133,7 @@ export const Milestones = ({
       </Paper>
       <SimpleGrid cols={{ base: 1, lg: 3, sm: 2 }} spacing="md">
         {milestones.map(
-          (milestone: IMilestone): JSX.Element => (
+          (milestone: Milestone): JSX.Element => (
             <MilestoneItem key={milestone.label} {...milestone} />
           )
         )}
@@ -142,3 +141,5 @@ export const Milestones = ({
     </Stack>
   )
 }
+
+export { Milestones }

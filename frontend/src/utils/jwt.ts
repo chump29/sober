@@ -4,11 +4,11 @@ import { isDefined } from "./index.ts"
 
 /**
  * Get request headers
- * @summary Includes Bearer JWT when authenticated
+ * @remarks Includes Bearer JWT when authenticated
  * @param token JWT token
  * @returns Request {@link https://developer.mozilla.org/en-US/docs/Web/API/Headers headers}
  */
-export const getHeaders = (token: Optional<string>): Headers => {
+const getHeaders = (token: Optional<string>): Headers => {
   const t = token?.trim()
 
   return new Headers({
@@ -16,3 +16,5 @@ export const getHeaders = (token: Optional<string>): Headers => {
     "Content-Type": "application/json"
   } satisfies HeadersInit)
 }
+
+export { getHeaders }

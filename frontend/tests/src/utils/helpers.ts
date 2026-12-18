@@ -2,13 +2,12 @@ import { fakerEN_US as fake } from "@faker-js/faker"
 import { default as dayjs } from "dayjs"
 import { titleCase } from "title-case"
 
-import { type IStreak, type ISubstance } from "../../../src/utils/interfaces/ISubstance.ts"
-import { type ISubstanceDisplay } from "../../../src/utils/interfaces/ISubstanceDisplay.ts"
-import { CostType, DATETIME_FORMAT, StatsType } from "../../../src/utils/schemas.ts"
+import { type SubstanceDisplay } from "../../../src/types/substances.ts"
+import { CostType, DATETIME_FORMAT, StatsType, type Streak, type Substance } from "../../../src/utils/schemas.ts"
 
 let nextId = 1
 
-type Streaks = [IStreak, IStreak]
+type Streaks = [Streak, Streak]
 
 const getStreaks = (): Streaks => {
   const activeStart = fake.date.past({ years: 1 })
@@ -27,7 +26,7 @@ const getStreaks = (): Streaks => {
   ] satisfies Streaks
 }
 
-export const getSubstance = (options: Partial<ISubstance> = {}): ISubstance => ({
+const getSubstance = (options: Partial<Substance> = {}): Substance => ({
   cost: options.cost ?? Number(fake.commerce.price()),
   costType: options.costType ?? fake.helpers.enumValue(CostType),
   id: options.id ?? nextId++,
@@ -40,17 +39,19 @@ export const getSubstance = (options: Partial<ISubstance> = {}): ISubstance => (
   streaks: options.streaks ?? getStreaks()
 })
 
-export const toDisplay = (substance: ISubstance): ISubstanceDisplay => ({
+const toDisplay = (substance: Substance): SubstanceDisplay => ({
   cost: substance.cost,
   id: substance.id ?? 0,
   label: substance.name,
   value: substance.name
 })
 
-export const HttpStatus = {
+const HttpStatus = {
   CREATED: 201,
   IM_A_TEAPOT: 418,
   INTERNAL_SERVER_ERROR: 500,
   NOT_FOUND: 404,
   OK: 200
 } as const
+
+export { getSubstance, HttpStatus, toDisplay }

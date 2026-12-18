@@ -8,9 +8,9 @@ import { render, screen } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event"
 
 import { Support } from "../../../src/components/Support.tsx"
-import { type IModalProps } from "../../../src/utils/interfaces/IModalProps.ts"
+import { type ModalProps } from "../../../src/types/ui.ts"
 
-const renderSupport = (overrides: Partial<IModalProps> = {}): { closeSupport: ReturnType<typeof mock> } => {
+const renderSupport = (overrides: Partial<ModalProps> = {}): { closeSupport: ReturnType<typeof mock> } => {
   const closeSupport = mock((): void => undefined)
 
   render(<Support close={closeSupport} isOpened={true} {...overrides} />, {

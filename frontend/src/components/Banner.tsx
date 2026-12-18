@@ -7,7 +7,6 @@ import { type Nullable } from "@postfmly/types"
 import { MeshGradient } from "@mesh-gradient/react"
 
 import { Page } from "../utils/index.ts"
-import { type IBannerProps } from "../utils/interfaces/IBannerProps.ts"
 import { getRandomColor } from "../utils/palette.ts"
 
 const quotes: Readonly<Record<Page, readonly [string, string]>> = {
@@ -35,13 +34,13 @@ const getFourColors = (): FourColors => {
   return [c1, c2, c3, c4]
 }
 
-interface IOptions {
+interface Options {
   colors: FourColors
 }
 
-let cachedOptions: Nullable<IOptions> = null
+let cachedOptions: Nullable<Options> = null
 
-const getOptions = (): IOptions => {
+const getOptions = (): Options => {
   cachedOptions ??= { colors: getFourColors() }
 
   return cachedOptions
@@ -62,10 +61,14 @@ const boxStyle: CSSProperties = {
   zIndex: 1
 }
 
-export const Banner = ({ page }: IBannerProps): JSX.Element => {
+interface BannerProps {
+  page: Page
+}
+
+const Banner = ({ page }: BannerProps): JSX.Element => {
   const [title, subtitle] = quotes[page] ?? quotes[Page.Home]
 
-  const options = useMemo((): IOptions => getOptions(), [])
+  const options = useMemo((): Options => getOptions(), [])
 
   return (
     <Paper
@@ -91,3 +94,5 @@ export const Banner = ({ page }: IBannerProps): JSX.Element => {
     </Paper>
   )
 }
+
+export { Banner }

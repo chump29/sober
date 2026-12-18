@@ -4,19 +4,23 @@ import { type Dayjs, default as dayjs } from "dayjs"
 import { dequal as equal } from "dequal"
 import { create } from "zustand"
 
+import { type Cost } from "../types/metrics.ts"
+import { defaultSubstance } from "../types/substances.ts"
 import { calculateSavings, calculateStats } from "./calc.ts"
-import { getKeyByValue, isDefined, round } from "./index.ts"
-import { type ICost } from "./interfaces/ICost.ts"
-import { defaultValues, type IDisplay, type IDisplayActions } from "./interfaces/IDisplay.ts"
-import { defaultSubstance, getStartDate, type ISubstance } from "./interfaces/ISubstance.ts"
-import { CostType } from "./schemas.ts"
+import { getKeyByValue, getStartDate, isDefined, round } from "./index.ts"
+import { CostType, type Substance } from "./schemas.ts"
 
-const getCost = (substance: ISubstance, date: string, now: Dayjs): Nullable<ICost> => {
+const getCost = (substance: Substance, date: string, now: Dayjs): Nullable<Cost> => {
   if (substance.cost <= 0) {
     return null
   }
 
-  const savings = calculateSavings(date, substance.cost, substance.costType, now)
+  const savings = calculateSavings({
+    date,
+    cost: substance.cost,
+    costType: substance.costType,
+    now
+  })
 
   return {
     cost: round(savings.today),
@@ -25,76 +29,126 @@ const getCost = (substance: ISubstance, date: string, now: Dayjs): Nullable<ICos
   }
 }
 
-export const displayStore = create<IDisplay>()(
-  (set, get): IDisplay =>
-    ({
-      actions: {
-        getSelectedSubstance: (): ISubstance => get().selectedSubstance,
-        setDisplay: (date: Nullish<string>): void => {
-          const substance = get().selectedSubstance
+interface DisplayActions {
+  getSelectedSubstance: () => Substance
 
-          if (!isDefined(date)) {
-            if (get().seconds !== 0 || get().minutes !== 0 || get().cost !== null) {
-              set({
-                ...defaultValues,
-                cost: null
-              })
-            }
+  setDisplay: (date: Nullish<string>) => void
+  setSelectedSubstance: (data: Substance) => void
+}
 
-            return
-          }
+interface DisplayStats {
+  days: number
+  fortnights: number
+  hours: number
+  minutes: number
+  months: number
+  seconds: number
+  weeks: number
+  years: number
+}
 
-          const now = dayjs()
+interface Display extends DisplayStats {
+  actions: DisplayActions
+  cost: Nullable<Cost>
+  selectedSubstance: Substance
+}
 
-          // * NOTE: reducing updates
-          const currentCost = get().cost
-          const updatedCost = getCost(substance, date, now)
+const defaultValues: Readonly<DisplayStats> = {
+  days: 0,
+  fortnights: 0,
+  hours: 0,
+  minutes: 0,
+  months: 0,
+  seconds: 0,
+  weeks: 0,
+  years: 0
+}
 
-          set({
-            ...calculateStats(date, substance.showDecimals, now),
-            cost: equal(currentCost, updatedCost) ? currentCost : updatedCost
-          })
-        },
-        setSelectedSubstance: (data: ISubstance): void => {
-          const startDate = getStartDate(data)
+const displayStore = create<Display>()(
+  (set, get): Display => ({
+    actions: {
+      getSelectedSubstance: (): Substance => get().selectedSubstance,
+      setDisplay: (date: Nullish<string>): void => {
+        const substance = get().selectedSubstance
 
-          if (!isDefined(startDate)) {
+        if (!isDefined(date)) {
+          if (get().seconds !== 0 || get().minutes !== 0 || get().cost !== null) {
             set({
               ...defaultValues,
-              cost: null,
-              selectedSubstance: data
+              cost: null
             })
-
-            return
           }
 
-          const now = dayjs()
+          return
+        }
 
+        const now = dayjs()
+
+        // * NOTE: reducing updates
+        const currentCost = get().cost
+        const updatedCost = getCost(substance, date, now)
+
+        set({
+          ...calculateStats(date, substance.showDecimals, now),
+          cost: equal(currentCost, updatedCost) ? currentCost : updatedCost
+        })
+      },
+      setSelectedSubstance: (data: Substance): void => {
+        const startDate = getStartDate(data)
+
+        if (!isDefined(startDate)) {
           set({
-            ...calculateStats(startDate, data.showDecimals, now),
-            cost: getCost(data, startDate, now),
+            ...defaultValues,
+            cost: null,
             selectedSubstance: data
           })
+
+          return
         }
-      } satisfies IDisplayActions,
-      ...defaultValues,
-      cost: null,
-      selectedSubstance: defaultSubstance
-    }) satisfies IDisplay
+
+        const now = dayjs()
+
+        set({
+          ...calculateStats(startDate, data.showDecimals, now),
+          cost: getCost(data, startDate, now),
+          selectedSubstance: data
+        })
+      }
+    },
+    ...defaultValues,
+    cost: null,
+    selectedSubstance: defaultSubstance
+  })
 )
 
 // atomic
-export const useCost = (): Nullable<ICost> => displayStore((state: IDisplay): Nullable<ICost> => state.cost)
-export const useDays = (): number => displayStore((state: IDisplay): number => state.days)
-export const useFortnights = (): number => displayStore((state: IDisplay): number => state.fortnights)
-export const useHours = (): number => displayStore((state: IDisplay): number => state.hours)
-export const useMinutes = (): number => displayStore((state: IDisplay): number => state.minutes)
-export const useMonths = (): number => displayStore((state: IDisplay): number => state.months)
-export const useSeconds = (): number => displayStore((state: IDisplay): number => state.seconds)
-export const useWeeks = (): number => displayStore((state: IDisplay): number => state.weeks)
-export const useYears = (): number => displayStore((state: IDisplay): number => state.years)
-export const useSelectedSubstance = (): ISubstance =>
-  displayStore((state: IDisplay): ISubstance => state.selectedSubstance)
+const useCost = (): Nullable<Cost> => displayStore((state: Display): Nullable<Cost> => state.cost)
+const useDays = (): number => displayStore((state: Display): number => state.days)
+const useFortnights = (): number => displayStore((state: Display): number => state.fortnights)
+const useHours = (): number => displayStore((state: Display): number => state.hours)
+const useMinutes = (): number => displayStore((state: Display): number => state.minutes)
+const useMonths = (): number => displayStore((state: Display): number => state.months)
+const useSeconds = (): number => displayStore((state: Display): number => state.seconds)
+const useWeeks = (): number => displayStore((state: Display): number => state.weeks)
+const useYears = (): number => displayStore((state: Display): number => state.years)
+const useSelectedSubstance = (): Substance => displayStore((state: Display): Substance => state.selectedSubstance)
 
-export const useDisplayStoreActions = (): IDisplayActions =>
-  displayStore((state: IDisplay): IDisplayActions => state.actions)
+const useDisplayStoreActions = (): DisplayActions => displayStore((state: Display): DisplayActions => state.actions)
+
+export {
+  type DisplayActions,
+  type DisplayStats,
+  defaultValues,
+  displayStore,
+  useCost,
+  useDays,
+  useDisplayStoreActions,
+  useFortnights,
+  useHours,
+  useMinutes,
+  useMonths,
+  useSeconds,
+  useSelectedSubstance,
+  useWeeks,
+  useYears
+}

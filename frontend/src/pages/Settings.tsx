@@ -38,26 +38,26 @@ import { match, P } from "ts-pattern"
 import { Substances } from "../components/Substances.tsx"
 import { env } from "../env.ts"
 import { useUpdateSubstance, useUpdateUser } from "../hooks/mutate.ts"
+import { type SharedProps } from "../types/shared.ts"
+import { type SelectOption } from "../types/ui.ts"
 import { Endpoint, getKeyByValue, handleError, isDefined, validate } from "../utils/index.ts"
-import { type ISelectOption } from "../utils/interfaces/ISelectOption.ts"
-import { type ISubstance } from "../utils/interfaces/ISubstance.ts"
-import { type ISubstancesProps } from "../utils/interfaces/ISubstancesProps.ts"
 import {
   AvatarType,
   AvatarTypeSchema,
   CostType,
   CostTypeSchema,
-  type IUpdateUser,
-  type IUser,
   StatsType,
-  StatsTypeSchema
+  StatsTypeSchema,
+  type Substance,
+  type UpdateUser,
+  type User
 } from "../utils/schemas.ts"
 
-const toOptions = <T extends Record<string, number>>(obj: T): readonly ISelectOption[] =>
+const toOptions = <T extends Record<string, number>>(obj: T): readonly SelectOption[] =>
   Object.entries(obj)
     .sort(([, a], [, b]): number => a - b)
     .map(
-      ([label, value]): ISelectOption => ({
+      ([label, value]): SelectOption => ({
         label,
         value: String(value)
       })
@@ -111,17 +111,17 @@ const textStyles: TextInputProps["styles"] = {
   }
 }
 
-export const Settings = ({
+const Settings = ({
   allSubstances,
   selectedSubstance,
   setSelectedSubstance,
   substances,
   user
-}: ISubstancesProps): JSX.Element => {
+}: SharedProps): JSX.Element => {
   const { isMutating: isUpdatingSubstance, trigger: updateSubstance } = useUpdateSubstance(user)
   const { isMutating: isUpdatingUser, trigger: updateUser } = useUpdateUser(user)
 
-  const { data: currentUser } = useSWR<Nullable<IUser>>(isDefined(user) ? [Endpoint.User, user] : null)
+  const { data: currentUser } = useSWR<Nullable<User>>(isDefined(user) ? [Endpoint.User, user] : null)
 
   const isUpdating = isUpdatingSubstance || isUpdatingUser
 
@@ -135,7 +135,7 @@ export const Settings = ({
     setCostInput(selectedSubstance.cost)
   }
 
-  const handleUpdateSubstance = async (updates: Partial<ISubstance>, label: string): Promise<void> => {
+  const handleUpdateSubstance = async (updates: Partial<Substance>, label: string): Promise<void> => {
     const { id } = selectedSubstance
 
     if (!isDefined(user) || id === undefined || isUpdating) {
@@ -145,7 +145,7 @@ export const Settings = ({
     const data = await updateSubstance({
       ...selectedSubstance,
       ...updates
-    } satisfies ISubstance)
+    } satisfies Substance)
 
     if (data === null) {
       const message = `Could not update ${label} for ${selectedSubstance.name}`
@@ -177,7 +177,7 @@ export const Settings = ({
     }
   }
 
-  const handleUpdateUser = async (userData: IUpdateUser): Promise<void> => {
+  const handleUpdateUser = async (userData: UpdateUser): Promise<void> => {
     if (!isDefined(user) || isUpdating) {
       return
     }
@@ -201,7 +201,7 @@ export const Settings = ({
       return
     }
 
-    const message = match<IUpdateUser, string>(userData)
+    const message = match<UpdateUser, string>(userData)
       .with({ avatarType: P.nonNullable }, () => `${Label.AvatarType} updated.`)
       .with({ avatarSeed: P.string.minLength(1) }, () => `${Label.Seed} randomized.`)
       .otherwise(() => `${Label.Seed} cleared.`)
@@ -443,3 +443,5 @@ export const Settings = ({
     </Stack>
   )
 }
+
+export { Settings }

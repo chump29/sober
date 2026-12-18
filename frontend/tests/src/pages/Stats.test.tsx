@@ -16,14 +16,18 @@ import { userEvent } from "@testing-library/user-event"
 import { default as dayjs } from "dayjs"
 
 import { Stats } from "../../../src/pages/Stats.tsx"
+import { type Chart, type Savings } from "../../../src/types/metrics.ts"
+import { type SharedProps } from "../../../src/types/shared.ts"
 import { TIME } from "../../../src/utils/calc.ts"
-import { currencyFormatter, getObjectValues, Per } from "../../../src/utils/index.ts"
-import { defaultValues, type IDisplayStats } from "../../../src/utils/interfaces/IDisplay.ts"
-import { type ISavings } from "../../../src/utils/interfaces/ISavings.ts"
-import { type IChart } from "../../../src/utils/interfaces/IStats.ts"
-import { getStartDate, type ISubstance } from "../../../src/utils/interfaces/ISubstance.ts"
-import { type ISubstancesProps } from "../../../src/utils/interfaces/ISubstancesProps.ts"
-import { CostType, DATETIME_FORMAT, DATETIME_FORMAT_SHORT, StatsType } from "../../../src/utils/schemas.ts"
+import { type DisplayStats, defaultValues } from "../../../src/utils/displayStore.ts"
+import { currencyFormatter, getObjectValues, getStartDate, Per } from "../../../src/utils/index.ts"
+import {
+  CostType,
+  DATETIME_FORMAT,
+  DATETIME_FORMAT_SHORT,
+  StatsType,
+  type Substance
+} from "../../../src/utils/schemas.ts"
 import { getSubstance, toDisplay } from "../utils/helpers.ts"
 
 type MockComponent = Record<string, unknown>
@@ -36,8 +40,8 @@ mock.module(
   })
 )
 
-interface ILineChartMockProps {
-  data: IChart[]
+interface LineChartMockProps {
+  data: Chart[]
   valueFormatter?: (value: number) => string
   xAxisProps?: {
     height?: number
@@ -51,13 +55,13 @@ interface ILineChartMockProps {
     tickFormatter?: (value: number) => string
   }
 }
-const lineChartMock = mock((_: ILineChartMockProps): null => null)
-const LineChart = (props: ILineChartMockProps): JSX.Element => {
+const lineChartMock = mock((_: LineChartMockProps): null => null)
+const LineChart = (props: LineChartMockProps): JSX.Element => {
   lineChartMock(props)
 
   return <div data-testid="line-chart" />
 }
-const getLastChartProps = (): Optional<ILineChartMockProps> => lineChartMock.mock.calls.at(-1)?.[0]
+const getLastChartProps = (): Optional<LineChartMockProps> => lineChartMock.mock.calls.at(-1)?.[0]
 mock.module(
   "@mantine/charts",
   (): MockComponent => ({
@@ -80,7 +84,7 @@ const getDecimal = (hasDecimals: boolean): number =>
   fake.number.float({ fractionDigits: hasDecimals ? 2 : 0, max: 100, min: 10 })
 
 // * NOTE: arbitrary
-const getStats = (hasDecimals: boolean): IDisplayStats => ({
+const getStats = (hasDecimals: boolean): DisplayStats => ({
   days: getNum(),
   fortnights: getNum(),
   hours: getNum(),
@@ -91,12 +95,12 @@ const getStats = (hasDecimals: boolean): IDisplayStats => ({
   years: getDecimal(hasDecimals)
 })
 
-let statsMock: IDisplayStats = defaultValues
+let statsMock: DisplayStats = defaultValues
 
 const getAmount = (): number => Number(fake.finance.amount({ max: 100, min: 5 }))
 
 // * NOTE: arbitrary
-const getSavings = (): ISavings => ({
+const getSavings = (): Savings => ({
   day: getAmount(),
   month: getAmount(),
   months2: getAmount(),
@@ -108,22 +112,22 @@ const getSavings = (): ISavings => ({
   year: getAmount()
 })
 
-let savingsMock: ISavings = getSavings()
+let savingsMock: Savings = getSavings()
 
 mock.module(
   "../../../src/utils/calc.ts",
   (): MockComponent => ({
     TIME,
-    calculateSavings: (): ISavings => savingsMock,
-    calculateStats: (): IDisplayStats => statsMock
+    calculateSavings: (): Savings => savingsMock,
+    calculateStats: (): DisplayStats => statsMock
   })
 )
 
-let substance: ISubstance
+let substance: Substance
 let setSelectedSubstance: ReturnType<typeof mock>
 let currentUser: Nullable<string>
 
-const renderStats = (overrides: Partial<ISubstancesProps> = {}): void => {
+const renderStats = (overrides: Partial<SharedProps> = {}): void => {
   const props = {
     allSubstances: [substance],
     selectedSubstance: substance,
@@ -297,11 +301,11 @@ describe("Stats", (): void => {
       throw new Error("Expected chartProps to be defined")
     }
 
-    expect(chartProps?.data.some((d: IChart): boolean => d.label === "30 Days")).toBe(false)
-    expect(chartProps?.data.some((d: IChart): boolean => d.label === "Today (30 Days)")).toBe(true)
-    expect(chartProps?.data.some((d: IChart): boolean => d.label === "1 Year From Now")).toBe(true)
+    expect(chartProps?.data.some((d: Chart): boolean => d.label === "30 Days")).toBe(false)
+    expect(chartProps?.data.some((d: Chart): boolean => d.label === "Today (30 Days)")).toBe(true)
+    expect(chartProps?.data.some((d: Chart): boolean => d.label === "1 Year From Now")).toBe(true)
 
-    const daysOrder = chartProps.data.map((d: IChart): number => d.days)
+    const daysOrder = chartProps.data.map((d: Chart): number => d.days)
     expect(daysOrder).toStrictEqual([...daysOrder].sort((a: number, b: number): number => a - b))
 
     const thousand = fake.number.int({ max: 2000, min: 1000 })
@@ -323,8 +327,8 @@ describe("Stats", (): void => {
 
     const chartProps = getLastChartProps()
 
-    expect(chartProps?.data.some((d: IChart): boolean => d.label === "Today")).toBe(true)
-    expect(chartProps?.data.some((d: IChart): boolean => d.label === "+1 Year")).toBe(true)
+    expect(chartProps?.data.some((d: Chart): boolean => d.label === "Today")).toBe(true)
+    expect(chartProps?.data.some((d: Chart): boolean => d.label === "+1 Year")).toBe(true)
     expect(chartProps?.xAxisProps?.interval).toBe(1)
     expect(chartProps?.xAxisProps?.tick?.angle).toBe(0)
   })

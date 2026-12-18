@@ -27,7 +27,8 @@ import {
   IconStar,
   IconUser,
   IconUserPlus,
-  IconX
+  IconX,
+  type TablerIcon
 } from "@tabler/icons-react"
 
 import {
@@ -82,28 +83,32 @@ import { Support } from "./components/Support.tsx"
 import { UserAvatar } from "./components/UserAvatar.tsx"
 import { env } from "./env.ts"
 import { fetchClient } from "./services/fetchClient.ts"
+import { type Milestone, type MilestoneReached } from "./types/metrics.ts"
+import { type SharedProps } from "./types/shared.ts"
+import { defaultSubstance, type SubstanceDisplay } from "./types/substances.ts"
 import { getMilestones } from "./utils/calc.ts"
 import { useDisplayStoreActions, useSelectedSubstance } from "./utils/displayStore.ts"
-import { Endpoint, HttpMethod, handleError, isDefined, Mode, ONE_SECOND_IN_MS, Page, validate } from "./utils/index.ts"
-import { type IFetchClientSettings } from "./utils/interfaces/IFetchClientSettings.ts"
-import { type IMilestone, type IMilestoneReached } from "./utils/interfaces/IMilestone.ts"
-import { type INav } from "./utils/interfaces/INav.ts"
-import { type IStatePanel } from "./utils/interfaces/IStatePanel.ts"
-import { defaultSubstance, getStartDate, type ISubstance, SubstanceSchema } from "./utils/interfaces/ISubstance.ts"
-import { type ISubstanceDisplay } from "./utils/interfaces/ISubstanceDisplay.ts"
-import { type ISubstancesProps } from "./utils/interfaces/ISubstancesProps.ts"
+import {
+  Endpoint,
+  getStartDate,
+  HttpMethod,
+  handleError,
+  isDefined,
+  Mode,
+  ONE_SECOND_IN_MS,
+  Page,
+  validate
+} from "./utils/index.ts"
 import { getAllColors } from "./utils/palette.ts"
 import {
   AvatarType,
   BooleanSchema,
   DATETIME_FORMAT_MILESTONE,
   EmailSchema,
-  type IForgot,
-  type ILogin,
-  type IRegister,
-  type IReset,
-  type IUser,
+  type FetchClientSettings,
+  type Forgot,
   JWTSchema,
+  type Login,
   MAX_LEN_EMAIL,
   MAX_LEN_STR,
   MIN_LEN_STR,
@@ -111,7 +116,12 @@ import {
   OTP_LEN,
   OTPSchema,
   PassSchema,
+  type Register,
+  type Reset,
   StringSchema,
+  type Substance,
+  SubstanceSchema,
+  type User,
   UserSchema
 } from "./utils/schemas.ts"
 
@@ -135,7 +145,7 @@ const fetchVersion = async (): Promise<string> => {
       {
         endpoint: Endpoint.Version,
         method: HttpMethod.GET
-      } satisfies IFetchClientSettings,
+      } satisfies FetchClientSettings,
       StringSchema
     )
 
@@ -151,7 +161,13 @@ const ApiVersion = (): JSX.Element => {
   return <>{data}</>
 }
 
-const navItems: readonly INav<Page>[] = [
+interface Nav<T> {
+  icon: TablerIcon
+  label: string
+  value: T
+}
+
+const navItems: readonly Nav<Page>[] = [
   {
     icon: IconHome,
     label: titleCase(Page.Home),
@@ -174,7 +190,12 @@ const navItems: readonly INav<Page>[] = [
   }
 ]
 
-const StatePanel = ({ title, description }: IStatePanel): JSX.Element => (
+interface StatePanel {
+  description: string
+  title: string
+}
+
+const StatePanel = ({ title, description }: StatePanel): JSX.Element => (
   <Paper>
     <Stack>
       <Text c="var(--accent-red)" fw="bold" size="xl" ta="center">
@@ -204,7 +225,7 @@ const navLinkStyles: NavLinkProps["styles"] = {
   }
 }
 
-export const App = (): JSX.Element => {
+const App = (): JSX.Element => {
   const [page, setPage] = useState<Page>(Page.Home)
 
   const [openedNav, { close: closeNav, toggle: toggleNav }] = useDisclosure(false)
@@ -360,13 +381,15 @@ export const App = (): JSX.Element => {
     }
   }
 
-  const fetchUser = async ([, token]: readonly [string, string]): Promise<Nullable<IUser>> => {
+  type Token = readonly [string, string]
+
+  const fetchUser = async ([, token]: Token): Promise<Nullable<User>> => {
     const user = await fetchClient(
       {
         endpoint: Endpoint.User,
         method: HttpMethod.GET,
         token
-      } satisfies IFetchClientSettings,
+      } satisfies FetchClientSettings,
       UserSchema
     )
 
@@ -383,15 +406,15 @@ export const App = (): JSX.Element => {
     return user
   }
 
-  const { data: user } = useSWR<Nullable<IUser>>(isDefined(validToken) ? [Endpoint.User, validToken] : null, fetchUser)
+  const { data: user } = useSWR<Nullable<User>>(isDefined(validToken) ? [Endpoint.User, validToken] : null, fetchUser)
 
-  const fetchSubstances = async ([, token]: readonly [string, string]): Promise<ISubstance[]> => {
+  const fetchSubstances = async ([, token]: Token): Promise<Substance[]> => {
     const data = await fetchClient(
       {
         endpoint: Endpoint.Substances,
         method: HttpMethod.GET,
         token
-      } satisfies IFetchClientSettings,
+      } satisfies FetchClientSettings,
       array(SubstanceSchema)
     )
 
@@ -410,8 +433,8 @@ export const App = (): JSX.Element => {
     data: substances,
     isLoading,
     isValidating
-  } = useSWR<ISubstance[]>(isDefined(validToken) ? [Endpoint.Substances, validToken] : null, fetchSubstances, {
-    onSuccess: (s: ISubstance[]): void => {
+  } = useSWR<Substance[]>(isDefined(validToken) ? [Endpoint.Substances, validToken] : null, fetchSubstances, {
+    onSuccess: (s: Substance[]): void => {
       const subs = validate(s, array(SubstanceSchema))
 
       if (!isDefined(subs)) {
@@ -422,7 +445,7 @@ export const App = (): JSX.Element => {
 
       const selectedSubstanceNow = getSelectedSubstance()
 
-      const substance = subs.find((sub: ISubstance): boolean => sub.name === selectedSubstanceNow.name) ?? subs[0]
+      const substance = subs.find((sub: Substance): boolean => sub.name === selectedSubstanceNow.name) ?? subs[0]
 
       if (!isDefined(substance)) {
         setSelectedSubstance(defaultSubstance)
@@ -475,10 +498,10 @@ export const App = (): JSX.Element => {
       if (isLogin) {
         const data = await fetchClient(
           {
-            body: { email, password } satisfies ILogin,
+            body: { email, password } satisfies Login,
             endpoint: Endpoint.Login,
             method: HttpMethod.POST
-          } satisfies IFetchClientSettings,
+          } satisfies FetchClientSettings,
           JWTSchema
         )
 
@@ -522,10 +545,10 @@ export const App = (): JSX.Element => {
 
         const data = await fetchClient(
           {
-            body: { email, name, password } satisfies IRegister,
+            body: { email, name, password } satisfies Register,
             endpoint: Endpoint.Register,
             method: HttpMethod.POST
-          } satisfies IFetchClientSettings,
+          } satisfies FetchClientSettings,
           JWTSchema
         )
 
@@ -552,12 +575,12 @@ export const App = (): JSX.Element => {
               name,
               seen: dayjs().utc().format(),
               user: data.access_token
-            } satisfies IUser,
+            } satisfies User,
             {
               revalidate: false
             }
           ),
-          updateCache(substancesKey, [] satisfies ISubstance[], { revalidate: false })
+          updateCache(substancesKey, [] satisfies Substance[], { revalidate: false })
         ])
 
         setSelectedSubstance(defaultSubstance)
@@ -577,10 +600,10 @@ export const App = (): JSX.Element => {
       } else if (isForgot) {
         const ok = await fetchClient(
           {
-            body: { email } satisfies IForgot,
+            body: { email } satisfies Forgot,
             endpoint: Endpoint.Forgot,
             method: HttpMethod.POST
-          } satisfies IFetchClientSettings,
+          } satisfies FetchClientSettings,
           BooleanSchema
         )
 
@@ -608,10 +631,10 @@ export const App = (): JSX.Element => {
 
         const ok = await fetchClient(
           {
-            body: { code, email, password } satisfies IReset,
+            body: { code, email, password } satisfies Reset,
             endpoint: Endpoint.Reset,
             method: HttpMethod.POST
-          } satisfies IFetchClientSettings,
+          } satisfies FetchClientSettings,
           BooleanSchema
         )
 
@@ -685,7 +708,7 @@ export const App = (): JSX.Element => {
           endpoint: Endpoint.Evict,
           method: HttpMethod.DELETE,
           token: validToken
-        } satisfies IFetchClientSettings)
+        } satisfies FetchClientSettings)
       }
 
       const salutation = isDefined(user) ? `, ${user.name}` : ""
@@ -708,10 +731,10 @@ export const App = (): JSX.Element => {
   }
 
   const substancesDisplay = useMemo(
-    (): ISubstanceDisplay[] =>
+    (): SubstanceDisplay[] =>
       isDefined(substances)
         ? substances.map(
-            (s: ISubstance): ISubstanceDisplay =>
+            (s: Substance): SubstanceDisplay =>
               ({
                 cost: s.cost,
                 id: s.id ?? 0,
@@ -721,7 +744,7 @@ export const App = (): JSX.Element => {
                   </Tooltip>
                 ),
                 value: s.name
-              }) satisfies ISubstanceDisplay
+              }) satisfies SubstanceDisplay
           )
         : [],
     [substances]
@@ -738,7 +761,7 @@ export const App = (): JSX.Element => {
       setSelectedSubstance,
       substances: substancesDisplay,
       user: validToken
-    } satisfies ISubstancesProps
+    } satisfies SharedProps
 
     switch (page) {
       case Page.Home: {
@@ -847,11 +870,11 @@ export const App = (): JSX.Element => {
     const seen = dayjs(user.seen)
 
     const milestones = substances
-      .flatMap((s: ISubstance): IMilestoneReached[] =>
+      .flatMap((s: Substance): MilestoneReached[] =>
         getMilestones(getStartDate(s), now)
-          .filter((m: IMilestone): boolean => m.completed && m.targetDate.isAfter(seen))
+          .filter((m: Milestone): boolean => m.completed && m.targetDate.isAfter(seen))
           .map(
-            (m: IMilestone): IMilestoneReached => ({
+            (m: Milestone): MilestoneReached => ({
               date: m.targetDate,
               label: m.label,
               value: s.name
@@ -859,7 +882,7 @@ export const App = (): JSX.Element => {
           )
       )
       .sort(
-        (a: IMilestoneReached, b: IMilestoneReached): number =>
+        (a: MilestoneReached, b: MilestoneReached): number =>
           a.date.unix() - b.date.unix() || a.value.localeCompare(b.value)
       )
 
@@ -879,7 +902,7 @@ export const App = (): JSX.Element => {
         message: (
           <Stack gap={2}>
             {milestones.map(
-              (m: IMilestoneReached): JSX.Element => (
+              (m: MilestoneReached): JSX.Element => (
                 <Text key={`${m.value}-${m.label}`} size="sm">
                   <Text fw="bold" span={true}>
                     {m.value}
@@ -897,7 +920,7 @@ export const App = (): JSX.Element => {
     if (env.DEBUG) {
       info(
         `Milestones reached: ${milestones
-          .map((m: IMilestoneReached): string => `${m.value}: ${m.label} (${m.date.format(DATETIME_FORMAT_MILESTONE)})`)
+          .map((m: MilestoneReached): string => `${m.value}: ${m.label} (${m.date.format(DATETIME_FORMAT_MILESTONE)})`)
           .join(", ")}`
       )
     }
@@ -1114,7 +1137,7 @@ export const App = (): JSX.Element => {
           <Stack h="100%">
             <Logo />
             <Stack mt="lg">
-              {navItems.map((item: INav<Page>): Nullable<JSX.Element> => {
+              {navItems.map((item: Nav<Page>): Nullable<JSX.Element> => {
                 const hasSubstances = (substances?.length ?? 0) > 0
 
                 const isHidden =
@@ -1313,3 +1336,5 @@ export const App = (): JSX.Element => {
     </>
   )
 }
+
+export { App }

@@ -13,11 +13,15 @@ import { render, screen } from "@testing-library/react"
 import { default as dayjs } from "dayjs"
 
 import { Milestones } from "../../../src/pages/Milestones.tsx"
+import { type SharedProps } from "../../../src/types/shared.ts"
 import { TIME } from "../../../src/utils/calc.ts"
-import { FACTOR, getObjectValues, Milestone } from "../../../src/utils/index.ts"
-import { getStartDate, type ISubstance } from "../../../src/utils/interfaces/ISubstance.ts"
-import { type ISubstancesProps } from "../../../src/utils/interfaces/ISubstancesProps.ts"
-import { DATETIME_FORMAT, DATETIME_FORMAT_MILESTONE, DATETIME_FORMAT_SHORT } from "../../../src/utils/schemas.ts"
+import { FACTOR, getObjectValues, getStartDate, Milestone } from "../../../src/utils/index.ts"
+import {
+  DATETIME_FORMAT,
+  DATETIME_FORMAT_MILESTONE,
+  DATETIME_FORMAT_SHORT,
+  type Substance
+} from "../../../src/utils/schemas.ts"
 import { getSubstance, toDisplay } from "../utils/helpers.ts"
 
 const Substances = (): JSX.Element => <div data-testid="substances" />
@@ -30,12 +34,12 @@ mock.module(
 
 const TOTAL_MILESTONES = 9
 
-let substance: ISubstance
+let substance: Substance
 let setSelectedSubstance: ReturnType<typeof mock>
 
 let currentUser: Nullable<string>
 
-const renderMilestones = (overrides: Partial<ISubstancesProps> = {}): void => {
+const renderMilestones = (overrides: Partial<SharedProps> = {}): void => {
   const props = {
     allSubstances: [substance],
     selectedSubstance: substance,

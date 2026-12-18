@@ -10,24 +10,27 @@ import { useDisclosure } from "@mantine/hooks"
 import { type Nullable, type Optional } from "@postfmly/types"
 
 import { inferSchema, initParser } from "udsv"
-import { array } from "valibot"
+import { array, nonEmpty, pipe } from "valibot"
 
 import { getRandomElement, validate } from "../utils/index.ts"
-import { type IQuote, QuoteSchema } from "../utils/schemas.ts"
+import { QuoteSchema, type Quote as QuoteType } from "../utils/schemas.ts"
 import { default as csvFile } from "./quotes.csv?raw"
 
-const getQuotes = (): readonly IQuote[] => {
+const FALLBACK: QuoteType = {
+  author: "Unknown",
+  quote: "One day at a time."
+}
+
+const getQuotes = (): readonly QuoteType[] => {
   const csv = csvFile.trim()
 
   if (csv.length === 0) {
-    return []
+    return [FALLBACK]
   }
 
   const parser = initParser(inferSchema(csv))
 
-  const quotes = parser.stringObjs(csv)
-
-  return validate(quotes, array(QuoteSchema)) ?? []
+  return validate(parser.stringObjs(csv), pipe(array(QuoteSchema), nonEmpty())) ?? [FALLBACK]
 }
 
 const quotes = getQuotes()
@@ -41,12 +44,12 @@ const collapsedStyle: CSSProperties = {
   zIndex: 1
 }
 
-export const Quote = (): Nullable<JSX.Element> => {
+const Quote = (): Nullable<JSX.Element> => {
   const [dismissed, setDismissed] = useState<boolean>(false)
 
   const [expanded, { toggle }] = useDisclosure(false)
 
-  const quote = useMemo((): Optional<IQuote> => getRandomElement(quotes), [])
+  const quote = useMemo((): Optional<QuoteType> => getRandomElement(quotes), [])
 
   if (dismissed || quote === undefined) {
     return null
@@ -101,3 +104,5 @@ export const Quote = (): Nullable<JSX.Element> => {
     </Paper>
   )
 }
+
+export { Quote }

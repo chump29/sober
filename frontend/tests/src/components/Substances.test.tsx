@@ -11,10 +11,10 @@ import { titleCase } from "title-case"
 import { match, P } from "ts-pattern"
 
 import { Substances } from "../../../src/components/Substances.tsx"
+import { type SharedProps } from "../../../src/types/shared.ts"
+import { defaultSubstance, type SubstanceDisplay } from "../../../src/types/substances.ts"
 import { Endpoint, HttpMethod, MAX_SUBSTANCES, validate } from "../../../src/utils/index.ts"
-import { defaultSubstance, type ISubstance, SubstanceSchema } from "../../../src/utils/interfaces/ISubstance.ts"
-import { type ISubstanceDisplay } from "../../../src/utils/interfaces/ISubstanceDisplay.ts"
-import { type ISubstancesProps } from "../../../src/utils/interfaces/ISubstancesProps.ts"
+import { type Substance, SubstanceSchema } from "../../../src/utils/schemas.ts"
 import { getSubstance, HttpStatus, toDisplay } from "../utils/helpers.ts"
 
 let substance = getSubstance()
@@ -74,7 +74,7 @@ if (substance1.name === substance2.name) {
   substance2.name += "2"
 }
 
-const renderSubstances = (overrides: Partial<ISubstancesProps> = {}): RenderResult => {
+const renderSubstances = (overrides: Partial<SharedProps> = {}): RenderResult => {
   const props = {
     allSubstances: [substance1, substance2],
     isHome: true,
@@ -138,12 +138,12 @@ describe("Substances", (): void => {
   })
 
   test("disables Add when max substances, disables Remove when no substances", (): void => {
-    const substances = Array.from({ length: MAX_SUBSTANCES }, (): ISubstance => getSubstance())
+    const substances = Array.from({ length: MAX_SUBSTANCES }, (): Substance => getSubstance())
 
     const { unmount } = renderSubstances({
       allSubstances: substances,
       selectedSubstance: substances[0],
-      substances: substances.map((s: ISubstance): ISubstanceDisplay => toDisplay(s))
+      substances: substances.map((s: Substance): SubstanceDisplay => toDisplay(s))
     })
 
     expect(screen.getByRole("button", { name: "Add" })).toBeDisabled()

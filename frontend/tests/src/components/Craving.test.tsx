@@ -12,9 +12,9 @@ import { type Nullable } from "@postfmly/types"
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 
-import { type IModalProps } from "../../../src/utils/interfaces/IModalProps.ts"
+import { type ModalProps } from "../../../src/types/ui.ts"
 
-interface IUseIntervalReturn {
+interface UseIntervalReturn {
   readonly active: boolean
   readonly start: () => void
   readonly stop: () => void
@@ -27,7 +27,7 @@ let activeTick: Nullable<() => void> = null
 
 let isIntervalRunning = false
 
-interface IMockAudioInstance {
+interface MockAudioInstance {
   currentTime: number
   loop: boolean
   pause: ReturnType<typeof mock<() => void>>
@@ -37,10 +37,10 @@ interface IMockAudioInstance {
   volume: number
 }
 
-let latestAudio: Nullable<IMockAudioInstance> = null
+let latestAudio: Nullable<MockAudioInstance> = null
 
-const MockAudio = function MockAudio(src = ""): IMockAudioInstance {
-  const instance: IMockAudioInstance = {
+const MockAudio = function MockAudio(src = ""): MockAudioInstance {
+  const instance: MockAudioInstance = {
     currentTime: 0,
     loop: false,
     pause: mock((): void => {
@@ -71,7 +71,7 @@ mock.module(
   "@mantine/hooks",
   (): MockModule => ({
     ...mantineHooks,
-    useInterval: (fn: () => void): IUseIntervalReturn => {
+    useInterval: (fn: () => void): UseIntervalReturn => {
       const fnRef = useRef<() => void>(fn)
       fnRef.current = fn
 
@@ -104,9 +104,7 @@ mock.module(
   })
 )
 
-const { Craving }: { Craving: (props: IModalProps) => JSX.Element } = await import(
-  "../../../src/components/Craving.tsx"
-)
+const { Craving }: { Craving: (props: ModalProps) => JSX.Element } = await import("../../../src/components/Craving.tsx")
 
 const theme = createTheme({
   components: {
@@ -121,9 +119,9 @@ const theme = createTheme({
 })
 
 const renderCraving = (
-  overrides: Partial<IModalProps> = {}
-): { rerenderCraving: (next: Partial<IModalProps>) => void } => {
-  const baseProps: IModalProps = {
+  overrides: Partial<ModalProps> = {}
+): { rerenderCraving: (next: Partial<ModalProps>) => void } => {
+  const baseProps: ModalProps = {
     close: mock((): void => undefined),
     isOpened: false,
     ...overrides
@@ -136,7 +134,7 @@ const renderCraving = (
   )
 
   return {
-    rerenderCraving: (next: Partial<IModalProps>): void => {
+    rerenderCraving: (next: Partial<ModalProps>): void => {
       rerender(
         <MantineProvider theme={theme}>
           <Craving {...baseProps} {...next} />

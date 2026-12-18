@@ -32,17 +32,17 @@ import { hideNotification, showNotification } from "@mantine/notifications"
 import { info } from "@postfmly/logger"
 import { type Nullable } from "@postfmly/types"
 
+import { default as dayjs } from "dayjs"
 import { titleCase } from "title-case"
 
 import { env } from "../env.ts"
 import { useAddSubstance, useDeleteSubstance, useUpdateSubstance } from "../hooks/mutate.ts"
+import { type SharedProps } from "../types/shared.ts"
+import { defaultSubstance } from "../types/substances.ts"
 import { handleError, isDefined, MAX_SUBSTANCES } from "../utils/index.ts"
-import { defaultSubstance, type ISubstance } from "../utils/interfaces/ISubstance.ts"
-import { type ISubstancesProps } from "../utils/interfaces/ISubstancesProps.ts"
-import { DATETIME_FORMAT, MAX_LEN_STR } from "../utils/schemas.ts"
+import { DATETIME_FORMAT, MAX_LEN_STR, type Substance } from "../utils/schemas.ts"
 
 import "./Substances.css"
-import dayjs from "dayjs"
 
 const spaceRegex = /\s+/gv
 
@@ -71,14 +71,14 @@ const segmentStyles: SegmentedControlProps["styles"] = {
   }
 }
 
-export const Substances = ({
+const Substances = ({
   allSubstances,
   isHome = false,
   selectedSubstance,
   setSelectedSubstance,
   substances,
   user
-}: ISubstancesProps): JSX.Element => {
+}: SharedProps): JSX.Element => {
   const [openedAdd, { open: openAdd, close: closeAdd }] = useDisclosure(false)
   const [openedRemove, { open: openRemove, close: closeRemove }] = useDisclosure(false)
 
@@ -111,7 +111,7 @@ export const Substances = ({
       ...defaultSubstance,
       name,
       streaks: [{ startDate: dayjs().format(DATETIME_FORMAT) }]
-    } satisfies ISubstance)
+    } satisfies Substance)
 
     if (data === null) {
       const message = `Could not add substance: ${name}`
@@ -156,7 +156,7 @@ export const Substances = ({
   const isDupe = (name: string): boolean => {
     if (
       allSubstances?.some(
-        (s: ISubstance): boolean =>
+        (s: Substance): boolean =>
           (!isRenaming || s.id !== selectedSubstance?.id) && s.name.toLowerCase() === name.toLowerCase()
       ) === true
     ) {
@@ -186,7 +186,7 @@ export const Substances = ({
     const data = await update({
       ...selectedSubstance,
       name
-    } satisfies ISubstance)
+    } satisfies Substance)
 
     if (data === null) {
       const message = `Could not rename ${oldName}`
@@ -305,7 +305,7 @@ export const Substances = ({
       info(`Deleted ID ${id}`)
     }
 
-    const remainingSubstances = (allSubstances ?? []).filter((substance: ISubstance): boolean => substance.id !== id)
+    const remainingSubstances = (allSubstances ?? []).filter((substance: Substance): boolean => substance.id !== id)
 
     setSelectedSubstance(remainingSubstances[0] ?? defaultSubstance)
 
@@ -321,7 +321,7 @@ export const Substances = ({
   }
 
   const handleChange = (name: string): void => {
-    const substance = allSubstances?.find((s: ISubstance): boolean => s.name === name)
+    const substance = allSubstances?.find((s: Substance): boolean => s.name === name)
     if (substance === undefined) {
       return
     }
@@ -516,3 +516,5 @@ export const Substances = ({
     </>
   )
 }
+
+export { Substances }

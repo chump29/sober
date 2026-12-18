@@ -24,18 +24,23 @@ import {
 } from "../../../src/hooks/mutate.ts"
 import { fetchClient } from "../../../src/services/fetchClient.ts"
 import { Endpoint, HttpMethod, validate } from "../../../src/utils/index.ts"
-import { type IFetchClientSettings } from "../../../src/utils/interfaces/IFetchClientSettings.ts"
-import { type ISubstance, SubstanceSchema } from "../../../src/utils/interfaces/ISubstance.ts"
-import { DATETIME_FORMAT, type IUser, UserSchema } from "../../../src/utils/schemas.ts"
+import {
+  DATETIME_FORMAT,
+  type FetchClientSettings,
+  type Substance,
+  SubstanceSchema,
+  type User,
+  UserSchema
+} from "../../../src/utils/schemas.ts"
 import { getSubstance, HttpStatus } from "../utils/helpers.ts"
 
-let initialSubstances: ISubstance[] = []
+let initialSubstances: Substance[] = []
 
-let apiResponse: Nullable<ISubstance> = null
+let apiResponse: Nullable<Substance> = null
 
-let initialUser: Nullable<IUser> = null
+let initialUser: Nullable<User> = null
 
-let userApiResponse: Nullable<IUser> = null
+let userApiResponse: Nullable<User> = null
 
 let deleteStatus: number = HttpStatus.OK
 
@@ -78,27 +83,27 @@ const Wrapper = ({ children }: { children: ReactNode }): JSX.Element => (
   <SWRConfig value={{ provider: (): Cache => new Map() }}>{children}</SWRConfig>
 )
 
-const substancesFetcher = async ([, jwt]: readonly [typeof Endpoint.Substances, string]): Promise<ISubstance[]> =>
+const substancesFetcher = async ([, jwt]: readonly [typeof Endpoint.Substances, string]): Promise<Substance[]> =>
   (await fetchClient(
     {
       endpoint: Endpoint.Substances,
       method: HttpMethod.GET,
       token: jwt
-    } satisfies IFetchClientSettings,
+    } satisfies FetchClientSettings,
     array(SubstanceSchema)
   )) ?? []
 
-const userFetcher = async ([, jwt]: readonly [typeof Endpoint.User, string]): Promise<Nullable<IUser>> =>
+const userFetcher = async ([, jwt]: readonly [typeof Endpoint.User, string]): Promise<Nullable<User>> =>
   await fetchClient(
     {
       endpoint: Endpoint.User,
       method: HttpMethod.GET,
       token: jwt
-    } satisfies IFetchClientSettings,
+    } satisfies FetchClientSettings,
     UserSchema
   )
 
-const toValidated = (s: ISubstance): ISubstance => {
+const toValidated = (s: Substance): Substance => {
   const validated = validate(s, SubstanceSchema)
   if (!validated) {
     throw new Error("Invalid test substance")
@@ -109,7 +114,7 @@ const toValidated = (s: ISubstance): ISubstance => {
 
 let token: string
 
-const createTestUser = (avatarSeed: Nullable<string> = null): IUser => {
+const createTestUser = (avatarSeed: Nullable<string> = null): User => {
   const validated = validate(
     {
       avatarSeed,
@@ -252,7 +257,7 @@ describe("mutate hooks", (): void => {
 
       const second = toValidated(getSubstance())
 
-      const updated: ISubstance = { ...first, name: `${first.name} Updated` }
+      const updated: Substance = { ...first, name: `${first.name} Updated` }
 
       const expectedUpdated = toValidated(updated)
 
@@ -574,7 +579,7 @@ describe("mutate hooks", (): void => {
 
       const newSeed = crypto.randomUUID().replaceAll("-", "")
 
-      const updated: IUser = { ...existing, avatarSeed: newSeed }
+      const updated: User = { ...existing, avatarSeed: newSeed }
 
       initialUser = existing
 

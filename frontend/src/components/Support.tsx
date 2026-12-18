@@ -6,10 +6,19 @@ import { IconLifebuoy, IconMessage, IconPhone, IconX } from "@tabler/icons-react
 
 import { Button, Group, Modal, Paper, Stack, Text, ThemeIcon, Title, Tooltip } from "@mantine/core"
 
-import { type IModalProps } from "../utils/interfaces/IModalProps.ts"
-import { type ISupport } from "../utils/interfaces/ISupport.ts"
+import { type ModalProps } from "../types/ui.ts"
 
-const numbers: readonly ISupport[] = [
+interface Support {
+  description: string
+  ext?: string
+  name: string
+  number?: string
+  sms?: string
+  smsNumber?: string
+  smsText?: string
+}
+
+const numbers: readonly Support[] = [
   {
     description: "Free, confidential 24/7 support for anyone in suicidal crisis or emotional distress.",
     name: "988 Suicide & Crisis Lifeline",
@@ -39,7 +48,7 @@ const numbers: readonly ISupport[] = [
   }
 ]
 
-export const Support = ({ close, isOpened }: IModalProps): JSX.Element => (
+const Support = ({ close, isOpened }: ModalProps): JSX.Element => (
   <Modal onClose={close} opened={isOpened}>
     <Stack gap="sm">
       <Group justify="flex-end" w="100%">
@@ -61,7 +70,7 @@ export const Support = ({ close, isOpened }: IModalProps): JSX.Element => (
         </Stack>
       </Group>
       <Stack gap="sm" py="md">
-        {numbers.map((support: ISupport): JSX.Element => {
+        {numbers.map((support: Support): JSX.Element => {
           const hasPhone = support.number !== undefined
 
           const hasSMS = support.sms !== undefined
@@ -140,3 +149,5 @@ export const Support = ({ close, isOpened }: IModalProps): JSX.Element => (
     </Stack>
   </Modal>
 )
+
+export { Support }

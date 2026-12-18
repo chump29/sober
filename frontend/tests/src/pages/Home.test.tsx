@@ -17,16 +17,25 @@ import { type Cache, SWRConfig } from "swr"
 import { match, P } from "ts-pattern"
 
 import { Home } from "../../../src/pages/Home.tsx"
-import { Endpoint, getObjectValues, HttpMethod, isDefined, Metric, validate } from "../../../src/utils/index.ts"
-import { type ICost } from "../../../src/utils/interfaces/ICost.ts"
-import { defaultValues, type IDisplayStats } from "../../../src/utils/interfaces/IDisplay.ts"
-import { getStartDate, type ISubstance, SubstanceSchema } from "../../../src/utils/interfaces/ISubstance.ts"
-import { type ISubstancesProps } from "../../../src/utils/interfaces/ISubstancesProps.ts"
+import { type Cost } from "../../../src/types/metrics.ts"
+import { type SharedProps } from "../../../src/types/shared.ts"
+import { type DisplayStats, defaultValues } from "../../../src/utils/displayStore.ts"
+import {
+  Endpoint,
+  getObjectValues,
+  getStartDate,
+  HttpMethod,
+  isDefined,
+  MetricUnit,
+  validate
+} from "../../../src/utils/index.ts"
 import {
   DATETIME_FORMAT,
   DATETIME_MANTINE,
   DateTimeSchema,
   StatsType,
+  type Substance,
+  SubstanceSchema,
   UpdateStreakSchema
 } from "../../../src/utils/schemas.ts"
 import { getSubstance, HttpStatus, toDisplay } from "../utils/helpers.ts"
@@ -61,7 +70,7 @@ mock.module(
 
 const date = dayjs(fake.date.recent({ days: 5 })).format(DATETIME_MANTINE)
 
-interface IDateTimePickerMockProps {
+interface DateTimePickerMockProps {
   disabled?: boolean
   minDate?: Date
   onChange?: (value: Nullable<string>) => void
@@ -76,7 +85,7 @@ const DateTimePicker = ({
   onChange,
   timePickerProps,
   value
-}: IDateTimePickerMockProps): JSX.Element => (
+}: DateTimePickerMockProps): JSX.Element => (
   <div data-testid="date-time-picker">
     <button disabled={disabled} type="button">
       {isDefined(value) ? dayjs(value).format(DATETIME_FORMAT) : ""}
@@ -139,14 +148,14 @@ mock.module(
   })
 )
 
-let currentCost: Nullable<ICost> = null
+let currentCost: Nullable<Cost> = null
 
-let currentMetrics: IDisplayStats = { ...defaultValues }
+let currentMetrics: DisplayStats = { ...defaultValues }
 
 mock.module(
   "../../../src/utils/displayStore.ts",
   (): MockComponent => ({
-    useCost: (): Nullable<ICost> => currentCost,
+    useCost: (): Nullable<Cost> => currentCost,
     useDays: (): number => currentMetrics.days,
     useFortnights: (): number => currentMetrics.fortnights,
     useHours: (): number => currentMetrics.hours,
@@ -158,10 +167,10 @@ mock.module(
   })
 )
 
-let substance: ISubstance
+let substance: Substance
 let setSelectedSubstance: ReturnType<typeof mock>
 let currentUser: Nullable<string>
-let fetchResponse: Nullable<ISubstance>
+let fetchResponse: Nullable<Substance>
 let requests: Request[] = []
 
 const RE_UPDATE_STREAK = /\/substances\/update\/\d+\/streak$/v
@@ -184,7 +193,7 @@ const fetch = fetchMock.enableMocks().mockResponse((req: Request): Response => {
     })
 })
 
-const renderHome = (overrides: Partial<ISubstancesProps> = {}): void => {
+const renderHome = (overrides: Partial<SharedProps> = {}): void => {
   const props = {
     allSubstances: [substance],
     selectedSubstance: substance,
@@ -258,7 +267,7 @@ describe("Home", (): void => {
 
     expect(screen.getByText("SOBER SINCE")).toBeInTheDocument()
 
-    for (const m of getObjectValues(Metric)) {
+    for (const m of getObjectValues(MetricUnit)) {
       expect(screen.getByText(m.toUpperCase())).toBeInTheDocument()
     }
   })
@@ -343,7 +352,7 @@ describe("Home", (): void => {
   test("changes date", async (): Promise<void> => {
     const expectedDate = validate(dayjs(date).format(DATETIME_FORMAT), DateTimeSchema)
 
-    const updated: ISubstance = {
+    const updated: Substance = {
       ...substance,
       streaks: [{ startDate: dayjs(date).format(DATETIME_FORMAT) }]
     }
@@ -395,7 +404,7 @@ describe("Home", (): void => {
 
     const expectedClamped = validate(completedEnd, DateTimeSchema)
 
-    const updated: ISubstance = {
+    const updated: Substance = {
       ...substance,
       streaks: [{ endDate: completedEnd, startDate: completedStart }, { startDate: completedEnd }]
     }
@@ -418,7 +427,7 @@ describe("Home", (): void => {
   test("unchecks set time", async (): Promise<void> => {
     const startDate = getStartDate(substance)
     const midnightDate = dayjs(startDate).startOf("day").format(DATETIME_FORMAT)
-    const updated: ISubstance = {
+    const updated: Substance = {
       ...substance,
       showTime: false,
       streaks: [{ startDate: midnightDate }]
@@ -470,7 +479,7 @@ describe("Home", (): void => {
       showTime: false
     }
 
-    const updated: ISubstance = {
+    const updated: Substance = {
       ...substance,
       showTime: true
     }
@@ -555,7 +564,7 @@ describe("Home", (): void => {
       .hour((dayjs(currentStart).hour() + 1) % 24)
       .format(DATETIME_FORMAT)
 
-    const updated: ISubstance = {
+    const updated: Substance = {
       ...substance,
       streaks: [{ startDate: newTime }]
     }
@@ -601,7 +610,7 @@ describe("Home", (): void => {
   })
 
   test("resets sober date and time", async (): Promise<void> => {
-    const updated: ISubstance = {
+    const updated: Substance = {
       ...substance,
       streaks: [{ startDate: dayjs().format(DATETIME_FORMAT) }]
     }
@@ -687,7 +696,7 @@ describe("Home", (): void => {
   })
 
   test("clamps future date to current time", async (): Promise<void> => {
-    const updated: ISubstance = {
+    const updated: Substance = {
       ...substance,
       streaks: [{ startDate: dayjs().format(DATETIME_FORMAT) }]
     }

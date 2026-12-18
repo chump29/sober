@@ -4,19 +4,19 @@ import { type GenericSchema, type InferOutput } from "valibot"
 
 import { env } from "../env.ts"
 import { Endpoint, FetchError, HttpMethod, handleError, validate } from "../utils/index.ts"
-import { FetchClientSettingsSchema, type IFetchClientSettings } from "../utils/interfaces/IFetchClientSettings.ts"
 import { getHeaders } from "../utils/jwt.ts"
+import { type FetchClientSettings, FetchClientSettingsSchema } from "../utils/schemas.ts"
 
 const slashRegex = /\/+$/v
 
 /**
  * Fetch data from URL
- * @param settings{@link IFetchClientSettings}
+ * @param settings{@link FetchClientSettings}
  * @param schema Validation schema (defines output type) or undefined
  * @returns Validated data or null
  */
-export const fetchClient = async <S extends GenericSchema>(
-  settings: IFetchClientSettings,
+const fetchClient = async <S extends GenericSchema>(
+  settings: FetchClientSettings,
   schema?: S
 ): Promise<Nullable<InferOutput<S>>> => {
   const s = validate(settings, FetchClientSettingsSchema)
@@ -72,3 +72,5 @@ export const fetchClient = async <S extends GenericSchema>(
     return null
   }
 }
+
+export { fetchClient }

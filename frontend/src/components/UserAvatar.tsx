@@ -9,8 +9,8 @@ import { colord, extend } from "colord"
 import { default as a11yPlugin } from "colord/plugins/a11y"
 import { default as mixPlugin } from "colord/plugins/mix"
 
+import { type UserAvatarProps } from "../types/shared.ts"
 import { handleError, isDefined } from "../utils/index.ts"
-import { type IUserAvatarProps } from "../utils/interfaces/IUserAvatarProps.ts"
 import { getAllColors } from "../utils/palette.ts"
 import { AvatarType } from "../utils/schemas.ts"
 
@@ -42,7 +42,7 @@ const LIGHT = "#f3f7ff" // --text-primary
 
 const MIX = 0.92
 
-interface IAvatarState {
+interface AvatarState {
   color: string
   src: Nullable<string>
 }
@@ -67,7 +67,7 @@ const getTextColor = (svg: string): string => {
   return tinted.isReadable(base, { level: "AAA", size: "normal" }) ? tinted.toHex() : darkOrLight
 }
 
-export const UserAvatar = ({ name, seed, type, ...others }: IUserAvatarProps): JSX.Element => {
+const UserAvatar = ({ name, seed, type, ...others }: UserAvatarProps): JSX.Element => {
   const [lastStyle, setLastStyle] = useState<Nullable<Style>>(null)
 
   const hasType = type !== undefined && type !== null
@@ -104,7 +104,7 @@ export const UserAvatar = ({ name, seed, type, ...others }: IUserAvatarProps): J
 
   const userSeed = seed ?? cleanName
 
-  const { color, src } = useMemo((): IAvatarState => {
+  const { color, src } = useMemo((): AvatarState => {
     if (activeStyle === null) {
       return { color: FALLBACK_COLOR, src: null }
     }
@@ -119,7 +119,7 @@ export const UserAvatar = ({ name, seed, type, ...others }: IUserAvatarProps): J
     return {
       color: getTextColor(avatar.toString()),
       src: avatar.toDataUri()
-    } satisfies IAvatarState
+    } satisfies AvatarState
   }, [activeStyle, userSeed])
 
   return (
@@ -140,3 +140,5 @@ export const UserAvatar = ({ name, seed, type, ...others }: IUserAvatarProps): J
     </Box>
   )
 }
+
+export { UserAvatar }

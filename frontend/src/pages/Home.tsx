@@ -46,7 +46,10 @@ import { Coin } from "../components/Coin.tsx"
 import { Substances } from "../components/Substances.tsx"
 import { env } from "./../env.ts"
 import { useResetSubstance, useUpdateStreak, useUpdateSubstance } from "../hooks/mutate.ts"
+import { type Metric } from "../types/metrics.ts"
+import { type SharedProps } from "../types/shared.ts"
 import {
+  type DisplayStats,
   useCost,
   useDays,
   useFortnights,
@@ -57,56 +60,54 @@ import {
   useWeeks,
   useYears
 } from "../utils/displayStore.ts"
-import { currencyFormatter, handleError, isDefined, Metric, validate } from "../utils/index.ts"
-import { type IDisplayStats } from "../utils/interfaces/IDisplay.ts"
-import { type IMetric } from "../utils/interfaces/IMetric.ts"
-import { getStartDate, type IStreak, type ISubstance } from "../utils/interfaces/ISubstance.ts"
-import { type ISubstancesProps } from "../utils/interfaces/ISubstancesProps.ts"
+import { currencyFormatter, getStartDate, handleError, isDefined, MetricUnit, validate } from "../utils/index.ts"
 import {
   DATETIME_FORMAT,
   DATETIME_FORMAT_OUTPUT,
   DATETIME_FORMAT_SHORT_OUTPUT,
   DATETIME_MANTINE,
   DateTimeSchema,
-  type IUpdateStreak,
-  StatsType
+  StatsType,
+  type Streak,
+  type Substance,
+  type UpdateStreak
 } from "../utils/schemas.ts"
 
 import "@mantine/dates/styles.css"
 import "./Home.css"
 
-const metrics: readonly IMetric[] = [
+const metrics: readonly Metric[] = [
   {
     icon: IconStopwatch,
-    label: Metric.Seconds
+    label: MetricUnit.Seconds
   },
   {
     icon: IconClock,
-    label: Metric.Minutes
+    label: MetricUnit.Minutes
   },
   {
     icon: IconHourglass,
-    label: Metric.Hours
+    label: MetricUnit.Hours
   },
   {
     icon: IconCalendarEvent,
-    label: Metric.Days
+    label: MetricUnit.Days
   },
   {
     icon: IconCalendarWeek,
-    label: Metric.Weeks
+    label: MetricUnit.Weeks
   },
   {
     icon: IconCalendarDue,
-    label: Metric.Fortnights
+    label: MetricUnit.Fortnights
   },
   {
     icon: IconCalendarMonth,
-    label: Metric.Months
+    label: MetricUnit.Months
   },
   {
     icon: IconCalendar,
-    label: Metric.Years
+    label: MetricUnit.Years
   }
 ]
 
@@ -122,13 +123,13 @@ const dateTimePickerStyles: DateTimePickerProps["styles"] = {
   }
 }
 
-export const Home = ({
+const Home = ({
   allSubstances,
   selectedSubstance,
   setSelectedSubstance,
   substances,
   user
-}: ISubstancesProps): JSX.Element => {
+}: SharedProps): JSX.Element => {
   const [openedCoin, { open: openCoin, close: closeCoin }] = useDisclosure(false)
   const [openedReset, { open: openReset, close: closeReset }] = useDisclosure(false)
 
@@ -142,7 +143,7 @@ export const Home = ({
 
   const startDate = getStartDate(selectedSubstance)
 
-  const previousStreak = selectedSubstance.streaks.findLast((s: IStreak): boolean => isDefined(s.endDate))
+  const previousStreak = selectedSubstance.streaks.findLast((s: Streak): boolean => isDefined(s.endDate))
 
   const today = dayjs().format(DATETIME_MANTINE)
 
@@ -217,13 +218,13 @@ export const Home = ({
       await updateSubstance({
         ...selectedSubstance,
         showTime: options.isShowTime
-      } satisfies ISubstance)
+      } satisfies Substance)
     }
 
     const data = await updateStreak({
       id,
       startDate: date
-    } satisfies IUpdateStreak)
+    } satisfies UpdateStreak)
 
     if (data === null) {
       const message = `Could not update date for ${selectedSubstance.name}.`
@@ -265,7 +266,7 @@ export const Home = ({
     })
   }
 
-  const stats: IDisplayStats = {
+  const stats: DisplayStats = {
     days: useDays(),
     fortnights: useFortnights(),
     hours: useHours(),
@@ -420,7 +421,7 @@ export const Home = ({
           </Grid.Col>
         </Grid>
         <Grid>
-          {metrics.map((metric: IMetric): JSX.Element => {
+          {metrics.map((metric: Metric): JSX.Element => {
             const Icon = metric.icon
 
             return (
@@ -498,3 +499,5 @@ export const Home = ({
     </>
   )
 }
+
+export { Home }

@@ -15,10 +15,18 @@ import { default as fetchMock } from "jest-fetch-mock"
 import { type Cache, SWRConfig, unstable_serialize } from "swr"
 import { match, P } from "ts-pattern"
 
+import { type SharedProps } from "../../../src/types/shared.ts"
+import { defaultSubstance } from "../../../src/types/substances.ts"
 import { Endpoint, getKeyByValue, HttpMethod, isDefined, validate } from "../../../src/utils/index.ts"
-import { defaultSubstance, type ISubstance, SubstanceSchema } from "../../../src/utils/interfaces/ISubstance.ts"
-import { type ISubstancesProps } from "../../../src/utils/interfaces/ISubstancesProps.ts"
-import { AvatarType, CostType, type IUser, StatsType, UserSchema } from "../../../src/utils/schemas.ts"
+import {
+  AvatarType,
+  CostType,
+  StatsType,
+  type Substance,
+  SubstanceSchema,
+  type User,
+  UserSchema
+} from "../../../src/utils/schemas.ts"
 import { getSubstance, HttpStatus, toDisplay } from "../utils/helpers.ts"
 
 const showNotificationMock = mock((): void => undefined)
@@ -37,12 +45,12 @@ mock.module(
   })
 )
 
-let substance: ISubstance
+let substance: Substance
 let setSelectedSubstance: ReturnType<typeof mock>
 let currentUser: Nullable<string>
-let fetchResponse: Nullable<ISubstance>
-let userProfile: Nullable<IUser> = null
-let userFetchResponse: Nullable<IUser> = null
+let fetchResponse: Nullable<Substance>
+let userProfile: Nullable<User> = null
+let userFetchResponse: Nullable<User> = null
 let lastRequest: Nullable<Request> = null
 
 const fetch = fetchMock.enableMocks().mockResponse((req: Request): Response => {
@@ -62,11 +70,9 @@ const fetch = fetchMock.enableMocks().mockResponse((req: Request): Response => {
     })
 })
 
-const { Settings }: { Settings: (props: ISubstancesProps) => JSX.Element } = await import(
-  "../../../src/pages/Settings.tsx"
-) // set up mocks first
+const { Settings }: { Settings: (props: SharedProps) => JSX.Element } = await import("../../../src/pages/Settings.tsx") // set up mocks first
 
-const renderSettings = async (overrides: Partial<ISubstancesProps> = {}): Promise<void> => {
+const renderSettings = async (overrides: Partial<SharedProps> = {}): Promise<void> => {
   const props = {
     allSubstances: [substance],
     selectedSubstance: substance,

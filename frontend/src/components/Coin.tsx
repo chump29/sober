@@ -7,7 +7,7 @@ import { Box, Button, Group, Modal, Stack, Text, ThemeIcon, Tooltip } from "@man
 import { default as pluralize } from "@jarrodek/pluralize"
 import { convertNumberToRoman, numeralValidation } from "cr-numeral"
 
-import { type ICoinProps } from "../utils/interfaces/ICoinProps.ts"
+import { type CoinProps } from "../types/shared.ts"
 
 const coinBranchesStyle: CSSProperties = {
   textShadow: "var(--shadow-coin-branches)",
@@ -83,7 +83,7 @@ const AACoin = ({ numeral }: { numeral: string }): JSX.Element => (
 
 const MAX_YEARS = 3999
 
-export const Coin = memo(({ close, months, open, isOpened, years }: ICoinProps): JSX.Element => {
+const Coin = memo(({ close, months, open, isOpened, years }: CoinProps): JSX.Element => {
   const m = Math.trunc(months)
   const y = Math.trunc(years)
 
@@ -161,3 +161,5 @@ export const Coin = memo(({ close, months, open, isOpened, years }: ICoinProps):
     </>
   )
 })
+
+export { Coin }

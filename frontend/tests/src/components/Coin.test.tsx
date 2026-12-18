@@ -7,7 +7,7 @@ import { createTheme, MantineProvider, Modal } from "@mantine/core"
 import { fireEvent, render, screen } from "@testing-library/react"
 
 import { Coin } from "../../../src/components/Coin.tsx"
-import { type ICoinProps } from "../../../src/utils/interfaces/ICoinProps.ts"
+import { type CoinProps } from "../../../src/types/shared.ts"
 
 const theme = createTheme({
   components: {
@@ -21,7 +21,7 @@ const theme = createTheme({
   }
 })
 
-const renderCoin = (overrides: Partial<ICoinProps> = {}): void => {
+const renderCoin = (overrides: Partial<CoinProps> = {}): void => {
   const props = {
     close: mock((): void => undefined),
     isOpened: false,
@@ -29,7 +29,7 @@ const renderCoin = (overrides: Partial<ICoinProps> = {}): void => {
     open: mock((): void => undefined),
     years: 0,
     ...overrides
-  } satisfies ICoinProps
+  } satisfies CoinProps
 
   render(
     <MantineProvider theme={theme}>

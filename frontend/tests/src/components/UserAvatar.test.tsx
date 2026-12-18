@@ -4,13 +4,15 @@ import { type JSX } from "react"
 
 import { MantineProvider } from "@mantine/core"
 
+import { type Prettify } from "@postfmly/types"
+
 import { fakerEN_US as fake } from "@faker-js/faker"
 import { type RenderResult, render, screen, waitFor } from "@testing-library/react"
 import { colord, extend } from "colord"
 import { default as mixPlugin } from "colord/plugins/mix"
 
+import { type UserAvatarProps } from "../../../src/types/shared.ts"
 import { getObjectValues } from "../../../src/utils/index.ts"
-import { type IUserAvatarProps } from "../../../src/utils/interfaces/IUserAvatarProps.ts"
 import { AvatarType } from "../../../src/utils/schemas.ts"
 
 extend([mixPlugin])
@@ -41,15 +43,17 @@ mock.module(
   })
 )
 
-const { UserAvatar }: { UserAvatar: (props: IUserAvatarProps) => JSX.Element } = await import(
+const { UserAvatar }: { UserAvatar: (props: UserAvatarProps) => JSX.Element } = await import(
   "../../../src/components/UserAvatar.tsx"
 ) // set up mocks first
 
-type TUserAvatarTestProps = IUserAvatarProps & {
-  "data-testid"?: string
-}
+type UserAvatarTestProps = Prettify<
+  UserAvatarProps & {
+    "data-testid"?: string
+  }
+>
 
-const renderAvatar = (props: TUserAvatarTestProps): RenderResult =>
+const renderAvatar = (props: UserAvatarTestProps): RenderResult =>
   render(<UserAvatar type={AvatarType.Glass} {...props} />, { wrapper: MantineProvider })
 
 beforeEach((): void => {

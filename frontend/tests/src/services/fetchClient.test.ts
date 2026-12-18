@@ -7,7 +7,7 @@ import { strictObject, string } from "valibot"
 
 import { fetchClient } from "../../../src/services/fetchClient.ts"
 import { Endpoint, HttpMethod } from "../../../src/utils/index.ts"
-import { BooleanSchema, type IForgot } from "../../../src/utils/schemas.ts"
+import { BooleanSchema, type Forgot } from "../../../src/utils/schemas.ts"
 import { HttpStatus } from "../utils/helpers.ts"
 
 const ResponseSchema = strictObject({
@@ -115,7 +115,7 @@ describe("fetchClient", (): void => {
 
     const result = await fetchClient(
       {
-        body: { email: fake.internet.email() } satisfies IForgot,
+        body: { email: fake.internet.email() } satisfies Forgot,
         endpoint: Endpoint.Forgot,
         method: HttpMethod.POST
       },

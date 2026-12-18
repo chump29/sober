@@ -6,8 +6,11 @@ import { fakerEN_US as fake } from "@faker-js/faker"
 import { renderHook } from "@testing-library/react"
 import { default as dayjs } from "dayjs"
 
+import { type Cost } from "../../../src/types/metrics.ts"
+import { defaultSubstance } from "../../../src/types/substances.ts"
 import { TIME } from "../../../src/utils/calc.ts"
 import {
+  type DisplayActions,
   displayStore,
   useCost,
   useDays,
@@ -21,10 +24,7 @@ import {
   useWeeks,
   useYears
 } from "../../../src/utils/displayStore.ts"
-import { type ICost } from "../../../src/utils/interfaces/ICost.ts"
-import { type IDisplayActions } from "../../../src/utils/interfaces/IDisplay.ts"
-import { defaultSubstance, type ISubstance } from "../../../src/utils/interfaces/ISubstance.ts"
-import { CostType, DATETIME_FORMAT } from "../../../src/utils/schemas.ts"
+import { CostType, DATETIME_FORMAT, type Substance } from "../../../src/utils/schemas.ts"
 import { getSubstance } from "./helpers.ts"
 
 beforeEach((): void => {
@@ -151,7 +151,7 @@ describe("displayStore", (): void => {
 
     displayStore.getState().actions.setSelectedSubstance(substance)
 
-    expect(renderHook((): Nullable<ICost> => useCost()).result.current).toStrictEqual(displayStore.getState().cost)
+    expect(renderHook((): Nullable<Cost> => useCost()).result.current).toStrictEqual(displayStore.getState().cost)
     expect(renderHook((): number => useDays()).result.current).toBe(displayStore.getState().days)
     expect(renderHook((): number => useFortnights()).result.current).toBe(displayStore.getState().fortnights)
     expect(renderHook((): number => useHours()).result.current).toBe(displayStore.getState().hours)
@@ -160,8 +160,8 @@ describe("displayStore", (): void => {
     expect(renderHook((): number => useSeconds()).result.current).toBe(displayStore.getState().seconds)
     expect(renderHook((): number => useWeeks()).result.current).toBe(displayStore.getState().weeks)
     expect(renderHook((): number => useYears()).result.current).toBe(displayStore.getState().years)
-    expect(renderHook((): ISubstance => useSelectedSubstance()).result.current).toStrictEqual(substance)
-    expect(renderHook((): IDisplayActions => useDisplayStoreActions()).result.current).toBe(
+    expect(renderHook((): Substance => useSelectedSubstance()).result.current).toStrictEqual(substance)
+    expect(renderHook((): DisplayActions => useDisplayStoreActions()).result.current).toBe(
       displayStore.getState().actions
     )
   })

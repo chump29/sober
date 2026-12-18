@@ -7,14 +7,12 @@ import { IconArrowBack, IconVolume, IconVolumeOff } from "@tabler/icons-react"
 import { ActionIcon, Box, Button, Center, Modal, Slider, Stack, Text, Tooltip, Transition } from "@mantine/core"
 import { useCounter, useInterval } from "@mantine/hooks"
 
-import { type Nullable, type Optional } from "@postfmly/types"
+import { type NonEmptyArray, type Nullable, type Optional } from "@postfmly/types"
 
 import { default as dayjs } from "dayjs"
 
+import { type ModalProps } from "../types/ui.ts"
 import { ONE_SECOND_IN_MS } from "../utils/index.ts"
-import { type IAudioControlsProps } from "../utils/interfaces/IAudioControlsProps.ts"
-import { type IModalProps } from "../utils/interfaces/IModalProps.ts"
-import { type IPhase } from "../utils/interfaces/IPhase.ts"
 
 /*
  * McAllister, M. J., Martaindale, M. H., Sutton, N., & Andersen, J. P. (2026).
@@ -24,7 +22,13 @@ import { type IPhase } from "../utils/interfaces/IPhase.ts"
  * https://doi.org/10.1016/j.cpnec.2026.100360
  */
 
-const PHASES: readonly [IPhase, ...IPhase[]] = [
+interface Phase {
+  label: string
+  opacity: number
+  scale: number
+}
+
+const PHASES: Readonly<NonEmptyArray<Phase>> = [
   { label: "Inhale slowly…", opacity: 1, scale: 1.25 },
   { label: "Hold…", opacity: 0.75, scale: 1.25 },
   { label: "Exhale slowly…", opacity: 1, scale: 0.9 },
@@ -75,7 +79,14 @@ const DEFAULT_VOLUME = 0.5
 // ^ from https://pixabay.com/music/meditationspiritual-meditation-background-589188/
 const AUDIO_FILE = "/craving.mp3"
 
-const useAmbientAudio = (src: string, isOpened: boolean, isPlaying: boolean, volume: number): void => {
+interface AmbientAudioOptions {
+  isOpened: boolean
+  isPlaying: boolean
+  src: string
+  volume: number
+}
+
+const useAmbientAudio = ({ src, isOpened, isPlaying, volume }: AmbientAudioOptions): void => {
   const audioRef = useRef<Nullable<HTMLAudioElement>>(null)
 
   const frameRef = useRef<Nullable<number>>(null)
@@ -191,7 +202,14 @@ const useAmbientAudio = (src: string, isOpened: boolean, isPlaying: boolean, vol
 
 const MAX_VOLUME = 100
 
-const AudioControls = ({ isMuted, onToggleMute, onVolumeChange, volume }: IAudioControlsProps): JSX.Element => {
+interface AudioControlsProps {
+  isMuted: boolean
+  onToggleMute: () => void
+  onVolumeChange: (value: number) => void
+  volume: number
+}
+
+const AudioControls = ({ isMuted, onToggleMute, onVolumeChange, volume }: AudioControlsProps): JSX.Element => {
   const label = isMuted ? "Unmute" : "Mute"
 
   return (
@@ -217,7 +235,7 @@ const AudioControls = ({ isMuted, onToggleMute, onVolumeChange, volume }: IAudio
   )
 }
 
-export const Craving = ({ close, isOpened }: IModalProps): JSX.Element => {
+const Craving = ({ close, isOpened }: ModalProps): JSX.Element => {
   const [isMuted, setIsMuted] = useState<boolean>(false)
   const [volume, setVolume] = useState<number>(DEFAULT_VOLUME)
 
@@ -226,7 +244,12 @@ export const Craving = ({ close, isOpened }: IModalProps): JSX.Element => {
   const isReady = seconds > TOTAL_SECONDS
   const isFinished = seconds === 0
 
-  useAmbientAudio(AUDIO_FILE, isOpened, isOpened && !isFinished && !isMuted, volume)
+  useAmbientAudio({
+    src: AUDIO_FILE,
+    isOpened,
+    isPlaying: isOpened && !isFinished && !isMuted,
+    volume
+  })
 
   const sessionSeconds = Math.min(seconds, TOTAL_SECONDS)
   const elapsed = TOTAL_SECONDS - sessionSeconds
@@ -362,3 +385,5 @@ export const Craving = ({ close, isOpened }: IModalProps): JSX.Element => {
     </Modal>
   )
 }
+
+export { Craving }

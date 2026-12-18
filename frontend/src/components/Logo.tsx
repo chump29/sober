@@ -6,7 +6,7 @@ import { env } from "../env.ts"
 
 const spaceRegex = /\s+/v
 
-export const Logo = (): JSX.Element => {
+const Logo = (): JSX.Element => {
   const [first, ...rest] = env.TITLE.trim().split(spaceRegex)
   const second = rest.join(" ")
 
@@ -29,3 +29,5 @@ export const Logo = (): JSX.Element => {
     </Group>
   )
 }
+
+export { Logo }

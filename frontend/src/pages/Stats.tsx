@@ -8,7 +8,8 @@ import {
   IconCircleOff,
   IconInfoCircleFilled,
   IconPigMoney,
-  IconRibbonHealth
+  IconRibbonHealth,
+  type TablerIcon
 } from "@tabler/icons-react"
 
 import { LineChart, type LineChartProps } from "@mantine/charts"
@@ -28,36 +29,22 @@ import {
 } from "@mantine/core"
 import { useMediaQuery } from "@mantine/hooks"
 
+import { type Optional, type Prettify } from "@postfmly/types"
+
 import { default as pluralize } from "@jarrodek/pluralize"
 import { default as dayjs } from "dayjs"
 import { match, P } from "ts-pattern"
 
 import { Substances } from "../components/Substances.tsx"
+import { type Chart, type Savings } from "../types/metrics.ts"
+import { type SharedProps } from "../types/shared.ts"
+import { type SelectDisplay } from "../types/ui.ts"
 import { calculateSavings, calculateStats, getDiff, TIME } from "../utils/calc.ts"
-import { currencyFormatter, FACTOR, isDefined, Per, round } from "../utils/index.ts"
-import { type IInterval } from "../utils/interfaces/IInterval.ts"
-import { type ISavings } from "../utils/interfaces/ISavings.ts"
-import {
-  type IAlcohol,
-  type ICannabis,
-  type IChart,
-  type IHealth,
-  type IOpioids,
-  type ISedatives,
-  type ISmoking,
-  type IStat,
-  type IStimulants
-} from "../utils/interfaces/IStats.ts"
-import { type ISubstancesProps } from "../utils/interfaces/ISubstancesProps.ts"
+import { useMinutes } from "../utils/displayStore.ts"
+import { currencyFormatter, FACTOR, getLongestStreak, getStartDate, isDefined, Per, round } from "../utils/index.ts"
 import { DATETIME_FORMAT_SHORT, StatsType } from "../utils/schemas.ts"
 
 import "@mantine/charts/styles.css"
-
-import { type Optional } from "@postfmly/types"
-
-import { useMinutes } from "../utils/displayStore.ts"
-import { type IHealthBarItem } from "../utils/interfaces/IHealthBarItem.ts"
-import { getLongestStreak, getStartDate } from "../utils/interfaces/ISubstance.ts"
 
 const X_ANGLE = -45
 const X_HEIGHT_MOBILE = 45
@@ -122,14 +109,23 @@ const K = {
 
 const recovery = (k: number, days: number): number => round(FACTOR * (1 - Math.exp(-k * days)))
 
-const health = (type: StatsType, days: number): Optional<IHealth> => {
+type HealthStats<T extends StatsType, K extends string> = Prettify<Record<K | "overall", number> & { type: T }>
+type Alcohol = HealthStats<typeof StatsType.Alcohol, "bloodPressure" | "longTerm" | "sleep">
+type Cannabis = HealthStats<typeof StatsType.Cannabis, "focus" | "sleep" | "thc">
+type Opioids = HealthStats<typeof StatsType.Opioids, "mood" | "physical" | "sleep">
+type Sedatives = HealthStats<typeof StatsType.Sedatives, "anxiety" | "sleep" | "withdrawal">
+type Smoking = HealthStats<typeof StatsType.Smoking, "longTerm" | "lungFunction" | "oxygenation">
+type Stimulants = HealthStats<typeof StatsType.Stimulants, "cardiovascular" | "dopamine" | "sleep">
+type Health = Alcohol | Cannabis | Opioids | Sedatives | Smoking | Stimulants
+
+const health = (type: StatsType, days: number): Optional<Health> => {
   if (days === 0) {
     return undefined
   }
 
-  return match<StatsType, Optional<IHealth>>(type)
+  return match<StatsType, Optional<Health>>(type)
     .with(StatsType.None, () => undefined)
-    .with(StatsType.Alcohol, (): IAlcohol => {
+    .with(StatsType.Alcohol, (): Alcohol => {
       const rates = K[StatsType.Alcohol]
 
       return {
@@ -138,9 +134,9 @@ const health = (type: StatsType, days: number): Optional<IHealth> => {
         overall: recovery(rates.OVERALL, days),
         sleep: recovery(rates.SLEEP, days),
         type: StatsType.Alcohol
-      } satisfies IAlcohol
+      }
     })
-    .with(StatsType.Cannabis, (): ICannabis => {
+    .with(StatsType.Cannabis, (): Cannabis => {
       const rates = K[StatsType.Cannabis]
 
       return {
@@ -151,7 +147,7 @@ const health = (type: StatsType, days: number): Optional<IHealth> => {
         type: StatsType.Cannabis
       }
     })
-    .with(StatsType.Opioids, (): IOpioids => {
+    .with(StatsType.Opioids, (): Opioids => {
       const rates = K[StatsType.Opioids]
 
       return {
@@ -162,7 +158,7 @@ const health = (type: StatsType, days: number): Optional<IHealth> => {
         type: StatsType.Opioids
       }
     })
-    .with(StatsType.Sedatives, (): ISedatives => {
+    .with(StatsType.Sedatives, (): Sedatives => {
       const rates = K[StatsType.Sedatives]
 
       return {
@@ -173,7 +169,7 @@ const health = (type: StatsType, days: number): Optional<IHealth> => {
         withdrawal: recovery(rates.WITHDRAWAL, days)
       }
     })
-    .with(StatsType.Smoking, (): ISmoking => {
+    .with(StatsType.Smoking, (): Smoking => {
       const rates = K[StatsType.Smoking]
 
       return {
@@ -182,9 +178,9 @@ const health = (type: StatsType, days: number): Optional<IHealth> => {
         overall: recovery(rates.OVERALL, days),
         oxygenation: recovery(rates.OXYGENATION, days),
         type: StatsType.Smoking
-      } satisfies ISmoking
+      }
     })
-    .with(StatsType.Stimulants, (): IStimulants => {
+    .with(StatsType.Stimulants, (): Stimulants => {
       const rates = K[StatsType.Stimulants]
 
       return {
@@ -205,10 +201,10 @@ const DAYS_IN_QUARTER = 90
 const DAYS_IN_HALF_YEAR = 180
 const DAYS_IN_YEAR = 365
 
-const chart = (savings: ISavings, days: number, isMobile: boolean): IChart[] => {
+const chart = (savings: Savings, days: number, isMobile: boolean): Chart[] => {
   const intDays = Math.trunc(days)
 
-  const milestones: IChart[] = [
+  const milestones: Chart[] = [
     { days: 1, label: "1 Day", savings: savings.day },
     { days: TIME.DAYS_PER_WEEK, label: "1 Week", savings: savings.week },
     { days: DAYS_IN_MONTH, label: "30 Days", savings: savings.month },
@@ -216,19 +212,23 @@ const chart = (savings: ISavings, days: number, isMobile: boolean): IChart[] => 
     { days: DAYS_IN_QUARTER, label: "90 Days", savings: savings.months3 },
     { days: DAYS_IN_HALF_YEAR, label: "6 Months", savings: savings.months6 },
     { days: DAYS_IN_YEAR, label: "1 Year", savings: savings.year }
-  ].filter((milestone: IChart): boolean => milestone.days !== intDays)
+  ].filter((milestone: Chart): boolean => milestone.days !== intDays)
 
   return [
     ...milestones,
     { days, label: isMobile ? "Today" : `Today (${pluralize("Day", intDays, true)})`, savings: savings.today },
     { days: intDays + TIME.DAYS_PER_YEAR, label: isMobile ? "+1 Year" : "1 Year From Now", savings: savings.next }
-  ].sort((a: IChart, b: IChart): number => a.days - b.days)
+  ].sort((a: Chart, b: Chart): number => a.days - b.days)
 }
 
-const HealthBars = ({ items }: { items: IHealthBarItem[] }): JSX.Element => (
+interface HealthBarItem extends SelectDisplay {
+  tooltip: string
+}
+
+const HealthBars = ({ items }: { items: HealthBarItem[] }): JSX.Element => (
   <Stack gap="xs">
     {items.map(
-      (item: IHealthBarItem): JSX.Element => (
+      (item: HealthBarItem): JSX.Element => (
         <Box key={item.label}>
           <Text size="xs">{item.label}</Text>
           <Tooltip label={item.tooltip}>
@@ -247,10 +247,21 @@ const HealthBars = ({ items }: { items: IHealthBarItem[] }): JSX.Element => (
 const ICON_SIZE = "clamp(1rem, 2vw, 1.25rem)"
 const iconStyle: CSSProperties = { height: ICON_SIZE, width: ICON_SIZE }
 
-const Stat = (stat: IStat): JSX.Element => {
+interface Stat {
+  bg: string
+  color: string
+  description: string
+  icon: TablerIcon
+  isMoney?: boolean
+  label: string
+  tooltip?: string
+  value?: number | Health
+}
+
+const Stat = (stat: Stat): JSX.Element => {
   const Icon = stat.icon
 
-  const statValue = match<Pick<IStat, "isMoney" | "value">, JSX.Element>(stat)
+  const statValue = match<Pick<Stat, "isMoney" | "value">, JSX.Element>(stat)
     .with({ value: 0 }, () => <IconCircleOff style={iconStyle} />)
     .with({ isMoney: true, value: P.number }, ({ value }) => (
       <RollingNumber decimalScale={2} fixedDecimalScale={true} prefix="$" thousandSeparator={true} value={value} />
@@ -476,13 +487,13 @@ const lineChartStyles: LineChartProps["styles"] = {
   }
 }
 
-export const Stats = ({
+const Stats = ({
   allSubstances,
   selectedSubstance,
   setSelectedSubstance,
   substances,
   user
-}: ISubstancesProps): JSX.Element => {
+}: SharedProps): JSX.Element => {
   useMinutes() // trigger render every minute
 
   const isMobile = useMediaQuery("(max-width: 48em)")
@@ -493,7 +504,12 @@ export const Stats = ({
 
   const stats = calculateStats(startDate, selectedSubstance.showDecimals, now)
 
-  const savings = calculateSavings(startDate, selectedSubstance.cost, selectedSubstance.costType, now)
+  const savings = calculateSavings({
+    cost: selectedSubstance.cost,
+    costType: selectedSubstance.costType,
+    date: startDate,
+    now
+  })
 
   const { days } = stats
 
@@ -501,7 +517,7 @@ export const Stats = ({
 
   const total = round(savings.today)
 
-  const costs: IInterval[] = [
+  const costs: SelectDisplay[] = [
     {
       label: Per.Second,
       value: dailyCost / TIME.SECONDS_PER_DAY
@@ -649,7 +665,7 @@ export const Stats = ({
                 <Paper>
                   <SimpleGrid cols={1} spacing={0}>
                     {costs.map(
-                      (interval: IInterval, index: number): JSX.Element => (
+                      (interval: SelectDisplay, index: number): JSX.Element => (
                         <Group
                           bg={index % 2 === 1 ? "var(--bg-secondary)" : undefined}
                           justify="space-between"
@@ -681,3 +697,5 @@ export const Stats = ({
     </Stack>
   )
 }
+
+export { Stats }

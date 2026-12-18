@@ -22,7 +22,7 @@ import { Notifications } from "@mantine/notifications"
 
 import { parse as ms } from "@lukeed/ms"
 
-export const theme: MantineThemeOverride = createTheme({
+const theme: MantineThemeOverride = createTheme({
   cursorType: "pointer",
 
   defaultRadius: "xl",
@@ -238,3 +238,5 @@ export const theme: MantineThemeOverride = createTheme({
     xs: "0.5rem"
   }
 })
+
+export { theme }

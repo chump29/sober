@@ -16,31 +16,32 @@ import { default as dayjs } from "dayjs"
 import { default as fetchMock } from "jest-fetch-mock"
 import { match, P } from "ts-pattern"
 
-import { Endpoint, HttpMethod, handleError, Page, validate } from "../../src/utils/index.ts"
-import { type IDisplayActions } from "../../src/utils/interfaces/IDisplay.ts"
-import { type IModalProps } from "../../src/utils/interfaces/IModalProps.ts"
-import { getStartDate, type ISubstance, SubstanceSchema } from "../../src/utils/interfaces/ISubstance.ts"
-import { type IUserAvatarProps } from "../../src/utils/interfaces/IUserAvatarProps.ts"
+import { type UserAvatarProps } from "../../src/types/shared.ts"
+import { type ModalProps } from "../../src/types/ui.ts"
+import { type DisplayActions } from "../../src/utils/displayStore.ts"
+import { Endpoint, getStartDate, HttpMethod, handleError, Page, validate } from "../../src/utils/index.ts"
 import {
   AvatarType,
   DATETIME_FORMAT,
-  type IUser,
   MAX_LEN_EMAIL,
   MAX_LEN_STR,
-  OTP_LEN
+  OTP_LEN,
+  type Substance,
+  SubstanceSchema,
+  type User
 } from "../../src/utils/schemas.ts"
 import { getSubstance } from "./utils/helpers.ts"
 
 const version = fake.system.semver()
 
 let token: string
-let userProfile: IUser
+let userProfile: User
 
 const substance = validate(getSubstance(), SubstanceSchema)
 if (!substance) {
   throw new Error("Invalid test substance")
 }
-let substances: ISubstance[] = [substance]
+let substances: Substance[] = [substance]
 
 const fetch = fetchMock.enableMocks().mockResponse(
   (req: Request): Response =>
@@ -99,12 +100,14 @@ mock.module(
   })
 )
 
-type SwrFetcher = (key: readonly [string, string]) => Promise<unknown>
+type Token = readonly [string, string]
+
+type SwrFetcher = (key: Token) => Promise<unknown>
 
 mock.module(
   "swr/immutable",
   (): MockComponent => ({
-    default: mock((key: unknown, fetcher?: SwrFetcher, options?: { onSuccess?: (data: ISubstance[]) => void }) => {
+    default: mock((key: unknown, fetcher?: SwrFetcher, options?: { onSuccess?: (data: Substance[]) => void }) => {
       if (key === Endpoint.Version) {
         if (!hasFetchedVersion) {
           hasFetchedVersion = true
@@ -127,7 +130,7 @@ mock.module(
       }
 
       if (Array.isArray(key) && key.length === 2 && typeof key[0] === "string" && typeof key[1] === "string") {
-        const tupleKey: readonly [string, string] = [key[0], key[1]]
+        const tupleKey: Token = [key[0], key[1]]
 
         if (tupleKey[0] === Endpoint.User) {
           return {
@@ -162,16 +165,16 @@ mock.module(
 
 const setSelectedSubstance = mock((): void => undefined)
 const setDisplay = mock((): void => undefined)
-const getSelectedSubstance = mock((): ISubstance => substance)
+const getSelectedSubstance = mock((): Substance => substance)
 mock.module(
   "../../src/utils/displayStore.ts",
   (): MockComponent => ({
-    useDisplayStoreActions: (): IDisplayActions => ({
+    useDisplayStoreActions: (): DisplayActions => ({
       getSelectedSubstance,
       setDisplay,
       setSelectedSubstance
     }),
-    useSelectedSubstance: (): ISubstance => substance
+    useSelectedSubstance: (): Substance => substance
   })
 )
 
@@ -239,7 +242,7 @@ mock.module(
   })
 )
 
-const Support = ({ close, isOpened }: IModalProps): Nullable<JSX.Element> =>
+const Support = ({ close, isOpened }: ModalProps): Nullable<JSX.Element> =>
   isOpened ? (
     <div data-testid="support">
       <button onClick={close} type="button">
@@ -249,12 +252,12 @@ const Support = ({ close, isOpened }: IModalProps): Nullable<JSX.Element> =>
   ) : null
 mock.module("../../src/components/Support.tsx", (): MockComponent => ({ Support }))
 
-const UserAvatar = ({ name, onClick }: IUserAvatarProps): JSX.Element => (
+const UserAvatar = ({ name, onClick }: UserAvatarProps): JSX.Element => (
   <Avatar alt={name} onClick={onClick} src="data:image/svg+xml," />
 )
 mock.module("../../src/components/UserAvatar.tsx", (): MockComponent => ({ UserAvatar }))
 
-const Craving = ({ close, isOpened }: IModalProps): Nullable<JSX.Element> =>
+const Craving = ({ close, isOpened }: ModalProps): Nullable<JSX.Element> =>
   isOpened ? (
     <div data-testid="craving">
       <button onClick={close} type="button">

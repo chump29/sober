@@ -1,8 +1,11 @@
 import { error } from "@postfmly/logger"
-import { type Nullable, type Optional } from "@postfmly/types"
+import { type Nullable, type Optional, type ValueOf } from "@postfmly/types"
 
+import { type Dayjs, default as dayjs } from "dayjs"
 import { match, P } from "ts-pattern"
 import { type GenericSchema, type InferOutput, isValiError, parse, summarize } from "valibot"
+
+import { type Streak, type Substance } from "./schemas.ts"
 
 /**
  * Show {@link https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API Fetch API} error message
@@ -95,7 +98,7 @@ const Page = {
   Stats: "stats"
 } as const
 
-type Page = (typeof Page)[keyof typeof Page]
+type Page = ValueOf<typeof Page>
 
 /** Endpoints */
 const Endpoint = {
@@ -115,13 +118,13 @@ const Endpoint = {
   Version: "version"
 } as const
 
-type Endpoint = (typeof Endpoint)[keyof typeof Endpoint]
+type Endpoint = ValueOf<typeof Endpoint>
 
 /** Maximum number of substances allowed */
 const MAX_SUBSTANCES = 5
 
-/** Metrics */
-const Metric = {
+/** Metric Units */
+const MetricUnit = {
   Days: "days",
   Fortnights: "fortnights",
   Hours: "hours",
@@ -171,7 +174,7 @@ const Mode = {
   Reset: "reset"
 } as const
 
-type Mode = (typeof Mode)[keyof typeof Mode]
+type Mode = ValueOf<typeof Mode>
 
 /**
  * Get random element from array
@@ -191,7 +194,7 @@ const ONE_SECOND_IN_MS = 1000
 
 /**
  * Get object values
- * @summary Works on Record<string, string | number>
+ * @remarks Works on Record<string, string | number>
  * @param obj Object
  * @returns Array of object values
  */
@@ -208,15 +211,24 @@ const isDefined = <T>(obj: T): obj is NonNullable<T> => {
     return obj.length > 0
   }
 
-  if (obj instanceof Map || obj instanceof Set) {
-    return obj.size > 0
-  }
-
   if (typeof obj === "object") {
     return Object.keys(obj).length > 0
   }
 
-  return true // primitives
+  return true
+}
+
+const getActiveStreak = (substance: Substance): Streak =>
+  substance.streaks.find((s: Streak): boolean => !s.endDate) ?? substance.streaks[0]
+
+const getStartDate = (substance: Substance): string => getActiveStreak(substance).startDate
+
+const getLongestStreak = (substance: Substance, now: Dayjs = dayjs()): Streak => {
+  const getDuration = (streak: Streak): number => Math.max(0, dayjs(streak.endDate ?? now).diff(streak.startDate))
+
+  return substance.streaks.reduce(
+    (longest: Streak, current: Streak): Streak => (getDuration(current) > getDuration(longest) ? current : longest)
+  )
 }
 
 export {
@@ -225,13 +237,15 @@ export {
   FACTOR,
   FetchError,
   getKeyByValue,
+  getLongestStreak,
   getObjectValues,
   getRandomElement,
+  getStartDate,
   HttpMethod,
   handleError,
   isDefined,
   MAX_SUBSTANCES,
-  Metric,
+  MetricUnit,
   Milestone,
   Mode,
   ONE_SECOND_IN_MS,
