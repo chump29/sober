@@ -5,33 +5,34 @@ import { default as fetchMock } from "jest-fetch-mock"
 import { match } from "ts-pattern"
 import { strictObject, string } from "valibot"
 
+import { Endpoint, HttpMethod } from "../../../src/constants/endpoints.ts"
 import { fetchClient } from "../../../src/services/fetchClient.ts"
-import { BooleanSchema, Endpoint, type Forgot, HttpMethod } from "../../../src/utils/schemas.ts"
+import { BooleanSchema, type Forgot } from "../../../src/utils/schemas.ts"
 import { HttpStatus } from "../utils/helpers.ts"
 
 const ResponseSchema = strictObject({
   message: string()
 })
 
-type ResponseMode = "created" | "empty" | "error" | "json" | "ok"
+type ResponseMode = "empty" | "error" | "json" | "ok"
 
 let mode: ResponseMode = "empty"
+
+let jsonMessage = fake.lorem.word()
 
 const fetch = fetchMock.enableMocks().mockResponse(
   (): Response =>
     match<ResponseMode, Response>(mode)
-      .with("created", () => new Response(null, { status: HttpStatus.CREATED }))
       .with("empty", () => new Response(" "))
-      .with("error", () => new Response(null, { status: HttpStatus.IM_A_TEAPOT, statusText: "Teapot" }))
-      .with("json", () => Response.json({ message: "ok" }))
+      .with("error", () => new Response(null, { status: HttpStatus.IM_A_TEAPOT, statusText: fake.lorem.word() }))
+      .with("json", () => Response.json({ message: jsonMessage }))
       .with("ok", () => new Response(null, { status: HttpStatus.OK }))
       .exhaustive()
 )
 
-const deleteRegex = /\/api\/substances\/delete\/1$/v
-
 beforeEach((): void => {
   mode = "empty"
+  jsonMessage = fake.lorem.word()
 })
 
 describe("fetchClient", (): void => {
@@ -39,7 +40,7 @@ describe("fetchClient", (): void => {
     const result = await fetchClient(
       {
         endpoint: Endpoint.Substances,
-        id: -1,
+        id: -fake.number.int({ max: 100, min: 1 }),
         method: HttpMethod.GET,
         token: fake.internet.jwt()
       },
@@ -95,10 +96,12 @@ describe("fetchClient", (): void => {
   test("returns true when delete substance succeeds", async (): Promise<void> => {
     mode = "ok"
 
+    const id = fake.number.int({ max: 100, min: 1 })
+
     const result = await fetchClient(
       {
         endpoint: Endpoint.DeleteSubstance,
-        id: 1,
+        id,
         method: HttpMethod.DELETE,
         token: fake.internet.jwt()
       },
@@ -106,15 +109,20 @@ describe("fetchClient", (): void => {
     )
 
     expect(result).toBe(true)
-    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(deleteRegex), expect.anything())
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringMatching(new RegExp(`/api/substances/delete/${id}$`, "v")),
+      expect.anything()
+    )
   })
 
   test("returns true when forgot endpoint succeeds", async (): Promise<void> => {
     mode = "ok"
 
+    const body: Forgot = { email: fake.internet.email() }
+
     const result = await fetchClient(
       {
-        body: { email: fake.internet.email() } satisfies Forgot,
+        body,
         endpoint: Endpoint.Forgot,
         method: HttpMethod.POST
       },
@@ -122,6 +130,13 @@ describe("fetchClient", (): void => {
     )
 
     expect(result).toBe(true)
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringMatching(new RegExp(`/api/${Endpoint.Forgot}$`, "v")),
+      expect.objectContaining({
+        body: JSON.stringify(body),
+        method: HttpMethod.POST
+      })
+    )
   })
 
   test("parses and validates JSON response", async (): Promise<void> => {
@@ -135,6 +150,6 @@ describe("fetchClient", (): void => {
       ResponseSchema
     )
 
-    expect(result).toStrictEqual({ message: "ok" })
+    expect(result).toStrictEqual({ message: jsonMessage })
   })
 })

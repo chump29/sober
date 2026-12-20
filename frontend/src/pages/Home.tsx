@@ -1,4 +1,4 @@
-import { type ChangeEvent, type CSSProperties, type JSX } from "react"
+import { type ChangeEvent, type CSSProperties, type JSX, useState } from "react"
 
 import {
   IconCalendar,
@@ -14,9 +14,7 @@ import {
   IconHourglass,
   IconPigMoney,
   IconRefresh,
-  IconStopwatch,
-  IconTrash,
-  IconX
+  IconStopwatch
 } from "@tabler/icons-react"
 
 import {
@@ -24,7 +22,6 @@ import {
   Checkbox,
   Grid,
   Group,
-  Modal,
   Paper,
   RollingNumber,
   Stack,
@@ -43,9 +40,17 @@ import { type Nullable } from "@postfmly/types"
 import { default as dayjs } from "dayjs"
 
 import { Coin } from "../components/Coin.tsx"
+import { ResetStreakModal } from "../components/ResetStreakModal.tsx"
 import { Substances } from "../components/Substances.tsx"
-import { env } from "./../env.ts"
-import { useResetSubstance, useUpdateStreak, useUpdateSubstance } from "../hooks/mutate.ts"
+import { MetricUnit, StatsType } from "../constants/metrics.ts"
+import {
+  DATETIME_FORMAT,
+  DATETIME_FORMAT_OUTPUT,
+  DATETIME_FORMAT_SHORT_OUTPUT,
+  DATETIME_MANTINE
+} from "../constants/shared.ts"
+import { env } from "../env.ts"
+import { useUpdateStreak, useUpdateSubstance } from "../hooks/mutate.ts"
 import { type Metric } from "../types/metrics.ts"
 import { type SharedProps } from "../types/shared.ts"
 import {
@@ -60,23 +65,19 @@ import {
   useWeeks,
   useYears
 } from "../utils/displayStore.ts"
-import { currencyFormatter, getStartDate, handleError, isDefined, MetricUnit, validate } from "../utils/index.ts"
-import {
-  DATETIME_FORMAT,
-  DATETIME_FORMAT_OUTPUT,
-  DATETIME_FORMAT_SHORT_OUTPUT,
-  DATETIME_MANTINE,
-  DateTimeSchema,
-  StatsType,
-  type Streak,
-  type Substance,
-  type UpdateStreak
-} from "../utils/schemas.ts"
+import { handleError } from "../utils/errors.ts"
+import { currencyFormatter, isDefined } from "../utils/helpers.ts"
+import { DateTimeSchema, type Streak, type Substance, type UpdateStreak, validate } from "../utils/schemas.ts"
+import { getStartDate } from "../utils/substances.ts"
 
 import "@mantine/dates/styles.css"
 import "./Home.css"
 
-const metrics: readonly Metric[] = [
+const ICON_SIZE = "clamp(1rem, 2vw, 1.25rem)"
+
+const iconStyle: CSSProperties = { height: ICON_SIZE, width: ICON_SIZE }
+
+const metrics: Readonly<Metric[]> = [
   {
     icon: IconStopwatch,
     label: MetricUnit.Seconds
@@ -132,11 +133,11 @@ const Home = ({
 }: SharedProps): JSX.Element => {
   const [openedCoin, { open: openCoin, close: closeCoin }] = useDisclosure(false)
   const [openedReset, { open: openReset, close: closeReset }] = useDisclosure(false)
+  const [isResettingSubstance, setIsResettingSubstance] = useState<boolean>(false)
 
   const cost = useCost()
 
   const { isMutating: isUpdatingSubstance, trigger: updateSubstance } = useUpdateSubstance(user)
-  const { isMutating: isResettingSubstance, trigger: reset } = useResetSubstance(user)
   const { isMutating: isUpdatingStreak, trigger: updateStreak } = useUpdateStreak(user)
 
   const isUpdating = isUpdatingSubstance || isResettingSubstance || isUpdatingStreak
@@ -150,45 +151,6 @@ const Home = ({
   const minDate = isDefined(previousStreak?.endDate)
     ? dayjs(previousStreak.endDate).startOf("day").format(DATETIME_MANTINE)
     : undefined
-
-  const handleResetStreak = async (): Promise<void> => {
-    const { id } = selectedSubstance
-
-    if (!isDefined(user) || id === undefined || isUpdating) {
-      return
-    }
-
-    const data = await reset(id)
-
-    if (data === null) {
-      const message = `Could not reset streak for ${selectedSubstance.name}`
-
-      showNotification({
-        color: "var(--accent-red)",
-        icon: <IconExclamationCircle color="var(--text-primary)" size={20} />,
-        message,
-        title: "Reset Streak Failed"
-      })
-
-      handleError(message)
-
-      return
-    }
-
-    setSelectedSubstance(data)
-
-    closeReset()
-
-    showNotification({
-      icon: <IconCheck size={16} />,
-      message: `Reset streak for ${data.name}.`,
-      title: "Reset Streak"
-    })
-
-    if (env.DEBUG) {
-      info(`Reset streak for ${data.name}`)
-    }
-  }
 
   const handleChangeDate = async (
     newDate: Nullable<string>,
@@ -277,55 +239,17 @@ const Home = ({
     years: useYears()
   }
 
-  const ICON_SIZE = "clamp(1rem, 2vw, 1.25rem)"
-  const iconStyle: CSSProperties = { height: ICON_SIZE, width: ICON_SIZE }
-
   return (
     <>
-      <Modal closeOnClickOutside={!isUpdating} closeOnEscape={!isUpdating} onClose={closeReset} opened={openedReset}>
-        <Stack>
-          <Text c="var(--text-primary)" fw="bold" size="xl">
-            Reset Substance Streak
-          </Text>
-          <Text c="var(--accent-red)">
-            Are you sure you want to reset streak for substance{" "}
-            <Text c="var(--accent-cyan)" fw="bold" span={true}>
-              {selectedSubstance.name}
-            </Text>
-            ?
-          </Text>
-          <Text c="var(--text-secondary)" size="sm">
-            This will reset your sober date and all related stats to the current date and time.
-          </Text>
-          <Group justify="flex-end" mt="sm">
-            <Tooltip label="Cancel">
-              <Button
-                c="var(--text-primary)"
-                data-autofocus={true}
-                disabled={isUpdating}
-                leftSection={<IconX size={20} />}
-                onClick={closeReset}
-                style={{
-                  borderColor: "var(--border-default)"
-                }}
-                variant="outline">
-                Cancel
-              </Button>
-            </Tooltip>
-            <Tooltip label="Reset">
-              <Button
-                bg="var(--gradient-remove)"
-                c="var(--text-primary)"
-                disabled={isUpdating}
-                leftSection={<IconTrash size={20} />}
-                loading={isUpdating}
-                onClick={handleResetStreak}>
-                Reset
-              </Button>
-            </Tooltip>
-          </Group>
-        </Stack>
-      </Modal>
+      <ResetStreakModal
+        isOpened={openedReset}
+        isUpdating={isUpdating}
+        onClose={closeReset}
+        onResettingChange={setIsResettingSubstance}
+        selectedSubstance={selectedSubstance}
+        setSelectedSubstance={setSelectedSubstance}
+        user={user}
+      />
       <Stack>
         <Grid>
           <Grid.Col

@@ -2,7 +2,8 @@ import { type AvatarProps, type ElementProps } from "@mantine/core"
 
 import { type Nullable, type Optional } from "@postfmly/types"
 
-import { type AvatarType, type Substance } from "../utils/schemas.ts"
+import { type AvatarType } from "../constants/ui.ts"
+import { type Substance } from "../utils/schemas.ts"
 import { type SubstanceDisplay } from "./substances.ts"
 import { type ModalProps } from "./ui.ts"
 

@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test"
 
 import { null_ } from "valibot"
 
-import { getRandomElement, isDefined, validate } from "../../../src/utils/index.ts"
+import { getRandomElement, isDefined } from "../../../src/utils/helpers.ts"
+import { validate } from "../../../src/utils/schemas.ts"
 
 // * NOTE: only covers code not under test
 

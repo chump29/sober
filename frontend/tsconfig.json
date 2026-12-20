@@ -1,7 +1,7 @@
 {
-  "exclude": ["dist", "node_modules"],
-  "extends": "./node_modules/@postfmly/config/tsconfig.json",
+  "extends": "@postfmly/config/tsconfig.json",
   "compilerOptions": {
-    "types": ["bun", "node", "react", "react-dom"]
+    "jsx": "react-jsx",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"]
   }
 }

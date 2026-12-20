@@ -7,6 +7,7 @@ import { getHeaders } from "../../../src/utils/jwt.ts"
 describe("jwt", (): void => {
   test("includes Bearer token when provided and trims whitespace", (): void => {
     const token = fake.internet.jwt()
+
     const headers = getHeaders(`  ${token}  `)
 
     expect(headers.get("Authorization")).toBe(`Bearer ${token}`)

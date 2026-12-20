@@ -1,6 +1,8 @@
 import { type SegmentedControlItem } from "@mantine/core"
 
-import { CostType, StatsType, type Substance } from "../utils/schemas.ts"
+import { StatsType } from "../constants/metrics.ts"
+import { CostType } from "../constants/substances.ts"
+import { type Substance } from "../utils/schemas.ts"
 
 interface SubstanceDisplay extends SegmentedControlItem {
   cost: number

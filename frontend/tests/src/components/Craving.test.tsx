@@ -29,20 +29,41 @@ let isIntervalRunning = false
 
 interface MockAudioInstance {
   currentTime: number
-  loop: boolean
   pause: ReturnType<typeof mock<() => void>>
   paused: boolean
   play: ReturnType<typeof mock<() => Promise<void>>>
+  preload: string
   src: string
-  volume: number
+}
+
+interface MockGainNode {
+  connect: ReturnType<typeof mock<() => void>>
+  gain: {
+    cancelScheduledValues: ReturnType<typeof mock<() => void>>
+    linearRampToValueAtTime: ReturnType<typeof mock<(value: number, endTime: number) => void>>
+    setTargetAtTime: ReturnType<typeof mock<(target: number, startTime: number, timeConstant: number) => void>>
+    setValueAtTime: ReturnType<typeof mock<(value: number, startTime: number) => void>>
+    value: number
+  }
+}
+
+interface MockAudioContextInstance {
+  close: ReturnType<typeof mock<() => Promise<void>>>
+  createGain: () => MockGainNode
+  createMediaElementSource: () => { connect: ReturnType<typeof mock<() => void>> }
+  currentTime: number
+  destination: Record<string, never>
+  gainNode: Nullable<MockGainNode>
+  resume: ReturnType<typeof mock<() => Promise<void>>>
+  state: "running" | "suspended"
 }
 
 let latestAudio: Nullable<MockAudioInstance> = null
+let latestAudioContext: Nullable<MockAudioContextInstance> = null
 
 const MockAudio = function MockAudio(src = ""): MockAudioInstance {
   const instance: MockAudioInstance = {
     currentTime: 0,
-    loop: false,
     pause: mock((): void => {
       instance.paused = true
     }),
@@ -52,8 +73,8 @@ const MockAudio = function MockAudio(src = ""): MockAudioInstance {
 
       return Promise.resolve()
     }),
-    src,
-    volume: 1
+    preload: "",
+    src
   }
 
   latestAudio = instance
@@ -61,9 +82,59 @@ const MockAudio = function MockAudio(src = ""): MockAudioInstance {
   return instance
 }
 
+const MockAudioContext = function MockAudioContext(): MockAudioContextInstance {
+  const ctx: MockAudioContextInstance = {
+    close: mock((): Promise<void> => Promise.resolve()),
+    currentTime: 0,
+    destination: {},
+    gainNode: null,
+    resume: mock((): Promise<void> => {
+      ctx.state = "running"
+
+      return Promise.resolve()
+    }),
+    state: "suspended",
+    createGain: (): MockGainNode => {
+      const node: MockGainNode = {
+        connect: mock((): void => undefined),
+        gain: {
+          cancelScheduledValues: mock((): void => undefined),
+          linearRampToValueAtTime: mock((value: number): void => {
+            node.gain.value = value
+          }),
+          setTargetAtTime: mock((target: number): void => {
+            node.gain.value = target
+          }),
+          setValueAtTime: mock((value: number): void => {
+            node.gain.value = value
+          }),
+          value: 1
+        }
+      }
+
+      ctx.gainNode = node
+
+      return node
+    },
+    createMediaElementSource: (): { connect: ReturnType<typeof mock<() => void>> } => ({
+      connect: mock((): void => undefined)
+    })
+  }
+
+  latestAudioContext = ctx
+
+  return ctx
+}
+
 Object.defineProperty(globalThis, "Audio", {
   configurable: true,
   value: MockAudio,
+  writable: true
+})
+
+Object.defineProperty(globalThis, "AudioContext", {
+  configurable: true,
+  value: MockAudioContext,
   writable: true
 })
 
@@ -147,7 +218,6 @@ const renderCraving = (
 const READY_SECONDS = 3
 const PHASE_SECONDS = 4
 const TOTAL_SECONDS = 300
-const FADE_WAIT_MS = 900
 
 const waitForIntervalStart = async (): Promise<void> => {
   await waitFor((): void => {
@@ -171,6 +241,8 @@ beforeEach((): void => {
   isIntervalRunning = false
 
   latestAudio = null
+
+  latestAudioContext = null
 })
 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
@@ -297,47 +369,48 @@ describe("Craving", (): void => {
     expect(screen.getByText("5:00")).toBeInTheDocument()
   })
 
-  test("starts ambient audio at 50% volume and toggles mute with volume slider visibility", async (): Promise<void> => {
+  test("unlocks audio silently on open, fades in at 50% volume, and toggles mute", async (): Promise<void> => {
     renderCraving({ isOpened: true })
 
     await waitForIntervalStart()
 
-    expect(latestAudio?.src).toBe("/craving.mp3")
-    expect(latestAudio?.loop).toBe(true)
+    // Unlocked immediately on modal open at 0 gain (required for iOS Safari)
+    expect(latestAudio?.src).toBe("/craving.m4a")
     expect(latestAudio?.play).toHaveBeenCalledTimes(1)
+    expect(latestAudioContext?.resume).toHaveBeenCalledTimes(1)
+    expect(latestAudioContext?.gainNode?.gain.value).toBe(0)
+
+    advanceSeconds(READY_SECONDS)
+
+    const FIFTY_PERCENT = 0.5
+    const FADE_SECONDS = 1.5
+
+    expect(latestAudioContext?.gainNode?.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(
+      FIFTY_PERCENT,
+      FADE_SECONDS
+    )
+    expect(latestAudioContext?.gainNode?.gain.value).toBe(FIFTY_PERCENT)
 
     const muteButton = screen.getByRole("button", { name: "Mute" })
-
     const volumeSlider = screen.getByRole("slider")
 
     expect(volumeSlider).toHaveAttribute("aria-valuenow", "0.5")
-
-    const FIFTY_PERCENT = 0.5
-
-    await waitFor(
-      (): void => {
-        expect(latestAudio?.volume).toBe(FIFTY_PERCENT)
-      },
-      { timeout: FADE_WAIT_MS }
-    )
 
     fireEvent.click(muteButton)
 
     expect(screen.getByRole("button", { name: "Unmute" })).toBeInTheDocument()
     expect(screen.queryByRole("slider")).toBeNull()
-
-    await waitFor(
-      (): void => {
-        expect(latestAudio?.volume).toBe(0)
-        expect(latestAudio?.paused).toBe(true)
-      },
-      { timeout: FADE_WAIT_MS }
-    )
+    expect(latestAudioContext?.gainNode?.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(0, FADE_SECONDS)
+    expect(latestAudioContext?.gainNode?.gain.value).toBe(0)
 
     fireEvent.click(screen.getByRole("button", { name: "Unmute" }))
 
     expect(screen.getByRole("button", { name: "Mute" })).toBeInTheDocument()
     expect(screen.getByRole("slider")).toBeInTheDocument()
+    expect(latestAudioContext?.gainNode?.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(
+      FIFTY_PERCENT,
+      FADE_SECONDS
+    )
   })
 
   test("stops audio immediately on close and resets volume to 50% and unmuted on reopen", async (): Promise<void> => {
@@ -368,8 +441,8 @@ describe("Craving", (): void => {
     rerenderCraving({ close: closeModal, isOpened: false })
 
     expect(latestAudio?.paused).toBe(true)
-    expect(latestAudio?.volume).toBe(0)
     expect(latestAudio?.currentTime).toBe(0)
+    expect(latestAudioContext?.gainNode?.gain.value).toBe(0)
 
     rerenderCraving({ close: closeModal, isOpened: true })
 
@@ -379,53 +452,42 @@ describe("Craving", (): void => {
     expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "0.5")
   })
 
-  test("updates volume immediately when slider changes after fade-in completes", async (): Promise<void> => {
+  test("updates gain smoothly when slider changes while playing", async (): Promise<void> => {
     renderCraving({ isOpened: true })
 
     await waitForIntervalStart()
 
-    const FIFTY_PERCENT = 0.5
-    const SIXTY_PERCENT = 0.6
+    advanceSeconds(READY_SECONDS)
 
-    await waitFor(
-      (): void => {
-        expect(latestAudio?.volume).toBe(FIFTY_PERCENT)
-      },
-      { timeout: FADE_WAIT_MS }
-    )
+    const FIVE_PERCENT = 0.05
+    const SIXTY_PERCENT = 0.6
 
     const volumeSlider = screen.getByRole("slider")
 
     fireEvent.keyDown(volumeSlider, { key: "ArrowRight" })
 
     expect(volumeSlider).toHaveAttribute("aria-valuenow", "0.6")
-    expect(latestAudio?.volume).toBe(SIXTY_PERCENT)
+    expect(latestAudioContext?.gainNode?.gain.setTargetAtTime).toHaveBeenLastCalledWith(SIXTY_PERCENT, 0, FIVE_PERCENT)
+    expect(latestAudioContext?.gainNode?.gain.value).toBe(SIXTY_PERCENT)
   })
 
-  test("pauses immediately without fading when muted while volume is already 0%", async (): Promise<void> => {
+  test("resumes suspended AudioContext and paused audio when playback starts", async (): Promise<void> => {
     renderCraving({ isOpened: true })
 
     await waitForIntervalStart()
 
-    const FIFTY_PERCENT = 0.5
-
-    await waitFor(
-      (): void => {
-        expect(latestAudio?.volume).toBe(FIFTY_PERCENT)
-      },
-      { timeout: FADE_WAIT_MS }
-    )
-
-    const volumeSlider = screen.getByRole("slider")
-
-    fireEvent.keyDown(volumeSlider, { key: "Home" })
-
-    expect(volumeSlider).toHaveAttribute("aria-valuenow", "0")
-    expect(latestAudio?.volume).toBe(0)
-
     fireEvent.click(screen.getByRole("button", { name: "Mute" }))
 
-    expect(latestAudio?.paused).toBe(true)
-    expect(latestAudio?.volume).toBe(0)
+    advanceSeconds(READY_SECONDS)
+
+    if (latestAudioContext !== null && latestAudio !== null) {
+      latestAudioContext.state = "suspended"
+      latestAudio.paused = true
+    }
+
+    fireEvent.click(screen.getByRole("button", { name: "Unmute" }))
+
+    expect(latestAudioContext?.resume).toHaveBeenCalledTimes(2)
+    expect(latestAudio?.play).toHaveBeenCalledTimes(2)
   })
 })

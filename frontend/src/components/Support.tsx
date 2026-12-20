@@ -18,7 +18,7 @@ interface Support {
   smsText?: string
 }
 
-const numbers: readonly Support[] = [
+const numbers: Readonly<Support[]> = [
   {
     description: "Free, confidential 24/7 support for anyone in suicidal crisis or emotional distress.",
     name: "988 Suicide & Crisis Lifeline",

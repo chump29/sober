@@ -1,8 +1,5 @@
-// cSpell: ignore sssz
+import { type Nullable } from "@postfmly/types"
 
-import { type ValueOf } from "@postfmly/types"
-
-import { parse as ms } from "@lukeed/ms"
 import { default as dayjs } from "dayjs"
 import {
   boolean,
@@ -11,6 +8,7 @@ import {
   digits,
   email,
   enum_,
+  type GenericSchema,
   gtValue,
   guard,
   type InferOutput,
@@ -33,9 +31,19 @@ import {
   string,
   transform,
   trim,
+  tuple,
   tupleWithRest,
   union
 } from "valibot"
+
+import { Endpoint, HttpMethod, RE_PLACEHOLDER } from "../constants/endpoints.ts"
+import { StatsType } from "../constants/metrics.ts"
+import { MAX_LEN_EMAIL, MAX_LEN_STR, MAX_TIMEOUT, MIN_LEN_STR, ONE_SECOND_IN_MS, OTP_LEN } from "../constants/shared.ts"
+import { CostType } from "../constants/substances.ts"
+import { AvatarType } from "../constants/ui.ts"
+import { type ApiEndpoint } from "../types/endpoints.ts"
+import { handleError } from "./errors.ts"
+import { getObjectValues } from "./helpers.ts"
 
 /**
  * Validate string
@@ -43,22 +51,11 @@ import {
  */
 const StringSchema = pipe(string(), trim(), nonEmpty())
 
-type StringSchema = typeof StringSchema
-
 /**
  * Validate boolean
  * @remarks Valid boolean {@link https://developer.mozilla.org/en-US/docs/Glossary/Truthy value}
  */
 const BooleanSchema = boolean()
-
-type BooleanSchema = typeof BooleanSchema
-
-/**
- * Custom datetime format
- * @remarks YYYY-MM-DDTHH:mm:ss.SSSZ
- * @example 2026-08-22T04:20:45.720-05:00
- */
-const DATETIME_FORMAT = "YYYY-MM-DDTHH:mm:ss.SSSZ"
 
 /**
  * Validate datetime
@@ -75,48 +72,6 @@ const DateTimeSchema = pipe(
   transform((d: string): string => dayjs(d).utc().format())
 )
 
-type DateTimeSchema = typeof DateTimeSchema
-
-/**
- * Datetime short output format
- * @remarks dddd, MMMM Do, YYYY
- * @example Saturday, August 22nd, 2026
- */
-const DATETIME_FORMAT_SHORT_OUTPUT = "dddd, MMMM Do, YYYY"
-
-/**
- * Datetime output format
- * @remarks dddd, MMMM Do, YYYY @ h:mm A
- * @example Saturday, August 22nd, 2026 @ 4:20 AM
- */
-const DATETIME_FORMAT_OUTPUT = `${DATETIME_FORMAT_SHORT_OUTPUT} @ h:mm A`
-
-/**
- * Datetime short format
- * @remarks MM/DD/YY
- * @example 09/22/26
- */
-const DATETIME_FORMAT_SHORT = "MM/DD/YY"
-
-/**
- * Datetime milestone format
- * @remarks MMM D, YYYY
- * @example Aug 22, 2026
- */
-const DATETIME_FORMAT_MILESTONE = "MMM D, YYYY"
-
-/**
- * Datetime returned from Mantine DateTimePicker
- * @remarks YYYY-MM-DD HH:mm:ss
- * @example 2026-09-22 04:20:00
- */
-const DATETIME_MANTINE = "YYYY-MM-DD HH:mm:ss"
-
-const MAX_TIMEOUT = ms("2m")
-
-/** One second, in milliseconds */
-const ONE_SECOND_IN_MS = 1000
-
 /**
  * Validate API timeout
  * @remarks Integer, min value = {@link ONE_SECOND_IN_MS}, max value = {@link MAX_TIMEOUT}, in ms
@@ -132,12 +87,6 @@ type TimeoutSchema = typeof TimeoutSchema
 const CostSchema = pipe(number(), minValue(0))
 
 /**
- * Maximum string length
- * @default 64
- */
-const MAX_LEN_STR = 64
-
-/**
  * Validate substance name
  * @remarks Non-empty string, max length = {@link MAX_LEN_STR}
  */
@@ -146,24 +95,12 @@ const NameSchema = pipe(StringSchema, maxLength(MAX_LEN_STR))
 type NameSchema = typeof NameSchema
 
 /**
- * Minimum string length
- * @default 8
- */
-const MIN_LEN_STR = 8
-
-/**
  * Validate password
  * @remarks Non-empty string, min length = {@link MIN_LEN_STR}, max length = {@link MAX_LEN_STR}
  */
 const PassSchema = pipe(StringSchema, minLength(MIN_LEN_STR), maxLength(MAX_LEN_STR))
 
 type PassSchema = typeof PassSchema
-
-/**
- * Maximum email length
- * @default 254
- */
-const MAX_LEN_EMAIL = 254
 
 /**
  * Validate email
@@ -182,73 +119,19 @@ type EmailSchema = typeof EmailSchema
  */
 const IdSchema = optional(pipe(number(), integer(), gtValue(0)))
 
-/** {@link https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods HTTP request methods} */
-const HttpMethod = {
-  DELETE: "DELETE",
-  GET: "GET",
-  HEAD: "HEAD",
-  PATCH: "PATCH",
-  POST: "POST",
-  PUT: "PUT"
-} as const
-
 /**
  * Validate HTTP method
  * @remarks Valid HTTP method
  */
 const MethodSchema = enum_(HttpMethod)
 
-/** Cost type */
-const CostType = {
-  Day: 0,
-  Month: 2,
-  Week: 1,
-  Year: 3
-} as const
-
-type CostType = ValueOf<typeof CostType>
-
 /** Validate {@link CostType} */
 const CostTypeSchema = enum_(CostType)
 
 type CostTypeSchema = typeof CostTypeSchema
 
-/**
- * Get object values
- * @remarks Works on Record<string, string | number>
- * @param obj Object
- * @returns Array of object values
- */
-const getObjectValues = <T extends string | number>(obj: Record<string, T>): T[] =>
-  Object.values(obj).filter((value: unknown): value is T => typeof value === "string" || typeof value === "number")
-
-/** Endpoints */
-const Endpoint = {
-  AddSubstance: "substances/add",
-  DeleteSubstance: "substances/delete",
-  Evict: "user/evict",
-  Forgot: "auth/forgot",
-  Login: "auth/login",
-  Register: "auth/register",
-  Reset: "auth/reset",
-  ResetSubstance: "substances/reset",
-  Substances: "substances",
-  UpdateStreak: "substances/update/{id}/streak",
-  UpdateSubstance: "substances/update",
-  UpdateUser: "user/update",
-  User: "user",
-  Version: "version"
-} as const
-
-type Endpoint = ValueOf<typeof Endpoint>
-
-type DynamicEndpoint<
-  TPath extends string,
-  TValue extends string = `${number}`
-> = TPath extends `${infer Prefix}{${string}}${infer Suffix}` ? `${Prefix}${TValue}${Suffix}` : TPath
-type ApiEndpoint = DynamicEndpoint<Endpoint>
-const RE_PLACEHOLDER = /\{[^}]+\}/u
 const staticEndpoints = new Set<string>()
+
 const dynamicRegexes: RegExp[] = []
 for (const path of getObjectValues(Endpoint)) {
   if (RE_PLACEHOLDER.test(path)) {
@@ -261,41 +144,17 @@ for (const path of getObjectValues(Endpoint)) {
     staticEndpoints.add(path)
   }
 }
+
 const isApiEndpoint = (val: string): val is ApiEndpoint =>
   staticEndpoints.has(val) || dynamicRegexes.some((re: RegExp): boolean => re.test(val))
 
 /** Validate {@link Endpoint} */
 const EndpointSchema = pipe(StringSchema, guard(isApiEndpoint))
 
-type DynamicEndpointRoute = Extract<Endpoint, `${string}{${string}}${string}`>
-
-/** Resolve dynamic endpoint */
-const resolveEndpoint = (endpoint: DynamicEndpointRoute, id: number): ApiEndpoint =>
-  parse(EndpointSchema, endpoint.replace(RE_PLACEHOLDER, String(id)))
-
-/** Stats type */
-const StatsType = {
-  Alcohol: 1,
-  Cannabis: 2,
-  None: 0,
-  Opioids: 3,
-  Sedatives: 4,
-  Smoking: 5,
-  Stimulants: 6
-} as const
-
-type StatsType = ValueOf<typeof StatsType>
-
 /**Validate {@link StatsType} */
 const StatsTypeSchema = enum_(StatsType)
 
 type StatsTypeSchema = typeof StatsTypeSchema
-
-/**
- * OTP length
- * @default 6
- */
-const OTP_LEN = 6
 
 /** Validate an OTP */
 const OTPSchema = pipe(StringSchema, length(OTP_LEN), digits())
@@ -352,15 +211,6 @@ const UUID_REGEX = /^[\da-f]{12}4[\da-f]{3}[89ab][\da-f]{15}$/iv
  */
 const AvatarSeedSchema = nullish(pipe(StringSchema, length(UUID_LEN), regex(UUID_REGEX)))
 
-/** Avatar type */
-const AvatarType = {
-  Glass: 0,
-  Landscape: 1,
-  Waves: 2
-} as const
-
-type AvatarType = ValueOf<typeof AvatarType>
-
 /**Validate {@link AvatarType} */
 const AvatarTypeSchema = optional(enum_(AvatarType))
 
@@ -383,10 +233,7 @@ const JWTSchema = strictObject({
 })
 
 /** Validate {@link Quote} */
-const QuoteSchema = strictObject({
-  author: StringSchema,
-  quote: StringSchema
-})
+const QuoteSchema = tuple([StringSchema, StringSchema])
 
 type Quote = InferOutput<typeof QuoteSchema>
 
@@ -444,49 +291,54 @@ const FetchClientSettingsSchema = strictObject({
     ])
   ),
   endpoint: EndpointSchema,
-  id: optional(IdSchema),
+  id: IdSchema,
   method: MethodSchema,
   token: optional(StringSchema)
 })
 
 type FetchClientSettings = InferOutput<typeof FetchClientSettingsSchema>
 
+/**
+ * Validate object
+ * @param o Object
+ * @param s Validation schema
+ * @returns Validated object
+ * @example validate(["1", "2"], StringArrayToNumberSchema) // returns [1, 2]
+ * @example validate("12", StringToNumberSchema) // returns 12
+ */
+const validate = <S extends GenericSchema>(o: unknown, s: S): Nullable<InferOutput<S>> => {
+  if (o === undefined || o === null) {
+    return null
+  }
+
+  try {
+    return parse(s, o)
+  } catch (e: unknown) {
+    handleError(e)
+
+    return null
+  }
+}
+
 export {
-  AvatarType,
   AvatarTypeSchema,
   BooleanSchema,
-  CostType,
   CostTypeSchema,
-  DATETIME_FORMAT,
-  DATETIME_FORMAT_MILESTONE,
-  DATETIME_FORMAT_OUTPUT,
-  DATETIME_FORMAT_SHORT,
-  DATETIME_FORMAT_SHORT_OUTPUT,
-  DATETIME_MANTINE,
   DateTimeSchema,
   EmailSchema,
-  Endpoint,
+  EndpointSchema,
   type FetchClientSettings,
   FetchClientSettingsSchema,
   type Forgot,
-  getObjectValues,
-  HttpMethod,
   JWTSchema,
   type Login,
-  MAX_LEN_EMAIL,
-  MAX_LEN_STR,
-  MIN_LEN_STR,
   NameSchema,
-  ONE_SECOND_IN_MS,
-  OTP_LEN,
   OTPSchema,
   PassSchema,
   type Quote,
   QuoteSchema,
   type Register,
   type Reset,
-  resolveEndpoint,
-  StatsType,
   StatsTypeSchema,
   type Streak,
   StringSchema,
@@ -497,5 +349,6 @@ export {
   UpdateStreakSchema,
   type UpdateUser,
   type User,
-  UserSchema
+  UserSchema,
+  validate
 }

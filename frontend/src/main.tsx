@@ -12,7 +12,7 @@ import { createRoot } from "react-dom/client"
 import { App } from "./App.tsx"
 import { env } from "./env.ts"
 import { theme } from "./theme.ts"
-import { handleError } from "./utils/index.ts"
+import { handleError } from "./utils/errors.ts"
 
 import "./theme.css"
 

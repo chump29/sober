@@ -1,3 +1,5 @@
+// biome-ignore-all lint/style/useComponentExportOnlyModules: mocks
+
 import { describe, expect, mock, test } from "bun:test"
 
 import { type JSX } from "react"
@@ -7,11 +9,21 @@ import { MantineProvider } from "@mantine/core"
 import { render, screen } from "@testing-library/react"
 
 import { Banner } from "../../../src/components/Banner.tsx"
-import { Page } from "../../../src/utils/index.ts"
+import { BANNER_QUOTES, Page } from "../../../src/constants/ui.ts"
+import { getObjectValues } from "../../../src/utils/helpers.ts"
 
 type MockComponent = Record<string, unknown>
 
-const mockMeshGradient = (): JSX.Element => <canvas data-testid="mesh-gradient" />
+const COLOR_COUNT = 4
+
+let lastGradientColors: Readonly<string[]> = []
+
+const mockMeshGradient = ({ options }: { options: { colors: Readonly<string[]> } }): JSX.Element => {
+  lastGradientColors = options.colors
+
+  return <canvas data-testid="mesh-gradient" />
+}
+
 mock.module(
   "@mesh-gradient/react",
   (): MockComponent => ({
@@ -19,12 +31,11 @@ mock.module(
   })
 )
 
-const pages: readonly [Page, string, string][] = [
-  [Page.Home, "Progress, Not Perfection", "One second, one minute, one hour, one day at a time."],
-  [Page.Milestones, "Progress, a Celebration", "Every milestone is a reminder of how far you've come."],
-  [Page.Settings, "Progress, Your Way", "Make this space your own."],
-  [Page.Stats, "Progress, by the Numbers", "See how far you've come and what you've accomplished."]
-]
+const pages = getObjectValues(Page).map((page: Page): Readonly<[Page, string, string]> => {
+  const [title, subtitle] = BANNER_QUOTES[page]
+
+  return [page, title, subtitle]
+})
 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
 describe("Banner", (): void => {
@@ -35,5 +46,6 @@ describe("Banner", (): void => {
     expect(screen.getByText(subtitle)).toBeInTheDocument()
     expect(screen.getByTestId("banner")).toBeInTheDocument()
     expect(screen.getByTestId("mesh-gradient")).toBeInTheDocument()
+    expect(lastGradientColors).toHaveLength(COLOR_COUNT)
   })
 })

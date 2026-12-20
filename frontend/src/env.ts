@@ -4,7 +4,7 @@ import { parse as ms } from "@lukeed/ms"
 import { bool, cleanEnv, makeExactValidator, str, url } from "envalid"
 import { parse } from "valibot"
 
-import { handleError } from "./utils/index.ts"
+import { handleError } from "./utils/errors.ts"
 import { TimeoutSchema } from "./utils/schemas.ts"
 
 const timeoutValidator = makeExactValidator((s: string): number => parse(TimeoutSchema, Number(s)))
@@ -19,7 +19,7 @@ const originalEnv = cleanEnv(import.meta.env, {
 
 type OriginalEnv = typeof originalEnv
 
-type Env = { readonly [K in keyof OriginalEnv as K extends `VITE_${infer Rest}` ? Rest : K]: OriginalEnv[K] }
+type Env = Readonly<{ [K in keyof OriginalEnv as K extends `VITE_${infer Rest}` ? Rest : K]: OriginalEnv[K] }>
 
 const { VITE_API_URL, VITE_DEBUG, VITE_TITLE, ...original }: OriginalEnv = originalEnv
 

@@ -1,20 +1,23 @@
+// biome-ignore-all lint/style/useComponentExportOnlyModules: mocks
+
 import { beforeEach, describe, expect, mock, test } from "bun:test"
 
 import { createTheme, MantineProvider, Modal } from "@mantine/core"
 
 import { fakerEN_US as fake } from "@faker-js/faker"
 import { fireEvent, type RenderResult, render, screen, waitFor, within } from "@testing-library/react"
-import { userEvent } from "@testing-library/user-event"
+import { type UserEvent, userEvent } from "@testing-library/user-event"
 import { default as fetchMock } from "jest-fetch-mock"
 import { type Cache, SWRConfig } from "swr"
 import { titleCase } from "title-case"
 import { match, P } from "ts-pattern"
 
 import { Substances } from "../../../src/components/Substances.tsx"
+import { Endpoint, HttpMethod } from "../../../src/constants/endpoints.ts"
+import { MAX_SUBSTANCES } from "../../../src/constants/ui.ts"
 import { type SharedProps } from "../../../src/types/shared.ts"
 import { defaultSubstance, type SubstanceDisplay } from "../../../src/types/substances.ts"
-import { MAX_SUBSTANCES, validate } from "../../../src/utils/index.ts"
-import { Endpoint, HttpMethod, type Substance, SubstanceSchema } from "../../../src/utils/schemas.ts"
+import { type Substance, SubstanceSchema, validate } from "../../../src/utils/schemas.ts"
 import { getSubstance, HttpStatus, toDisplay } from "../utils/helpers.ts"
 
 let substance = getSubstance()
@@ -64,15 +67,12 @@ const theme = createTheme({
   }
 })
 
-const setSelectedSubstance = mock((): void => undefined)
+let setSelectedSubstance: ReturnType<typeof mock>
 
-const substance1 = getSubstance()
-const substance2 = getSubstance()
+let substance1: Substance
+let substance2: Substance
 
-if (substance1.name === substance2.name) {
-  // just in case
-  substance2.name += "2"
-}
+let user: UserEvent
 
 const renderSubstances = (overrides: Partial<SharedProps> = {}): RenderResult => {
   const props = {
@@ -81,7 +81,7 @@ const renderSubstances = (overrides: Partial<SharedProps> = {}): RenderResult =>
     selectedSubstance: substance1,
     setSelectedSubstance,
     substances: [toDisplay(substance1), toDisplay(substance2)],
-    user: fake.internet.username(),
+    user: fake.internet.jwt(),
     ...overrides
   }
 
@@ -94,10 +94,28 @@ const renderSubstances = (overrides: Partial<SharedProps> = {}): RenderResult =>
   )
 }
 
+const getNameInput = (): HTMLElement => screen.getByPlaceholderText("Enter substance name…")
+
+const confirmRemove = async (): Promise<void> => {
+  await user.click(screen.getByRole("button", { name: "Remove" }))
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" }))
+}
+
 const RE_RENAME = /to rename/v
 
 beforeEach((): void => {
+  user = userEvent.setup()
   isTouch = false
+  setSelectedSubstance = mock((): void => undefined)
+
+  substance1 = getSubstance()
+  substance2 = getSubstance()
+
+  if (substance1.name === substance2.name) {
+    substance2.name = `${substance2.name} ${fake.lorem.word()}`
+  }
+
+  substance = substance1
 })
 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
@@ -158,8 +176,6 @@ describe("Substances", (): void => {
   })
 
   test("switches selected substance", async (): Promise<void> => {
-    const user = userEvent.setup()
-
     renderSubstances()
 
     await user.click(screen.getByRole("radio", { name: substance2.name }))
@@ -168,8 +184,6 @@ describe("Substances", (): void => {
   })
 
   test("adds new substance", async (): Promise<void> => {
-    const user = userEvent.setup()
-
     substance = getSubstance()
 
     renderSubstances()
@@ -182,7 +196,7 @@ describe("Substances", (): void => {
 
     const name = fake.lorem.word()
 
-    await user.type(screen.getByPlaceholderText("Enter substance name…"), name)
+    await user.type(getNameInput(), name)
 
     expect(add).toBeEnabled()
 
@@ -216,8 +230,6 @@ describe("Substances", (): void => {
   })
 
   test("adds new substance on Enter and normalizes extra spaces", async (): Promise<void> => {
-    const user = userEvent.setup()
-
     const word1 = fake.lorem.word()
     const word2 = fake.lorem.word()
     const expected = titleCase(`${word1} ${word2}`)
@@ -228,7 +240,7 @@ describe("Substances", (): void => {
 
     await user.click(screen.getByRole("button", { name: "Add" }))
 
-    await user.type(screen.getByPlaceholderText("Enter substance name…"), `  ${word1}   ${word2}  {Enter}`)
+    await user.type(getNameInput(), `  ${word1}   ${word2}  {Enter}`)
 
     await waitFor((): void => {
       expect(fetch).toHaveBeenCalledWith(
@@ -243,13 +255,11 @@ describe("Substances", (): void => {
   })
 
   test("no duplicate substance name", async (): Promise<void> => {
-    const user = userEvent.setup()
-
     renderSubstances()
 
     await user.click(screen.getByRole("button", { name: "Add" }))
 
-    await user.type(screen.getByPlaceholderText("Enter substance name…"), `  ${substance1.name.toUpperCase()}  `)
+    await user.type(getNameInput(), `  ${substance1.name.toUpperCase()}  `)
 
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Add" }))
 
@@ -258,10 +268,7 @@ describe("Substances", (): void => {
   })
 
   test("renames selected substance on double-click", async (): Promise<void> => {
-    const user = userEvent.setup()
-
     const name = fake.lorem.word()
-
     const title = titleCase(name)
 
     substance = getSubstance({ id: substance1.id, name: title })
@@ -272,7 +279,7 @@ describe("Substances", (): void => {
 
     expect(screen.getByText("Rename Substance")).toBeInTheDocument()
 
-    const input = screen.getByPlaceholderText("Enter substance name…")
+    const input = getNameInput()
 
     expect(input).toHaveValue(substance1.name)
 
@@ -304,13 +311,11 @@ describe("Substances", (): void => {
   })
 
   test("no rename to existing substance name", async (): Promise<void> => {
-    const user = userEvent.setup()
-
     renderSubstances()
 
     fireEvent.doubleClick(screen.getByRole("radio", { name: substance1.name }))
 
-    const input = screen.getByPlaceholderText("Enter substance name…")
+    const input = getNameInput()
 
     await user.clear(input)
 
@@ -323,8 +328,6 @@ describe("Substances", (): void => {
   })
 
   test("removes selected substance", async (): Promise<void> => {
-    const user = userEvent.setup()
-
     renderSubstances()
 
     await user.click(screen.getByRole("button", { name: "Remove" }))
@@ -352,23 +355,18 @@ describe("Substances", (): void => {
         })
       )
     })
-
     expect(setSelectedSubstance).toHaveBeenCalledWith(substance2)
     expect(screen.queryByRole("dialog")).toBeNull()
   })
 
   test("falls back to defaultSubstance when last substance removed", async (): Promise<void> => {
-    const user = userEvent.setup()
-
     renderSubstances({
       allSubstances: [substance1],
       selectedSubstance: substance1,
       substances: [toDisplay(substance1)]
     })
 
-    await user.click(screen.getByRole("button", { name: "Remove" }))
-
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" }))
+    await confirmRemove()
 
     await waitFor((): void => {
       expect(setSelectedSubstance).toHaveBeenCalledWith(defaultSubstance)
@@ -376,8 +374,6 @@ describe("Substances", (): void => {
   })
 
   test("cancels remove modal without deleting", async (): Promise<void> => {
-    const user = userEvent.setup()
-
     renderSubstances()
 
     await user.click(screen.getByRole("button", { name: "Remove" }))
@@ -389,8 +385,6 @@ describe("Substances", (): void => {
   })
 
   test("closes rename modal when name is unchanged", async (): Promise<void> => {
-    const user = userEvent.setup()
-
     renderSubstances()
 
     fireEvent.doubleClick(screen.getByRole("radio", { name: substance1.name }))
@@ -402,14 +396,11 @@ describe("Substances", (): void => {
   })
 
   test("shows error notification when remove fails", async (): Promise<void> => {
-    const user = userEvent.setup()
-
     fetch.mockResolvedValueOnce(new Response(null, { status: HttpStatus.NOT_FOUND }))
 
     renderSubstances()
 
-    await user.click(screen.getByRole("button", { name: "Remove" }))
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" }))
+    await confirmRemove()
 
     await waitFor((): void => {
       expect(showNotificationMock).toHaveBeenCalledWith(
@@ -424,15 +415,13 @@ describe("Substances", (): void => {
   })
 
   test("shows error notifications when API requests fail", async (): Promise<void> => {
-    const user = userEvent.setup()
-
     renderSubstances()
 
     fetch.mockResolvedValueOnce(new Response(null, { status: HttpStatus.INTERNAL_SERVER_ERROR }))
 
     await user.click(screen.getByRole("button", { name: "Add" }))
 
-    await user.type(screen.getByPlaceholderText("Enter substance name…"), `${fake.lorem.word()}{Enter}`)
+    await user.type(getNameInput(), `${fake.lorem.word()}{Enter}`)
 
     await waitFor((): void => {
       expect(showNotificationMock).toHaveBeenCalledWith(expect.objectContaining({ title: "Add Substance Failed" }))
@@ -444,7 +433,7 @@ describe("Substances", (): void => {
 
     fireEvent.doubleClick(screen.getByRole("radio", { name: substance1.name }))
 
-    const input = screen.getByPlaceholderText("Enter substance name…")
+    const input = getNameInput()
 
     await user.clear(input)
 
@@ -458,14 +447,58 @@ describe("Substances", (): void => {
   })
 
   test("does not add substance when user is null", async (): Promise<void> => {
-    const user = userEvent.setup()
-
     renderSubstances({ user: null })
 
     await user.click(screen.getByRole("button", { name: "Add" }))
-    await user.type(screen.getByPlaceholderText("Enter substance name…"), `${fake.lorem.word()}{Enter}`)
+
+    await user.type(getNameInput(), `${fake.lorem.word()}{Enter}`)
 
     expect(fetch).not.toHaveBeenCalled()
     expect(setSelectedSubstance).not.toHaveBeenCalled()
+  })
+
+  test("ignores rename and remove when user is null or substance id is invalid", async (): Promise<void> => {
+    const { unmount } = renderSubstances({ user: null })
+
+    // doRename returns early when user is null
+    fireEvent.doubleClick(screen.getByRole("radio", { name: substance1.name }))
+
+    const input = getNameInput()
+
+    await user.clear(input)
+
+    await user.type(input, `${fake.lorem.word()}{Enter}`)
+
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }))
+
+    // handleRemove returns early when user is null
+    await confirmRemove()
+
+    expect(fetch).not.toHaveBeenCalled()
+
+    unmount()
+
+    // handleRemove returns early when selectedSubstance has no valid id
+    renderSubstances({
+      allSubstances: [defaultSubstance],
+      selectedSubstance: defaultSubstance,
+      substances: []
+    })
+
+    await confirmRemove()
+
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  test("ignores rename when selectedSubstance has empty name", (): void => {
+    renderSubstances({
+      allSubstances: [substance1],
+      selectedSubstance: { ...substance1, name: "" },
+      substances: [toDisplay(substance1)]
+    })
+
+    fireEvent.doubleClick(screen.getByRole("radio", { name: substance1.name }))
+
+    expect(screen.queryByText("Rename Substance")).toBeNull()
   })
 })

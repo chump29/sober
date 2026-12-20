@@ -26,10 +26,6 @@ pre-commit:
             glob: "**/*.{ts,tsx}"
             run: bun check
 
-          - name: CSV
-            glob: "**/*.csv"
-            run: bun csval {staged_files} csval.json
-
           - name: Deps
             glob: "**/package.json"
             run: bun deps

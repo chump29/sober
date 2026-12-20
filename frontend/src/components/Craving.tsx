@@ -1,4 +1,5 @@
 // cSpell: ignore allister,martaindale,psychoneuroendocrinology
+// cSpell: ignore fdkaac,movflags,faststart
 
 import { type CSSProperties, type JSX, useEffect, useRef, useState } from "react"
 
@@ -9,10 +10,11 @@ import { useCounter, useInterval } from "@mantine/hooks"
 
 import { type NonEmptyArray, type Nullable, type Optional } from "@postfmly/types"
 
+import { parse as ms } from "@lukeed/ms"
 import { default as dayjs } from "dayjs"
 
+import { ONE_SECOND_IN_MS } from "../constants/shared.ts"
 import { type ModalProps } from "../types/ui.ts"
-import { ONE_SECOND_IN_MS } from "../utils/schemas.ts"
 
 /*
  * McAllister, M. J., Martaindale, M. H., Sutton, N., & Andersen, J. P. (2026).
@@ -72,12 +74,19 @@ const Back = ({ close }: { close: () => void }): JSX.Element => (
 
 const clampVolume = (value: number): number => Math.min(1, Math.max(0, value))
 
-const FADE_DURATION_MS = 750
+const FADE_DURATION_MS = ms("1.5s")
+const FADE_DURATION_SECONDS: number = FADE_DURATION_MS / ONE_SECOND_IN_MS
+const VOLUME_SMOOTHING_SECONDS = 0.05
 
 const DEFAULT_VOLUME = 0.5
 
+const nop = (): undefined => undefined // ignore errors
+
 // ^ from https://pixabay.com/music/meditationspiritual-meditation-background-589188/
-const AUDIO_FILE = "/craving.mp3"
+// * sudo apt install -y fdkaac \
+// *   && ffmpeg -i craving.mp3 -ac 1 -ar 22050 -f wav - | fdkaac -I -p 2 -b 20000 -o craving.m4a - \
+// *   && ffmpeg -i craving.m4a -c copy -movflags +faststart craving-fast.m4a && mv craving-fast.m4a craving.m4a
+const AUDIO_FILE = "/craving.m4a"
 
 interface AmbientAudioOptions {
   isOpened: boolean
@@ -86,11 +95,14 @@ interface AmbientAudioOptions {
   volume: number
 }
 
+interface AudioEngine {
+  audio: HTMLAudioElement
+  ctx: AudioContext
+  gain: GainNode
+}
+
 const useAmbientAudio = ({ src, isOpened, isPlaying, volume }: AmbientAudioOptions): void => {
-  const audioRef = useRef<Nullable<HTMLAudioElement>>(null)
-
-  const frameRef = useRef<Nullable<number>>(null)
-
+  const engineRef = useRef<Nullable<AudioEngine>>(null)
   const targetVolumeRef = useRef<number>(volume)
 
   useEffect((): void => {
@@ -99,103 +111,86 @@ const useAmbientAudio = ({ src, isOpened, isPlaying, volume }: AmbientAudioOptio
 
   useEffect((): (() => void) => {
     const audio = new Audio(src)
+    audio.preload = "auto"
 
-    audio.loop = true
+    const ctx = new AudioContext()
+    const source = ctx.createMediaElementSource(audio)
+    const gain = ctx.createGain()
 
-    audio.volume = 0
+    gain.gain.value = 0
+    source.connect(gain)
+    gain.connect(ctx.destination)
 
-    audioRef.current = audio
+    engineRef.current = { audio, ctx, gain }
 
     return (): void => {
-      if (frameRef.current !== null) {
-        cancelAnimationFrame(frameRef.current)
-      }
-
       audio.pause()
-
       audio.src = ""
 
-      audioRef.current = null
+      ctx.close().catch(nop)
+
+      engineRef.current = null
     }
   }, [src])
 
   useEffect((): void => {
-    const audio = audioRef.current
+    const engine = engineRef.current
 
-    if (!isOpened) {
-      audio?.pause()
+    if (engine !== null) {
+      const { audio, ctx, gain } = engine
 
-      if (audio !== null) {
-        audio.volume = 0
+      audio.currentTime = 0
 
-        audio.currentTime = 0
+      gain.gain.cancelScheduledValues(ctx.currentTime)
+      gain.gain.setValueAtTime(0, ctx.currentTime)
+
+      if (!isOpened) {
+        audio.pause()
+
+        return
       }
 
-      return
-    }
+      if (ctx.state === "suspended") {
+        ctx.resume().catch(nop)
+      }
 
-    if (audio !== null) {
-      audio.currentTime = 0
+      audio.play().catch(nop)
     }
   }, [isOpened])
 
-  useEffect((): Optional<() => void> => {
-    const audio = audioRef.current
+  useEffect((): void => {
+    const engine = engineRef.current
 
-    if (audio === null || !isOpened) {
+    if (engine === null || !isOpened) {
       return
     }
 
-    if (!isPlaying && audio.volume === 0) {
-      audio.pause()
+    const { audio, ctx, gain } = engine
 
-      return
+    if (isPlaying) {
+      if (ctx.state === "suspended") {
+        ctx.resume().catch(nop)
+      }
+
+      if (audio.paused) {
+        audio.play().catch(nop)
+      }
     }
 
-    const startVolume = audio.volume
+    const now = ctx.currentTime
 
     const endVolume = isPlaying ? clampVolume(targetVolumeRef.current) : 0
 
-    const startTime = performance.now()
-
-    if (isPlaying && audio.paused) {
-      audio.play().catch((): void => undefined)
-    }
-
-    const step = (now: number): void => {
-      const progress = Math.min(1, (now - startTime) / FADE_DURATION_MS)
-
-      const currentTarget = isPlaying ? clampVolume(targetVolumeRef.current) : 0
-
-      audio.volume = clampVolume(startVolume + (currentTarget - startVolume) * progress)
-
-      if (progress < 1) {
-        frameRef.current = requestAnimationFrame(step)
-      } else {
-        frameRef.current = null
-
-        if (!isPlaying && endVolume === 0) {
-          audio.pause()
-        }
-      }
-    }
-
-    frameRef.current = requestAnimationFrame(step)
-
-    return (): void => {
-      if (frameRef.current !== null) {
-        cancelAnimationFrame(frameRef.current)
-
-        frameRef.current = null
-      }
-    }
+    gain.gain.cancelScheduledValues(now)
+    gain.gain.setValueAtTime(gain.gain.value, now)
+    gain.gain.linearRampToValueAtTime(endVolume, now + FADE_DURATION_SECONDS)
   }, [isOpened, isPlaying])
 
   useEffect((): void => {
-    const audio = audioRef.current
+    const engine = engineRef.current
 
-    if (audio !== null && isPlaying && frameRef.current === null) {
-      audio.volume = clampVolume(volume)
+    if (engine !== null && isPlaying) {
+      engine.gain.gain.setTargetAtTime(clampVolume(volume), engine.ctx.currentTime, VOLUME_SMOOTHING_SECONDS)
     }
   }, [isPlaying, volume])
 }
@@ -247,7 +242,7 @@ const Craving = ({ close, isOpened }: ModalProps): JSX.Element => {
   useAmbientAudio({
     src: AUDIO_FILE,
     isOpened,
-    isPlaying: isOpened && !isFinished && !isMuted,
+    isPlaying: isOpened && !isReady && !isFinished && !isMuted,
     volume
   })
 

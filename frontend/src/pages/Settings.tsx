@@ -36,25 +36,27 @@ import { default as useSWR } from "swr/immutable"
 import { match, P } from "ts-pattern"
 
 import { Substances } from "../components/Substances.tsx"
+import { Endpoint } from "../constants/endpoints.ts"
+import { StatsType } from "../constants/metrics.ts"
+import { CostType } from "../constants/substances.ts"
+import { AvatarType } from "../constants/ui.ts"
 import { env } from "../env.ts"
 import { useUpdateSubstance, useUpdateUser } from "../hooks/mutate.ts"
 import { type SharedProps } from "../types/shared.ts"
 import { type SelectOption } from "../types/ui.ts"
-import { getKeyByValue, handleError, isDefined, validate } from "../utils/index.ts"
+import { handleError } from "../utils/errors.ts"
+import { getKeyByValue, getRandomSeed, isDefined } from "../utils/helpers.ts"
 import {
-  AvatarType,
   AvatarTypeSchema,
-  CostType,
   CostTypeSchema,
-  Endpoint,
-  StatsType,
   StatsTypeSchema,
   type Substance,
   type UpdateUser,
-  type User
+  type User,
+  validate
 } from "../utils/schemas.ts"
 
-const toOptions = <T extends Record<string, number>>(obj: T): readonly SelectOption[] =>
+const toOptions = <T extends Record<string, number>>(obj: T): Readonly<SelectOption[]> =>
   Object.entries(obj)
     .sort(([, a], [, b]): number => a - b)
     .map(
@@ -111,6 +113,9 @@ const textStyles: TextInputProps["styles"] = {
     WebkitTextFillColor: "var(--accent-pink)"
   }
 }
+
+const SPAN_MIN = 6
+const SPAN_MAX = 12
 
 const Settings = ({
   allSubstances,
@@ -247,7 +252,7 @@ const Settings = ({
           <Grid align="stretch" gap="xl">
             {hasSubstances && (
               <>
-                <Grid.Col span={{ base: 12, md: 6 }}>
+                <Grid.Col span={{ base: SPAN_MAX, md: SPAN_MIN }}>
                   <Stack gap="md">
                     <Text c="var(--text-muted)" fw={700} size="xs" tt="uppercase">
                       {selectedSubstance.name} Preferences
@@ -362,12 +367,12 @@ const Settings = ({
                     )}
                   </Stack>
                 </Grid.Col>
-                <Grid.Col hiddenFrom="md" span={12}>
+                <Grid.Col hiddenFrom="md" span={SPAN_MAX}>
                   <Divider styles={horizontalDividerStyles} />
                 </Grid.Col>
               </>
             )}
-            <Grid.Col span={{ base: 12, md: 6 }}>
+            <Grid.Col span={{ base: SPAN_MAX, md: hasSubstances ? SPAN_MIN : SPAN_MAX }}>
               <Group align="stretch" gap="xl" h="100%" wrap="nowrap">
                 {hasSubstances && <Divider orientation="vertical" styles={verticalDividerStyles} visibleFrom="md" />}
                 <Stack gap="md" w="100%">
@@ -412,9 +417,7 @@ const Settings = ({
                             <IconArrowsShuffle2 size={12} />
                           </ThemeIcon>
                         }
-                        onClick={async (): Promise<void> =>
-                          await handleUpdateUser({ avatarSeed: crypto.randomUUID().replaceAll("-", "") })
-                        }
+                        onClick={async (): Promise<void> => await handleUpdateUser({ avatarSeed: getRandomSeed() })}
                         size="xs">
                         {Label.Randomize}
                       </Button>

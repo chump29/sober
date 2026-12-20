@@ -1,39 +1,23 @@
-/// <reference types="vite/client" />
-
-import { type CSSProperties, type JSX, useMemo, useState } from "react"
+import { type CSSProperties, type JSX, useState } from "react"
 
 import { IconQuote, IconX } from "@tabler/icons-react"
 
 import { ActionIcon, Button, Center, Collapse, Group, Paper, Stack, Text, Tooltip } from "@mantine/core"
 import { useDisclosure } from "@mantine/hooks"
 
-import { type Nullable, type Optional } from "@postfmly/types"
+import { type Nullable } from "@postfmly/types"
 
-import { inferSchema, initParser } from "udsv"
 import { array, nonEmpty, pipe } from "valibot"
 
-import { getRandomElement, validate } from "../utils/index.ts"
-import { QuoteSchema, type Quote as QuoteType } from "../utils/schemas.ts"
-import { default as csvFile } from "./quotes.csv?raw"
+import { getRandomElement } from "../utils/helpers.ts"
+import { QuoteSchema, type Quote as QuoteType, validate } from "../utils/schemas.ts"
+import { default as quotesFile } from "./quotes.json" with { type: "json" }
 
-const FALLBACK: QuoteType = {
-  author: "Unknown",
-  quote: "One day at a time."
-}
+const FALLBACK: QuoteType = ["One day at a time.", "Unknown"] as const
 
-const getQuotes = (): readonly QuoteType[] => {
-  const csv = csvFile.trim()
+const quotes: Readonly<QuoteType[]> = validate(quotesFile, pipe(array(QuoteSchema), nonEmpty())) ?? [FALLBACK]
 
-  if (csv.length === 0) {
-    return [FALLBACK]
-  }
-
-  const parser = initParser(inferSchema(csv))
-
-  return validate(parser.stringObjs(csv), pipe(array(QuoteSchema), nonEmpty())) ?? [FALLBACK]
-}
-
-const quotes = getQuotes()
+const selectedQuote: QuoteType = getRandomElement(quotes) ?? FALLBACK
 
 const expandedStyle: CSSProperties = {
   zIndex: 1
@@ -49,13 +33,13 @@ const Quote = (): Nullable<JSX.Element> => {
 
   const [expanded, { toggle }] = useDisclosure(false)
 
-  const quote = useMemo((): Optional<QuoteType> => getRandomElement(quotes), [])
-
-  if (dismissed || quote === undefined) {
+  if (dismissed) {
     return null
   }
 
   const label = expanded ? "Hide" : "Show"
+
+  const [quote, author] = selectedQuote
 
   return (
     <Paper mt="auto" pos="relative" w="100%">
@@ -78,11 +62,11 @@ const Quote = (): Nullable<JSX.Element> => {
           <Center px="xl">
             <Stack gap="xs">
               <Text c="var(--text-primary)" fs="italic" fw="bold">
-                “{quote.quote}”
+                “{quote}”
               </Text>
               <Group gap="xs" justify="flex-end">
                 <Text c="var(--text-secondary)" size="xs">
-                  &ndash; {quote.author}
+                  &ndash; {author}
                 </Text>
               </Group>
             </Stack>

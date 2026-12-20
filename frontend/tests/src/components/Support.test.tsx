@@ -4,8 +4,7 @@ import { describe, expect, mock, test } from "bun:test"
 
 import { MantineProvider } from "@mantine/core"
 
-import { render, screen } from "@testing-library/react"
-import { userEvent } from "@testing-library/user-event"
+import { fireEvent, render, screen } from "@testing-library/react"
 
 import { Support } from "../../../src/components/Support.tsx"
 import { type ModalProps } from "../../../src/types/ui.ts"
@@ -58,12 +57,10 @@ describe("Support", (): void => {
     expect(screen.getByRole("link", { name: "911" })).toHaveAttribute("href", "tel:911")
   })
 
-  test("calls closeSupport when close button is clicked", async (): Promise<void> => {
+  test("calls closeSupport when close button is clicked", (): void => {
     const { closeSupport } = renderSupport()
 
-    const user = userEvent.setup()
-
-    await user.click(screen.getByTestId("close"))
+    fireEvent.click(screen.getByTestId("close"))
 
     expect(closeSupport).toHaveBeenCalledTimes(1)
   })

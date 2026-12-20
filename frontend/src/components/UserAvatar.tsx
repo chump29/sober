@@ -9,10 +9,11 @@ import { colord, extend } from "colord"
 import { default as a11yPlugin } from "colord/plugins/a11y"
 import { default as mixPlugin } from "colord/plugins/mix"
 
+import { AvatarType } from "../constants/ui.ts"
 import { type UserAvatarProps } from "../types/shared.ts"
-import { handleError, isDefined } from "../utils/index.ts"
+import { handleError } from "../utils/errors.ts"
+import { isDefined } from "../utils/helpers.ts"
 import { getAllColors } from "../utils/palette.ts"
-import { AvatarType } from "../utils/schemas.ts"
 
 extend([a11yPlugin, mixPlugin])
 

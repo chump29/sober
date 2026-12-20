@@ -2,14 +2,13 @@ import { type Nullable, type Nullish, type Optional } from "@postfmly/types"
 
 import { type SWRMutationResponse, default as useSWRMutation } from "swr/mutation"
 
+import { Endpoint, HttpMethod } from "../constants/endpoints.ts"
 import { fetchClient } from "../services/fetchClient.ts"
-import { isDefined } from "../utils/index.ts"
+import { resolveEndpoint } from "../utils/endpoints.ts"
+import { isDefined } from "../utils/helpers.ts"
 import {
   BooleanSchema,
-  Endpoint,
   type FetchClientSettings,
-  HttpMethod,
-  resolveEndpoint,
   type Substance,
   SubstanceSchema,
   type UpdateStreak,
@@ -18,8 +17,9 @@ import {
   UserSchema
 } from "../utils/schemas.ts"
 
-type SubstanceKey = readonly [typeof Endpoint.Substances, string]
-type UserKey = readonly [typeof Endpoint.User, string]
+type SubstanceKey = Readonly<[typeof Endpoint.Substances, string]>
+
+type UserKey = Readonly<[typeof Endpoint.User, string]>
 
 const addSubstance = async (
   [, token]: SubstanceKey,

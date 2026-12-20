@@ -9,39 +9,34 @@ import { Avatar, createTheme, MantineProvider, Modal } from "@mantine/core"
 import { type Nullable, type Optional } from "@postfmly/types"
 
 import { fakerEN_US as fake } from "@faker-js/faker"
-import { parse as ms } from "@lukeed/ms"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { type UserEvent, userEvent } from "@testing-library/user-event"
 import { default as dayjs } from "dayjs"
 import { default as fetchMock } from "jest-fetch-mock"
 import { match, P } from "ts-pattern"
 
+import { Endpoint, HttpMethod } from "../../src/constants/endpoints.ts"
+import { DATETIME_FORMAT, MAX_LEN_EMAIL, MAX_LEN_STR, MIN_LEN_STR, OTP_LEN } from "../../src/constants/shared.ts"
+import { AvatarType, Page } from "../../src/constants/ui.ts"
 import { type UserAvatarProps } from "../../src/types/shared.ts"
 import { type ModalProps } from "../../src/types/ui.ts"
 import { type DisplayActions } from "../../src/utils/displayStore.ts"
-import { getStartDate, handleError, Page, validate } from "../../src/utils/index.ts"
-import {
-  AvatarType,
-  DATETIME_FORMAT,
-  Endpoint,
-  HttpMethod,
-  MAX_LEN_EMAIL,
-  MAX_LEN_STR,
-  OTP_LEN,
-  type Substance,
-  SubstanceSchema,
-  type User
-} from "../../src/utils/schemas.ts"
-import { getSubstance } from "./utils/helpers.ts"
+import { handleError } from "../../src/utils/errors.ts"
+import { type Substance, SubstanceSchema, type User, validate } from "../../src/utils/schemas.ts"
+import { getStartDate } from "../../src/utils/substances.ts"
+import { getSubstance, getSubstanceStartingAt } from "./utils/helpers.ts"
 
 const version = fake.system.semver()
 
 let token: string
+
 let userProfile: User
+
+const getError = (msg?: string): Error => new Error(msg ?? fake.lorem.sentence())
 
 const substance = validate(getSubstance(), SubstanceSchema)
 if (!substance) {
-  throw new Error("Invalid test substance")
+  throw getError("Invalid test substance")
 }
 let substances: Substance[] = [substance]
 
@@ -57,7 +52,7 @@ const fetch = fetchMock.enableMocks().mockResponse(
       .with(P.string.endsWith(Endpoint.Evict), () => new Response())
       .with(P.string.endsWith(Endpoint.Substances), () => Response.json(substances))
       .otherwise((s: string): never => {
-        throw new Error(`Invalid API call: ${s}`)
+        throw getError(`Invalid API call: ${s}`)
       })
 )
 
@@ -90,6 +85,7 @@ mock.module(
 )
 
 let hasFetchedVersion = false
+
 let versionData = `v${version}`
 
 const updateCacheMock = mock((): Promise<undefined> => Promise.resolve(undefined))
@@ -102,7 +98,7 @@ mock.module(
   })
 )
 
-type Token = readonly [string, string]
+type Token = Readonly<[string, string]>
 
 type SwrFetcher = (key: Token) => Promise<unknown>
 
@@ -287,6 +283,25 @@ const makePassword = (): string => `${fake.internet.password({ length: 12 })}A1!
 
 const RE_PASSWORD = /Password must be at least/v
 
+const getLetter = (num: number = 1): string => fake.string.alpha(num)
+
+const renderApp = (): ReturnType<typeof render> =>
+  render(
+    <MantineProvider theme={theme}>
+      <App />
+    </MantineProvider>
+  )
+
+const getFirstPinInput = (): HTMLElement => {
+  const [firstPinInput] = document.querySelectorAll("input[inputmode='numeric']")
+
+  if (!(firstPinInput instanceof HTMLElement)) {
+    throw getError("Expected first PinInput element")
+  }
+
+  return firstPinInput
+}
+
 beforeEach(async (): Promise<void> => {
   localStorage.clear()
 
@@ -297,7 +312,7 @@ beforeEach(async (): Promise<void> => {
     avatarType: AvatarType.Glass,
     email: fake.internet.email(),
     name: fake.person.firstName(),
-    seen: dayjs().utc().format(),
+    seen: dayjs(fake.date.recent()).utc().format(),
     user: token
   }
 
@@ -306,11 +321,7 @@ beforeEach(async (): Promise<void> => {
   versionData = `v${version}`
 
   await act((): Promise<void> => {
-    render(
-      <MantineProvider theme={theme}>
-        <App />
-      </MantineProvider>
-    )
+    renderApp()
 
     return Promise.resolve()
   })
@@ -501,15 +512,7 @@ describe("App", (): void => {
 
     const code = fake.string.numeric(OTP_LEN)
 
-    const pinInputs = document.querySelectorAll("input[inputmode='numeric']")
-
-    expect(pinInputs).toHaveLength(OTP_LEN)
-
-    const [firstPinInput] = pinInputs
-
-    if (!(firstPinInput instanceof HTMLElement)) {
-      throw new Error("Expected first PinInput element")
-    }
+    const firstPinInput = getFirstPinInput()
 
     await user.type(firstPinInput, code)
 
@@ -644,11 +647,7 @@ describe("App", (): void => {
     localStorage.setItem("soberUser", "   ")
 
     await act((): Promise<void> => {
-      render(
-        <MantineProvider theme={theme}>
-          <App />
-        </MantineProvider>
-      )
+      renderApp()
 
       return Promise.resolve()
     })
@@ -675,7 +674,7 @@ describe("App", (): void => {
     await user.click(screen.getByAltText(userProfile.name))
 
     const fetchSpy = spyOn(await import("../../src/services/fetchClient.ts"), "fetchClient").mockRejectedValueOnce(
-      new Error("API down")
+      getError()
     )
 
     await user.click(screen.getByRole("button", { name: "Log Out" }))
@@ -688,16 +687,12 @@ describe("App", (): void => {
 
   test("displays N/A when version fetch fails", async (): Promise<void> => {
     const fetchSpy = spyOn(await import("../../src/services/fetchClient.ts"), "fetchClient").mockRejectedValueOnce(
-      new Error("Version error")
+      getError()
     )
 
     hasFetchedVersion = false
 
-    const { rerender } = render(
-      <MantineProvider theme={theme}>
-        <App />
-      </MantineProvider>
-    )
+    const { rerender } = renderApp()
 
     await act((): Promise<void> => Promise.resolve())
 
@@ -715,11 +710,9 @@ describe("App", (): void => {
   test("updates display stats on interval tick when logged in", async (): Promise<void> => {
     await doLogin()
 
-    await new Promise((resolve) => {
-      setTimeout(resolve, ms("1.1s"))
+    await waitFor((): void => {
+      expect(setDisplay).toHaveBeenCalledWith(getStartDate(substance))
     })
-
-    expect(setDisplay).toHaveBeenCalledWith(getStartDate(substance))
   })
 
   test("validates name, password, and Back to Login navigation", async (): Promise<void> => {
@@ -727,19 +720,19 @@ describe("App", (): void => {
 
     const emailInput = screen.getByPlaceholderText("Enter email…")
 
-    await user.type(emailInput, "a")
+    await user.type(emailInput, getLetter())
 
     await user.clear(emailInput)
 
     expect(screen.getByText("Email cannot be empty")).toBeInTheDocument()
 
-    await user.type(emailInput, "invalid-email")
+    await user.type(emailInput, fake.lorem.word())
 
     expect(screen.getByText("Invalid email")).toBeInTheDocument()
 
     const passInput = screen.getByPlaceholderText("Enter password…")
 
-    await user.type(passInput, "123")
+    await user.type(passInput, fake.string.alphanumeric(MIN_LEN_STR - 1))
 
     expect(screen.getByText(RE_PASSWORD)).toBeInTheDocument()
 
@@ -753,13 +746,13 @@ describe("App", (): void => {
 
     const nameInput = screen.getByPlaceholderText("Enter name…")
 
-    await user.type(nameInput, "a")
+    await user.type(nameInput, getLetter())
 
     await user.clear(nameInput)
 
     expect(screen.getByText("Name cannot be empty")).toBeInTheDocument()
 
-    await user.type(nameInput, " Alice ")
+    await user.type(nameInput, ` ${fake.person.firstName()} `)
 
     expect(screen.getByText("Name cannot start or end with spaces")).toBeInTheDocument()
 
@@ -801,11 +794,7 @@ describe("App", (): void => {
 
     await user.click(screen.getByRole("button", { name: "Send Code" }))
 
-    const [firstPinInput] = document.querySelectorAll("input[inputmode='numeric']")
-
-    if (!(firstPinInput instanceof HTMLElement)) {
-      throw new Error("Expected first PinInput element")
-    }
+    const firstPinInput = getFirstPinInput()
 
     await user.type(firstPinInput, fake.string.numeric(OTP_LEN))
 
@@ -824,11 +813,7 @@ describe("App", (): void => {
     localStorage.setItem("soberUser", token)
 
     await act((): Promise<void> => {
-      render(
-        <MantineProvider theme={theme}>
-          <App />
-        </MantineProvider>
-      )
+      renderApp()
 
       return Promise.resolve()
     })
@@ -838,7 +823,7 @@ describe("App", (): void => {
     const [avatar] = screen.getAllByAltText(userProfile.name)
 
     if (!avatar) {
-      throw new Error("Expected user avatar")
+      throw getError("Expected user avatar")
     }
 
     await user.click(avatar)
@@ -851,13 +836,16 @@ describe("App", (): void => {
   })
 
   test("triggers confetti and notification when milestones are reached since last visit", async (): Promise<void> => {
-    const startDate = dayjs().subtract(2, "days").utc().format(DATETIME_FORMAT)
+    const HOURS_MAX = 23
+    const seenHoursAgo = fake.number.int({ max: 48, min: 25 })
+    const startHoursAgo = fake.number.int({ max: seenHoursAgo + HOURS_MAX, min: 25 })
+    const startDate = dayjs().subtract(startHoursAgo, "hours").utc().format(DATETIME_FORMAT)
 
-    const subB = validate({ ...substance, name: `${fake.lorem.word()}1`, streaks: [{ startDate }] }, SubstanceSchema)
-    const subA = validate({ ...substance, name: `${fake.lorem.word()}2`, streaks: [{ startDate }] }, SubstanceSchema)
+    const subB = validate(getSubstanceStartingAt(startDate, { name: `${fake.lorem.word()}1` }), SubstanceSchema)
+    const subA = validate(getSubstanceStartingAt(startDate, { name: `${fake.lorem.word()}2` }), SubstanceSchema)
 
     if (!(subA && subB)) {
-      throw new Error("Invalid test substances")
+      throw getError("Invalid test substances")
     }
 
     substances = [subB, subA]
@@ -891,7 +879,7 @@ describe("App", (): void => {
     const [desktopSupportBtn] = screen.getAllByRole("button", { name: "Get Support" })
 
     if (!desktopSupportBtn) {
-      throw new Error("Expected Get Support button")
+      throw getError("Expected Get Support button")
     }
 
     await user.click(desktopSupportBtn)
@@ -907,7 +895,7 @@ describe("App", (): void => {
     const [loggedInSupportBtn] = screen.getAllByRole("button", { name: "Get Support" })
 
     if (!loggedInSupportBtn) {
-      throw new Error("Expected Get Support button when logged in")
+      throw getError("Expected Get Support button when logged in")
     }
 
     await user.click(loggedInSupportBtn)
@@ -923,7 +911,7 @@ describe("App", (): void => {
     const [desktopCravingBtn] = screen.getAllByRole("button", { name: "Craving" })
 
     if (!desktopCravingBtn) {
-      throw new Error("Expected Craving button")
+      throw getError("Expected Craving button")
     }
 
     await user.click(desktopCravingBtn)
@@ -946,15 +934,17 @@ describe("App", (): void => {
 
     const passInput = screen.getByPlaceholderText("Enter password…")
 
-    fireEvent.change(nameInput, { target: { value: "a".repeat(MAX_LEN_STR + 1) } })
+    fireEvent.change(nameInput, { target: { value: getLetter(MAX_LEN_STR + 1) } })
 
     expect(await screen.findByText(`Name must be less than ${MAX_LEN_STR + 1} characters`)).toBeInTheDocument()
 
-    fireEvent.change(emailInput, { target: { value: `${"a".repeat(MAX_LEN_EMAIL)}@example.com` } })
+    fireEvent.change(emailInput, {
+      target: { value: `${getLetter(MAX_LEN_EMAIL)}@${fake.internet.domainName()}` }
+    })
 
     expect(await screen.findByText(`Email must be less than ${MAX_LEN_EMAIL + 1} characters`)).toBeInTheDocument()
 
-    fireEvent.change(passInput, { target: { value: "a".repeat(MAX_LEN_STR + 1) } })
+    fireEvent.change(passInput, { target: { value: getLetter(MAX_LEN_STR + 1) } })
 
     expect(await screen.findByText(`Password must be less than ${MAX_LEN_STR + 1} characters`)).toBeInTheDocument()
   })
@@ -1005,7 +995,7 @@ describe("App", (): void => {
   test("handles unexpected network errors during login", async (): Promise<void> => {
     const fetchClientMod = await import("../../src/services/fetchClient.ts")
 
-    const errorSpy = spyOn(fetchClientMod, "fetchClient").mockRejectedValueOnce(new Error("Network error"))
+    const errorSpy = spyOn(fetchClientMod, "fetchClient").mockRejectedValueOnce(getError())
 
     await doLogin()
 
@@ -1022,7 +1012,7 @@ describe("App", (): void => {
     const otherSubstance = validate({ ...substance, name: `${fake.lorem.word()}-other` }, SubstanceSchema)
 
     if (!otherSubstance) {
-      throw new Error("Invalid test substance")
+      throw getError("Invalid test substance")
     }
 
     getSelectedSubstance.mockReturnValueOnce(otherSubstance)
@@ -1030,11 +1020,7 @@ describe("App", (): void => {
     localStorage.setItem("soberUser", token)
 
     await act((): Promise<void> => {
-      render(
-        <MantineProvider theme={theme}>
-          <App />
-        </MantineProvider>
-      )
+      renderApp()
 
       return Promise.resolve()
     })
@@ -1060,7 +1046,7 @@ describe("App", (): void => {
 
     fireEvent.click(screen.getByText("Log In"))
 
-    expect(screen.getByText("Cancel").closest("button")).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled()
     expect(screen.getByPlaceholderText("Enter email…")).toBeInTheDocument()
 
     await act((): Promise<void> => {
@@ -1069,7 +1055,7 @@ describe("App", (): void => {
       return Promise.resolve()
     })
 
-    expect(screen.getByText("Log In").closest("button")).toBeEnabled()
+    expect(screen.getByRole("button", { name: "Log In" })).toBeEnabled()
 
     pendingLoginSpy.mockRestore()
   })

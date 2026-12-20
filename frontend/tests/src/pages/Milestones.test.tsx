@@ -12,18 +12,15 @@ import { fakerEN_US as fake } from "@faker-js/faker"
 import { render, screen } from "@testing-library/react"
 import { default as dayjs } from "dayjs"
 
+import { MilestoneType } from "../../../src/constants/metrics.ts"
+import { DATETIME_FORMAT_MILESTONE, DATETIME_FORMAT_SHORT, FACTOR } from "../../../src/constants/shared.ts"
 import { Milestones } from "../../../src/pages/Milestones.tsx"
 import { type SharedProps } from "../../../src/types/shared.ts"
 import { TIME } from "../../../src/utils/calc.ts"
-import { FACTOR, getStartDate, Milestone } from "../../../src/utils/index.ts"
-import {
-  DATETIME_FORMAT,
-  DATETIME_FORMAT_MILESTONE,
-  DATETIME_FORMAT_SHORT,
-  getObjectValues,
-  type Substance
-} from "../../../src/utils/schemas.ts"
-import { getSubstance, toDisplay } from "../utils/helpers.ts"
+import { getObjectValues } from "../../../src/utils/helpers.ts"
+import { type Substance } from "../../../src/utils/schemas.ts"
+import { getStartDate } from "../../../src/utils/substances.ts"
+import { getSubstanceStartingAt, toDisplay } from "../utils/helpers.ts"
 
 const Substances = (): JSX.Element => <div data-testid="substances" />
 mock.module(
@@ -33,11 +30,13 @@ mock.module(
   })
 )
 
-const TOTAL_MILESTONES = 9
+const TOTAL_MILESTONES: number = getObjectValues(MilestoneType).length
+const PARTIAL_COMPLETED_COUNT = 4
+const MIN_FULL_YEARS = 6
+const MAX_FULL_YEARS = 15
 
 let substance: Substance
 let setSelectedSubstance: ReturnType<typeof mock>
-
 let currentUser: Nullable<string>
 
 const renderMilestones = (overrides: Partial<SharedProps> = {}): void => {
@@ -53,13 +52,13 @@ const renderMilestones = (overrides: Partial<SharedProps> = {}): void => {
   render(<Milestones {...props} />, { wrapper: MantineProvider })
 }
 
-const DAYS_45 = 45
-
 beforeEach((): void => {
-  substance = getSubstance({
-    streaks: [{ startDate: dayjs().subtract(DAYS_45, "days").format(DATETIME_FORMAT) }]
+  const randomDays = fake.number.int({
+    max: Math.floor(TIME.DAYS_3MO) - 1,
+    min: Math.ceil(TIME.DAYS_PER_MONTH) + 1
   })
 
+  substance = getSubstanceStartingAt(dayjs().subtract(randomDays, "days"))
   currentUser = fake.internet.jwt()
   setSelectedSubstance = mock((): undefined => undefined)
 })
@@ -80,16 +79,16 @@ describe("Milestones", (): void => {
   test("displays milestones", (): void => {
     renderMilestones()
 
-    for (const m of getObjectValues(Milestone)) {
+    for (const m of getObjectValues(MilestoneType)) {
       expect(screen.getByText(m)).toBeInTheDocument()
     }
   })
 
   test("displays no MilestoneItems", (): void => {
-    const startDate = dayjs().subtract(1, "hour")
+    const startDate = dayjs().subtract(fake.number.int({ max: TIME.HOURS_PER_DAY - 1, min: 1 }), "hours")
 
     renderMilestones({
-      selectedSubstance: getSubstance({ streaks: [{ startDate: startDate.format(DATETIME_FORMAT) }] })
+      selectedSubstance: getSubstanceStartingAt(startDate)
     })
 
     expect(screen.queryByText("0%")).toBeNull()
@@ -100,20 +99,18 @@ describe("Milestones", (): void => {
   })
 
   test("displays partial milestones", (): void => {
-    // * NOTE: 45 days ago: 1 Day, 1 Week, 1 Fortnight, 1 Month (4 of 9)
-    const startDate = dayjs().subtract(DAYS_45, "days")
+    // * NOTE: between 1 month + 1 day and 1 quarter - 1 day: 1 Day, 1 Week, 1 Fortnight, 1 Month (4 of 9)
+    const startDate = dayjs(getStartDate(substance))
 
-    const completedCount = 4
-
-    const expectedPercent = Math.trunc((completedCount / TOTAL_MILESTONES) * FACTOR)
+    const expectedPercent = Math.trunc((PARTIAL_COMPLETED_COUNT / TOTAL_MILESTONES) * FACTOR)
 
     renderMilestones({
-      selectedSubstance: getSubstance({ streaks: [{ startDate: startDate.format(DATETIME_FORMAT) }] })
+      selectedSubstance: getSubstanceStartingAt(startDate)
     })
 
     expect(screen.getByText(`${expectedPercent}%`)).toBeInTheDocument()
-    expect(screen.getAllByText("Completed")).toHaveLength(completedCount)
-    expect(screen.getAllByText("Upcoming")).toHaveLength(TOTAL_MILESTONES - completedCount)
+    expect(screen.getAllByText("Completed")).toHaveLength(PARTIAL_COMPLETED_COUNT)
+    expect(screen.getAllByText("Upcoming")).toHaveLength(TOTAL_MILESTONES - PARTIAL_COMPLETED_COUNT)
     expect(
       screen.getByText(`Reached: ${startDate.add(1, "day").format(DATETIME_FORMAT_MILESTONE)}`)
     ).toBeInTheDocument()
@@ -123,11 +120,10 @@ describe("Milestones", (): void => {
   })
 
   test("displays completed milestones", (): void => {
-    const SIX_YEARS = 6
-    const sixYearsAgo = dayjs().subtract(SIX_YEARS, "years")
+    const yearsAgo = dayjs().subtract(fake.number.int({ max: MAX_FULL_YEARS, min: MIN_FULL_YEARS }), "years")
 
     renderMilestones({
-      selectedSubstance: getSubstance({ streaks: [{ startDate: sixYearsAgo.format(DATETIME_FORMAT) }] })
+      selectedSubstance: getSubstanceStartingAt(yearsAgo)
     })
 
     expect(screen.getByText("100%")).toBeInTheDocument()
@@ -140,7 +136,7 @@ describe("Milestones", (): void => {
     const jan31 = dayjs("2026-01-31T12:00:00.000") // local
 
     renderMilestones({
-      selectedSubstance: getSubstance({ streaks: [{ startDate: jan31.format(DATETIME_FORMAT) }] })
+      selectedSubstance: getSubstanceStartingAt(jan31)
     })
 
     expect(screen.getByText("Reached: Feb 28, 2026")).toBeInTheDocument()

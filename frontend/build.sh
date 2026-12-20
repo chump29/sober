@@ -19,7 +19,7 @@ echo -e "${_task} ${_yellow}Installing dependencies${_nc}:\n"
 bun ci
 
 echo -e "\n${_lint} ${_yellow}Linting${_nc}:"
-bun lint
+bun run lint
 
 echo -e "\n${_test} ${_yellow}Testing${_nc}:"
 bun test:coverage

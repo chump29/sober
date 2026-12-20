@@ -14,6 +14,8 @@ import { type Cache, SWRConfig, default as useSWR } from "swr"
 import { match, P } from "ts-pattern"
 import { array } from "valibot"
 
+import { Endpoint, HttpMethod } from "../../../src/constants/endpoints.ts"
+import { DATETIME_FORMAT } from "../../../src/constants/shared.ts"
 import {
   useAddSubstance,
   useDeleteSubstance,
@@ -23,18 +25,19 @@ import {
   useUpdateUser
 } from "../../../src/hooks/mutate.ts"
 import { fetchClient } from "../../../src/services/fetchClient.ts"
-import { validate } from "../../../src/utils/index.ts"
+import { getRandomSeed } from "../../../src/utils/helpers.ts"
 import {
-  DATETIME_FORMAT,
-  Endpoint,
   type FetchClientSettings,
-  HttpMethod,
   type Substance,
   SubstanceSchema,
   type User,
-  UserSchema
+  UserSchema,
+  validate
 } from "../../../src/utils/schemas.ts"
 import { getSubstance, HttpStatus } from "../utils/helpers.ts"
+
+const MAX_TEST_ID = 100
+const MAX_DAYS = 14
 
 let initialSubstances: Substance[] = []
 
@@ -85,7 +88,7 @@ const Wrapper = ({ children }: { children: ReactNode }): JSX.Element => (
   <SWRConfig value={{ provider: (): Cache => new Map() }}>{children}</SWRConfig>
 )
 
-const substancesFetcher = async ([, jwt]: readonly [typeof Endpoint.Substances, string]): Promise<Substance[]> =>
+const substancesFetcher = async ([, jwt]: Readonly<[typeof Endpoint.Substances, string]>): Promise<Substance[]> =>
   (await fetchClient(
     {
       endpoint: Endpoint.Substances,
@@ -95,7 +98,7 @@ const substancesFetcher = async ([, jwt]: readonly [typeof Endpoint.Substances, 
     array(SubstanceSchema)
   )) ?? []
 
-const userFetcher = async ([, jwt]: readonly [typeof Endpoint.User, string]): Promise<Nullable<User>> =>
+const userFetcher = async ([, jwt]: Readonly<[typeof Endpoint.User, string]>): Promise<Nullable<User>> =>
   await fetchClient(
     {
       endpoint: Endpoint.User,
@@ -122,7 +125,7 @@ const createTestUser = (avatarSeed: Nullable<string> = null): User => {
       avatarSeed,
       email: fake.internet.email(),
       name: fake.person.firstName(),
-      seen: new Date().toISOString(),
+      seen: dayjs(fake.date.recent()).utc().toISOString(),
       user: token
     },
     UserSchema
@@ -134,6 +137,8 @@ const createTestUser = (avatarSeed: Nullable<string> = null): User => {
 
   return validated
 }
+
+const randomId = (): number => fake.number.int({ max: MAX_TEST_ID, min: 1 })
 
 const MISSING_KEY = "Can’t trigger the mutation: missing key."
 
@@ -245,10 +250,11 @@ describe("mutate hooks", (): void => {
       expect(result.current.swr.data).toStrictEqual([existing])
     })
 
-    test("does not fetch when token is null", (): void => {
+    test("does not fetch when token is null", async (): Promise<void> => {
       const { result } = renderHook(() => useAddSubstance(null), { wrapper: Wrapper })
 
-      expect(result.current.trigger(getSubstance())).rejects.toThrow(MISSING_KEY)
+      await expect(result.current.trigger(getSubstance())).rejects.toThrow(MISSING_KEY)
+
       expect(fetch).not.toHaveBeenCalled()
     })
   })
@@ -259,7 +265,7 @@ describe("mutate hooks", (): void => {
 
       const second = toValidated(getSubstance())
 
-      const updated: Substance = { ...first, name: `${first.name} Updated` }
+      const updated: Substance = { ...first, name: `${first.name} ${fake.lorem.word()}` }
 
       const expectedUpdated = toValidated(updated)
 
@@ -322,10 +328,11 @@ describe("mutate hooks", (): void => {
       expect(result.current.swr.data).toStrictEqual([first])
     })
 
-    test("does not fetch when token is null", (): void => {
+    test("does not fetch when token is null", async (): Promise<void> => {
       const { result } = renderHook(() => useUpdateSubstance(null), { wrapper: Wrapper })
 
-      expect(result.current.trigger(getSubstance())).rejects.toThrow(MISSING_KEY)
+      await expect(result.current.trigger(getSubstance())).rejects.toThrow(MISSING_KEY)
+
       expect(fetch).not.toHaveBeenCalled()
     })
   })
@@ -400,10 +407,11 @@ describe("mutate hooks", (): void => {
       expect(result.current.swr.data).toStrictEqual([first])
     })
 
-    test("does not fetch when token is null", (): void => {
+    test("does not fetch when token is null", async (): Promise<void> => {
       const { result } = renderHook(() => useResetSubstance(null), { wrapper: Wrapper })
 
-      expect(result.current.trigger(1)).rejects.toThrow(MISSING_KEY)
+      await expect(result.current.trigger(randomId())).rejects.toThrow(MISSING_KEY)
+
       expect(fetch).not.toHaveBeenCalled()
     })
   })
@@ -414,9 +422,10 @@ describe("mutate hooks", (): void => {
 
       const second = toValidated(getSubstance())
 
-      const THREE = 3
-
-      const newStartDate = dayjs().subtract(THREE, "days").utc().format(DATETIME_FORMAT)
+      const newStartDate = dayjs()
+        .subtract(fake.number.int({ max: MAX_DAYS, min: 1 }), "days")
+        .utc()
+        .format(DATETIME_FORMAT)
 
       const updated = toValidated({
         ...first,
@@ -491,12 +500,12 @@ describe("mutate hooks", (): void => {
       expect(result.current.swr.data).toStrictEqual([first])
     })
 
-    test("does not fetch when token is null", (): void => {
+    test("does not fetch when token is null", async (): Promise<void> => {
       const { result } = renderHook(() => useUpdateStreak(null), { wrapper: Wrapper })
 
-      expect(
+      await expect(
         result.current.trigger({
-          id: 1,
+          id: randomId(),
           startDate: dayjs().utc().format(DATETIME_FORMAT)
         })
       ).rejects.toThrow(MISSING_KEY)
@@ -567,10 +576,11 @@ describe("mutate hooks", (): void => {
       expect(result.current.swr.data).toStrictEqual([first])
     })
 
-    test("does not fetch when token is null", (): void => {
+    test("does not fetch when token is null", async (): Promise<void> => {
       const { result } = renderHook(() => useDeleteSubstance(null), { wrapper: Wrapper })
 
-      expect(result.current.trigger(1)).rejects.toThrow(MISSING_KEY)
+      await expect(result.current.trigger(randomId())).rejects.toThrow(MISSING_KEY)
+
       expect(fetch).not.toHaveBeenCalled()
     })
   })
@@ -579,7 +589,7 @@ describe("mutate hooks", (): void => {
     test("updates user in SWR cache without re-fetching", async (): Promise<void> => {
       const existing = createTestUser(null)
 
-      const newSeed = crypto.randomUUID().replaceAll("-", "")
+      const newSeed = getRandomSeed()
 
       const updated: User = { ...existing, avatarSeed: newSeed }
 
@@ -616,7 +626,7 @@ describe("mutate hooks", (): void => {
     })
 
     test("preserves existing user cache when update fails", async (): Promise<void> => {
-      const existing = createTestUser(crypto.randomUUID().replaceAll("-", ""))
+      const existing = createTestUser(getRandomSeed())
 
       initialUser = existing
 
@@ -643,10 +653,11 @@ describe("mutate hooks", (): void => {
       expect(result.current.swr.data).toStrictEqual(existing)
     })
 
-    test("does not fetch when token is null", (): void => {
+    test("does not fetch when token is null", async (): Promise<void> => {
       const { result } = renderHook(() => useUpdateUser(null), { wrapper: Wrapper })
 
-      expect(result.current.trigger({})).rejects.toThrow(MISSING_KEY)
+      await expect(result.current.trigger({})).rejects.toThrow(MISSING_KEY)
+
       expect(fetch).not.toHaveBeenCalled()
     })
   })

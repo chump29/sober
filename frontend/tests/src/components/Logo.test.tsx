@@ -17,7 +17,8 @@ describe("Logo", (): void => {
     const logo = container.querySelector("img")
 
     expect(logo).not.toBeNull()
-    expect(logo?.getAttribute("src")).toBe("/sober.webp")
+    expect(logo).toHaveAttribute("src", "/sober.webp")
+    expect(logo).toHaveAttribute("alt", "")
 
     if (!(firstWord && secondWord)) {
       throw new Error("Invalid title")

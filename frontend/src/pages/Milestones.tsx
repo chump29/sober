@@ -14,12 +14,12 @@ import { Box, Group, Paper, Progress, SimpleGrid, Stack, Text, ThemeIcon, Title 
 import { default as dayjs } from "dayjs"
 
 import { Substances } from "../components/Substances.tsx"
+import { DATETIME_FORMAT_MILESTONE, DATETIME_FORMAT_SHORT, FACTOR } from "../constants/shared.ts"
 import { type Milestone } from "../types/metrics.ts"
 import { type SharedProps } from "../types/shared.ts"
 import { getMilestones } from "../utils/calc.ts"
 import { useMinutes } from "../utils/displayStore.ts"
-import { FACTOR, getStartDate } from "../utils/index.ts"
-import { DATETIME_FORMAT_MILESTONE, DATETIME_FORMAT_SHORT } from "../utils/schemas.ts"
+import { getStartDate } from "../utils/substances.ts"
 
 const MilestoneItem = ({ completed, label, targetDate }: Milestone): JSX.Element => {
   const Icon = completed ? IconLockOpen2 : IconLock

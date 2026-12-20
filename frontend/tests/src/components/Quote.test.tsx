@@ -9,10 +9,14 @@ import { Quote } from "../../../src/components/Quote.tsx"
 const RE_QUOTE = /“.*”/v
 const RE_AUTHOR = /– .+/v
 
+const renderQuote = (): void => {
+  render(<Quote />, { wrapper: MantineProvider })
+}
+
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
 describe("Quote", (): void => {
   test("renders collapsed by default and toggles expansion", (): void => {
-    render(<Quote />, { wrapper: MantineProvider })
+    renderQuote()
 
     const toggleButton = screen.getByRole("button", { name: "Show Quote" })
 
@@ -31,7 +35,7 @@ describe("Quote", (): void => {
   })
 
   test("hides quote when dismissed", (): void => {
-    render(<Quote />, { wrapper: MantineProvider })
+    renderQuote()
 
     const dismissButton = screen.getByRole("button", { name: "Dismiss Quote" })
 

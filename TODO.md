@@ -2,10 +2,6 @@
 
 # TODO
 
-- [ ] Separate code into more hooks/components
-
----
-
 - [ ] **[PWA](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps) (`vite-plugin-pwa`)** <sup>_2-4hrs [UI]_</sup>
 - **Install & Vite Config (`vite.config.ts`):** Add `vite-plugin-pwa` with `registerType: "autoUpdate"` (or `"prompt"` for a Mantine update toast) and configure the Web App Manifest (`name`, `short_name`, `theme_color`, `background_color`, `display: "standalone"`).
 - **Icons & Manifest Assets (`public/`):** Generate PNG app icons (`192x192`, `512x512`, and `maskable` icon) plus `apple-touch-icon` (`180x180`) from `sober.webp` and link them in `index.html` with `<meta name="theme-color">`.

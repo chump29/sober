@@ -2,10 +2,11 @@ import { type Dayjs, default as dayjs } from "dayjs"
 import { type Duration } from "dayjs/plugin/duration"
 import { match } from "ts-pattern"
 
-import { type MilestoneDefinition, type Milestone as MilestoneType, type Savings } from "../types/metrics.ts"
+import { MilestoneType } from "../constants/metrics.ts"
+import { CostType } from "../constants/substances.ts"
+import { type Milestone, type MilestoneDefinition, type Savings } from "../types/metrics.ts"
 import { type DisplayStats } from "./displayStore.ts"
-import { Milestone, round, roundDown } from "./index.ts"
-import { CostType } from "./schemas.ts"
+import { round, roundDown } from "./helpers.ts"
 
 const DAYS_PER_YEAR = 365.2425
 const MONTHS_PER_YEAR = 12
@@ -94,22 +95,22 @@ const calculateSavings = ({ date, cost, costType, now = dayjs() }: CalculateSavi
 
 const FIVE_YEARS = 5
 
-const milestoneDefinitions: readonly MilestoneDefinition[] = [
-  { days: 1, label: Milestone.Day },
-  { days: TIME.DAYS_PER_WEEK, label: Milestone.Week },
-  { days: TIME.DAYS_PER_FORTNIGHT, label: Milestone.Fortnight },
-  { label: Milestone.Month, months: 1 },
-  { label: Milestone.Months3, months: 3 },
-  { label: Milestone.Months6, months: 6 },
-  { label: Milestone.Year, months: TIME.MONTHS_PER_YEAR },
-  { label: Milestone.Years2, months: TIME.MONTHS_PER_YEAR * 2 },
-  { label: Milestone.Years5, months: TIME.MONTHS_PER_YEAR * FIVE_YEARS }
+const milestoneDefinitions: Readonly<MilestoneDefinition[]> = [
+  { days: 1, label: MilestoneType.Day },
+  { days: TIME.DAYS_PER_WEEK, label: MilestoneType.Week },
+  { days: TIME.DAYS_PER_FORTNIGHT, label: MilestoneType.Fortnight },
+  { label: MilestoneType.Month, months: 1 },
+  { label: MilestoneType.Months3, months: 3 },
+  { label: MilestoneType.Months6, months: 6 },
+  { label: MilestoneType.Year, months: TIME.MONTHS_PER_YEAR },
+  { label: MilestoneType.Years2, months: TIME.MONTHS_PER_YEAR * 2 },
+  { label: MilestoneType.Years5, months: TIME.MONTHS_PER_YEAR * FIVE_YEARS }
 ]
 
-const getMilestones = (date: string, now: Dayjs): MilestoneType[] => {
+const getMilestones = (date: string, now: Dayjs): Milestone[] => {
   const startDate = dayjs(date)
 
-  return milestoneDefinitions.map((milestone: MilestoneDefinition): MilestoneType => {
+  return milestoneDefinitions.map((milestone: MilestoneDefinition): Milestone => {
     if (milestone.days === undefined) {
       const targetDate = startDate.add(milestone.months, "months")
 

@@ -2,10 +2,11 @@ import { type Nullable } from "@postfmly/types"
 
 import { type GenericSchema, type InferOutput } from "valibot"
 
+import { Endpoint, HttpMethod } from "../constants/endpoints.ts"
 import { env } from "../env.ts"
-import { FetchError, handleError, validate } from "../utils/index.ts"
+import { FetchError, handleError } from "../utils/errors.ts"
 import { getHeaders } from "../utils/jwt.ts"
-import { Endpoint, type FetchClientSettings, FetchClientSettingsSchema, HttpMethod } from "../utils/schemas.ts"
+import { type FetchClientSettings, FetchClientSettingsSchema, validate } from "../utils/schemas.ts"
 
 const slashRegex = /\/+$/v
 

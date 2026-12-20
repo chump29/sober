@@ -1,3 +1,5 @@
+// biome-ignore-all lint/style/useComponentExportOnlyModules: mocks
+
 import { beforeEach, describe, expect, mock, test } from "bun:test"
 
 import { type JSX } from "react"
@@ -11,13 +13,21 @@ import { type RenderResult, render, screen, waitFor } from "@testing-library/rea
 import { colord, extend } from "colord"
 import { default as mixPlugin } from "colord/plugins/mix"
 
+import { AvatarType } from "../../../src/constants/ui.ts"
 import { type UserAvatarProps } from "../../../src/types/shared.ts"
-import { AvatarType, getObjectValues } from "../../../src/utils/schemas.ts"
+import { getObjectValues, getRandomSeed } from "../../../src/utils/helpers.ts"
 
 extend([mixPlugin])
 
-const mockToDataUri = mock((): string => fake.image.dataUri({ height: 36, type: "svg-uri", width: 36 }))
-const mockToString = mock((): string => '<svg><rect fill="#ffd89b" width="36" height="36"/></svg>')
+const AVATAR_SIZE = 36
+const THREE_CALLS = 3
+const MIX = 0.92
+const DEFAULT_SVG = `<svg><rect fill="#ffd89b" width="${AVATAR_SIZE}" height="${AVATAR_SIZE}"/></svg>`
+
+const mockToDataUri = mock((): string =>
+  fake.image.dataUri({ height: AVATAR_SIZE, type: "svg-uri", width: AVATAR_SIZE })
+)
+const mockToString = mock((): string => DEFAULT_SVG)
 
 type MockComponent = Record<string, unknown>
 
@@ -59,11 +69,11 @@ beforeEach((): void => {
   MockDiceBear.mockClear()
   mockToDataUri.mockClear()
   mockToString.mockClear()
-  mockToString.mockReturnValue('<svg><rect fill="#ffd89b" width="36" height="36"/></svg>')
+  mockToString.mockReturnValue(DEFAULT_SVG)
 })
 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
-describe("UserAvatar", () => {
+describe("UserAvatar", (): void => {
   test("renders fallback without loading dicebear when type is omitted", (): void => {
     const name = fake.person.firstName()
 
@@ -99,14 +109,14 @@ describe("UserAvatar", () => {
       animation: true,
       backgroundColor: expect.any(Array),
       seed: name,
-      size: 36
+      size: AVATAR_SIZE
     })
   })
 
   test("uses custom seed prop instead of name when provided", async (): Promise<void> => {
     const name = fake.person.firstName()
 
-    const seed = crypto.randomUUID().replaceAll("-", "")
+    const seed = getRandomSeed()
 
     renderAvatar({ name, seed })
 
@@ -118,7 +128,7 @@ describe("UserAvatar", () => {
       animation: true,
       backgroundColor: expect.any(Array),
       seed,
-      size: 36
+      size: AVATAR_SIZE
     })
     expect(screen.getByText(name.charAt(0).toUpperCase())).toBeInTheDocument()
   })
@@ -143,16 +153,13 @@ describe("UserAvatar", () => {
       </MantineProvider>
     )
 
-    const TIMES = 3
-
     await waitFor((): void => {
-      expect(MockDiceBear).toHaveBeenCalledTimes(TIMES)
+      expect(MockDiceBear).toHaveBeenCalledTimes(THREE_CALLS)
     })
   })
 
   test("displays the uppercase first initial of the name with aria-hidden", (): void => {
     const name = fake.person.firstName().toLowerCase()
-
     const expectedInitial = name.charAt(0).toUpperCase()
 
     renderAvatar({ name })
@@ -168,7 +175,7 @@ describe("UserAvatar", () => {
 
     const customClass = fake.lorem.slug()
 
-    const testId = fake.string.alphanumeric(10)
+    const testId = fake.string.uuid()
 
     renderAvatar({ className: customClass, "data-testid": testId, name, radius: "xl" })
 
@@ -180,10 +187,9 @@ describe("UserAvatar", () => {
 
   test("memoizes the dicebear uri and only recalculates when the name or seed changes", async (): Promise<void> => {
     const firstName = fake.person.firstName()
+    const secondName = `${firstName}_${fake.lorem.word()}`
 
-    const secondName = `${firstName}_updated`
-
-    const customSeed = crypto.randomUUID().replaceAll("-", "")
+    const customSeed = getRandomSeed()
 
     const { rerender } = renderAvatar({ name: firstName })
 
@@ -201,9 +207,7 @@ describe("UserAvatar", () => {
 
     rerender(<UserAvatar name={secondName} seed={customSeed} type={AvatarType.Glass} />)
 
-    const TIMES = 3
-
-    expect(MockDiceBear).toHaveBeenCalledTimes(TIMES)
+    expect(MockDiceBear).toHaveBeenCalledTimes(THREE_CALLS)
   })
 
   test("handles an empty string name gracefully without crashing", async (): Promise<void> => {
@@ -218,9 +222,6 @@ describe("UserAvatar", () => {
 
   test("selects contrasting light text color on dark svg backgrounds", async (): Promise<void> => {
     const darkBg = "#0b1d3a"
-
-    const MIX = 0.92
-
     const expected = colord(darkBg).mix("#f3f7ff", MIX).toHex()
 
     mockToString.mockReturnValue(`<svg><stop stop-color="${darkBg}"/></svg>`)
@@ -237,7 +238,7 @@ describe("UserAvatar", () => {
   })
 
   test("falls back to default text color when svg has no valid color attributes", async (): Promise<void> => {
-    mockToString.mockReturnValue("<svg><rect width='36' height='36'/></svg>")
+    mockToString.mockReturnValue(`<svg><rect width="${AVATAR_SIZE}" height="${AVATAR_SIZE}"/></svg>`)
 
     const name = fake.person.firstName()
 
@@ -261,7 +262,7 @@ describe("UserAvatar", () => {
   })
 
   test("falls back to default text color when svg color is invalid", async (): Promise<void> => {
-    mockToString.mockReturnValue('<svg><rect fill="#12345" width="36" height="36"/></svg>')
+    mockToString.mockReturnValue(`<svg><rect fill="#12345" width="${AVATAR_SIZE}" height="${AVATAR_SIZE}"/></svg>`)
 
     const name = fake.person.firstName()
 

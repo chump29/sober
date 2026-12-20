@@ -1,6 +1,6 @@
 import { type Optional } from "@postfmly/types"
 
-import { isDefined } from "./index.ts"
+import { isDefined } from "./helpers.ts"
 
 /**
  * Get request headers

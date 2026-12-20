@@ -1,4 +1,4 @@
 #!/bin/sh
 set -e
 
-wget -q --spider http://localhost/index.html
+wget --quiet --spider http://localhost/index.html

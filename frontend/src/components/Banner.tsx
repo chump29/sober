@@ -6,15 +6,8 @@ import { type Nullable } from "@postfmly/types"
 
 import { MeshGradient } from "@mesh-gradient/react"
 
-import { Page } from "../utils/index.ts"
+import { BANNER_QUOTES, Page } from "../constants/ui.ts"
 import { getRandomColor } from "../utils/palette.ts"
-
-const quotes: Readonly<Record<Page, readonly [string, string]>> = {
-  home: ["Progress, Not Perfection", "One second, one minute, one hour, one day at a time."],
-  milestones: ["Progress, a Celebration", "Every milestone is a reminder of how far you've come."],
-  settings: ["Progress, Your Way", "Make this space your own."],
-  stats: ["Progress, by the Numbers", "See how far you've come and what you've accomplished."]
-}
 
 type FourColors = [string, string, string, string]
 
@@ -66,7 +59,7 @@ interface BannerProps {
 }
 
 const Banner = ({ page }: BannerProps): JSX.Element => {
-  const [title, subtitle] = quotes[page] ?? quotes[Page.Home]
+  const [title, subtitle] = BANNER_QUOTES[page] ?? BANNER_QUOTES[Page.Home]
 
   const options = useMemo((): Options => getOptions(), [])
 

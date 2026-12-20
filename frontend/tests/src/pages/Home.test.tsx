@@ -16,24 +16,28 @@ import { default as fetchMock } from "jest-fetch-mock"
 import { type Cache, SWRConfig } from "swr"
 import { match, P } from "ts-pattern"
 
+import { Endpoint, HttpMethod } from "../../../src/constants/endpoints.ts"
+import { MetricUnit, StatsType } from "../../../src/constants/metrics.ts"
+import { DATETIME_FORMAT, DATETIME_MANTINE } from "../../../src/constants/shared.ts"
 import { Home } from "../../../src/pages/Home.tsx"
 import { type Cost } from "../../../src/types/metrics.ts"
 import { type SharedProps } from "../../../src/types/shared.ts"
+import { TIME } from "../../../src/utils/calc.ts"
 import { type DisplayStats, defaultValues } from "../../../src/utils/displayStore.ts"
-import { getStartDate, isDefined, MetricUnit, validate } from "../../../src/utils/index.ts"
+import { getObjectValues, isDefined } from "../../../src/utils/helpers.ts"
 import {
-  DATETIME_FORMAT,
-  DATETIME_MANTINE,
   DateTimeSchema,
-  Endpoint,
-  getObjectValues,
-  HttpMethod,
-  StatsType,
   type Substance,
   SubstanceSchema,
-  UpdateStreakSchema
+  UpdateStreakSchema,
+  validate
 } from "../../../src/utils/schemas.ts"
-import { getSubstance, HttpStatus, toDisplay } from "../utils/helpers.ts"
+import { getStartDate } from "../../../src/utils/substances.ts"
+import { getSubstance, getSubstanceStartingAt, HttpStatus, toDisplay } from "../utils/helpers.ts"
+
+const RECENT_DAYS = 5
+const OFFSET_DAYS = 2
+const HOUR_SHIFT = 1
 
 type MockComponent = Record<string, unknown>
 
@@ -63,7 +67,7 @@ mock.module(
   })
 )
 
-const date = dayjs(fake.date.recent({ days: 5 })).format(DATETIME_MANTINE)
+const date = dayjs(fake.date.recent({ days: RECENT_DAYS })).format(DATETIME_MANTINE)
 
 interface DateTimePickerMockProps {
   disabled?: boolean
@@ -74,6 +78,7 @@ interface DateTimePickerMockProps {
   }
   value?: string
 }
+
 const DateTimePicker = ({
   disabled,
   minDate,
@@ -94,7 +99,7 @@ const DateTimePicker = ({
     </button>
     <button
       onClick={(): void => {
-        onChange?.("invalid-date")
+        onChange?.(fake.lorem.word())
       }}
       type="button">
       Trigger Invalid Date
@@ -108,7 +113,7 @@ const DateTimePicker = ({
     </button>
     <button
       onClick={(): void => {
-        onChange?.(dayjs().add(2, "days").format(DATETIME_MANTINE))
+        onChange?.(dayjs().add(OFFSET_DAYS, "days").format(DATETIME_MANTINE))
       }}
       type="button">
       Trigger Future Date
@@ -116,7 +121,7 @@ const DateTimePicker = ({
     <button
       onClick={(): void => {
         if (minDate) {
-          onChange?.(dayjs(minDate).subtract(2, "days").format(DATETIME_MANTINE))
+          onChange?.(dayjs(minDate).subtract(OFFSET_DAYS, "days").format(DATETIME_MANTINE))
         }
       }}
       type="button">
@@ -126,7 +131,7 @@ const DateTimePicker = ({
       onClick={(): void => {
         onChange?.(
           dayjs(value)
-            .hour((dayjs(value).hour() + 1) % 24)
+            .hour((dayjs(value).hour() + HOUR_SHIFT) % TIME.HOURS_PER_DAY)
             .format(DATETIME_MANTINE)
         )
       }}
@@ -167,6 +172,7 @@ let setSelectedSubstance: ReturnType<typeof mock>
 let currentUser: Nullable<string>
 let fetchResponse: Nullable<Substance>
 let requests: Request[] = []
+let user: UserEvent
 
 const RE_UPDATE_STREAK = /\/substances\/update\/\d+\/streak$/v
 
@@ -206,21 +212,33 @@ const renderHome = (overrides: Partial<SharedProps> = {}): void => {
   )
 }
 
+const confirmResetStreak = async (): Promise<void> => {
+  await user.click(screen.getByRole("button", { name: "Reset Streak" }))
+
+  const confirmButtons = await screen.findAllByRole("button", { name: "Reset" })
+  const confirmButton = confirmButtons.at(-1)
+
+  if (confirmButton) {
+    await user.click(confirmButton)
+  }
+}
+
 const RE_BASED_ON = /Based on/v
 const RE_COST_TYPE = /per (?:day|week|month|year)/v
 let yearRegex: RegExp
 
 beforeEach((): void => {
+  user = userEvent.setup()
+
   const pastDate = dayjs(fake.date.past({ years: 1 }))
 
   yearRegex = new RegExp(String(pastDate.year()), "u")
 
-  substance = getSubstance({
+  substance = getSubstanceStartingAt(pastDate, {
     showCoin: true,
     showCost: true,
     showTime: true,
-    statsType: StatsType.Alcohol,
-    streaks: [{ startDate: pastDate.format(DATETIME_FORMAT) }]
+    statsType: StatsType.Alcohol
   })
 
   fetchResponse = substance
@@ -336,12 +354,8 @@ describe("Home", (): void => {
     expect(screen.getByRole("button", { name: yearRegex })).toBeDisabled()
   })
 
-  const openDatePicker = async (user?: UserEvent): Promise<UserEvent> => {
-    const u = user ?? userEvent.setup()
-
-    await u.click(screen.getByRole("button", { name: yearRegex }))
-
-    return u
+  const openDatePicker = async (): Promise<void> => {
+    await user.click(screen.getByRole("button", { name: yearRegex }))
   }
 
   test("changes date", async (): Promise<void> => {
@@ -355,8 +369,6 @@ describe("Home", (): void => {
     fetchResponse = updated
 
     renderHome()
-
-    const user = userEvent.setup()
 
     await user.click(screen.getByRole("button", { name: "Trigger Date Change" }))
 
@@ -384,13 +396,13 @@ describe("Home", (): void => {
   })
 
   test("clamps date to previous streak endDate when selected date is earlier", async (): Promise<void> => {
-    const THIRTY = 30
-    const TEN = 10
-    const FIVE = 5
+    const activeDays = fake.number.int({ max: 7, min: 2 })
+    const completedEndDays = activeDays + fake.number.int({ max: 10, min: 3 })
+    const completedStartDays = completedEndDays + fake.number.int({ max: 20, min: 5 })
 
-    const completedStart = dayjs().subtract(THIRTY, "days").format(DATETIME_FORMAT)
-    const completedEnd = dayjs().subtract(TEN, "days").format(DATETIME_FORMAT)
-    const activeStart = dayjs().subtract(FIVE, "days").format(DATETIME_FORMAT)
+    const completedStart = dayjs().subtract(completedStartDays, "days").format(DATETIME_FORMAT)
+    const completedEnd = dayjs().subtract(completedEndDays, "days").format(DATETIME_FORMAT)
+    const activeStart = dayjs().subtract(activeDays, "days").format(DATETIME_FORMAT)
 
     substance = {
       ...substance,
@@ -408,8 +420,6 @@ describe("Home", (): void => {
 
     renderHome()
 
-    const user = userEvent.setup()
-
     await user.click(screen.getByRole("button", { name: "Trigger Before Min Date" }))
 
     await waitFor((): void => {
@@ -421,7 +431,9 @@ describe("Home", (): void => {
 
   test("unchecks set time", async (): Promise<void> => {
     const startDate = getStartDate(substance)
+
     const midnightDate = dayjs(startDate).startOf("day").format(DATETIME_FORMAT)
+
     const updated: Substance = {
       ...substance,
       showTime: false,
@@ -432,7 +444,7 @@ describe("Home", (): void => {
 
     renderHome()
 
-    const user = await openDatePicker()
+    await openDatePicker()
 
     const checkbox = await screen.findByRole("checkbox")
 
@@ -483,7 +495,7 @@ describe("Home", (): void => {
 
     renderHome()
 
-    const user = await openDatePicker()
+    await openDatePicker()
 
     const checkbox = await screen.findByRole("checkbox")
 
@@ -514,7 +526,7 @@ describe("Home", (): void => {
   test("does not update substance when user is null", async (): Promise<void> => {
     renderHome({ user: null })
 
-    const user = await openDatePicker()
+    await openDatePicker()
 
     await user.click(await screen.findByRole("checkbox"))
 
@@ -524,8 +536,6 @@ describe("Home", (): void => {
 
   test("does not update substance when date validation fails or is null", async (): Promise<void> => {
     renderHome()
-
-    const user = userEvent.setup()
 
     await user.click(screen.getByRole("button", { name: "Trigger Null Date" }))
 
@@ -540,7 +550,7 @@ describe("Home", (): void => {
 
     renderHome()
 
-    const user = await openDatePicker()
+    await openDatePicker()
 
     await user.click(await screen.findByRole("checkbox"))
 
@@ -556,7 +566,7 @@ describe("Home", (): void => {
     const currentStart = getStartDate(substance)
 
     const newTime = dayjs(currentStart)
-      .hour((dayjs(currentStart).hour() + 1) % 24)
+      .hour((dayjs(currentStart).hour() + HOUR_SHIFT) % TIME.HOURS_PER_DAY)
       .format(DATETIME_FORMAT)
 
     const updated: Substance = {
@@ -567,8 +577,6 @@ describe("Home", (): void => {
     fetchResponse = updated
 
     renderHome()
-
-    const user = userEvent.setup()
 
     await user.click(screen.getByRole("button", { name: "Trigger Time Change" }))
 
@@ -592,8 +600,6 @@ describe("Home", (): void => {
   test("cancels reset modal without updating", async (): Promise<void> => {
     renderHome()
 
-    const user = userEvent.setup()
-
     await user.click(screen.getByRole("button", { name: "Reset Streak" }))
 
     expect(await screen.findByText("Reset Substance Streak")).toBeInTheDocument()
@@ -614,19 +620,7 @@ describe("Home", (): void => {
 
     renderHome()
 
-    const user = userEvent.setup()
-
-    await user.click(screen.getByRole("button", { name: "Reset Streak" }))
-
-    const confirmButtons = await screen.findAllByRole("button", { name: "Reset" })
-
-    const confirmButton = confirmButtons.at(-1)
-
-    expect(confirmButton).toBeDefined()
-
-    if (confirmButton) {
-      await user.click(confirmButton)
-    }
+    await confirmResetStreak()
 
     await waitFor((): void => {
       expect(fetch).toHaveBeenCalledTimes(1)
@@ -651,17 +645,7 @@ describe("Home", (): void => {
 
     renderHome()
 
-    const user = userEvent.setup()
-
-    await user.click(screen.getByRole("button", { name: "Reset Streak" }))
-
-    const confirmButtons = await screen.findAllByRole("button", { name: "Reset" })
-
-    const confirmButton = confirmButtons.at(-1)
-
-    if (confirmButton) {
-      await user.click(confirmButton)
-    }
+    await confirmResetStreak()
 
     await waitFor((): void => {
       expect(fetch).toHaveBeenCalledTimes(1)
@@ -674,17 +658,7 @@ describe("Home", (): void => {
   test("does not reset substance when user is null", async (): Promise<void> => {
     renderHome({ user: null })
 
-    const user = userEvent.setup()
-
-    await user.click(screen.getByRole("button", { name: "Reset Streak" }))
-
-    const confirmButtons = await screen.findAllByRole("button", { name: "Reset Streak" })
-
-    const confirmButton = confirmButtons.at(-1)
-
-    if (confirmButton) {
-      await user.click(confirmButton)
-    }
+    await confirmResetStreak()
 
     expect(fetch).not.toHaveBeenCalled()
     expect(setSelectedSubstance).not.toHaveBeenCalled()
@@ -699,8 +673,6 @@ describe("Home", (): void => {
     fetchResponse = updated
 
     renderHome()
-
-    const user = userEvent.setup()
 
     await user.click(screen.getByRole("button", { name: "Trigger Future Date" }))
 

@@ -4,6 +4,7 @@ import { describe, expect, mock, test } from "bun:test"
 
 import { createTheme, MantineProvider, Modal } from "@mantine/core"
 
+import { fakerEN_US as fake } from "@faker-js/faker"
 import { fireEvent, render, screen } from "@testing-library/react"
 
 import { Coin } from "../../../src/components/Coin.tsx"
@@ -40,6 +41,21 @@ const renderCoin = (overrides: Partial<CoinProps> = {}): void => {
 
 const RE_SHOW_COIN = /show aa coin/iv
 
+const ONE_MONTH = 1
+const SIX_MONTHS = 6
+const ONE_YEAR = 1
+const LONGEST_YEARS = 3888
+const MIN_INVALID_YEARS = 4000
+const MAX_INVALID_YEARS = 9999
+
+interface CoinCase {
+  expectedLabel: string
+  expectedNumeral: string
+  label: string
+  months: number
+  years: number
+}
+
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
 describe("Coin", (): void => {
   test("displays button and calls openCoin when clicked", (): void => {
@@ -56,41 +72,37 @@ describe("Coin", (): void => {
     expect(openCoin).toHaveBeenCalledTimes(1)
   })
 
-  const ONE_MONTH = 1
-  const SIX_MONTHS = 6
-  const ONE_YEAR = 1
-  const LONGEST = 3888
-  const INVALID = 4000
-
-  test.each<[string, number, number, string, string]>([
-    ["one month", ONE_MONTH, 0, "1 Month", "I"],
-    ["six months", SIX_MONTHS, 0, "6 Months", "VI"],
-    ["one year", 0, ONE_YEAR, "1 Year", "I"],
-    ["longest", 0, LONGEST, "3,888 Years", "MMMDCCCLXXXVIII"],
-    ["invalid (> 3999)", 0, INVALID, "4,000 Years", ""]
-  ])(
-    "displays coin for %s",
-    // biome-ignore lint/complexity/useMaxParams: using five parameters
-    (_case: string, months: number, years: number, expectedLabel: string, expectedNumeral: string): void => {
-      renderCoin({ months, isOpened: true, years })
-
-      expect(screen.getByText("AA Milestone Coin")).toBeInTheDocument()
-      expect(screen.getByText(expectedLabel)).toBeInTheDocument()
-
-      const recovery = screen.getByText("RECOVERY")
-
-      expect(recovery).toBeInTheDocument()
-
-      if (expectedNumeral.length === 0) {
-        // biome-ignore lint/suspicious/noConditionalExpect: verify error
-        expect(recovery.previousElementSibling).toHaveTextContent("")
-
-        return
-      }
-
-      expect(screen.getByText(expectedNumeral)).toBeInTheDocument()
+  test.each<CoinCase>([
+    { expectedLabel: "1 Month", expectedNumeral: "I", label: "one month", months: ONE_MONTH, years: 0 },
+    { expectedLabel: "6 Months", expectedNumeral: "VI", label: "six months", months: SIX_MONTHS, years: 0 },
+    { expectedLabel: "1 Year", expectedNumeral: "I", label: "one year", months: 0, years: ONE_YEAR },
+    {
+      expectedLabel: "3,888 Years",
+      expectedNumeral: "MMMDCCCLXXXVIII",
+      label: "longest",
+      months: 0,
+      years: LONGEST_YEARS
     }
-  )
+  ])("displays coin for $label", ({ expectedLabel, expectedNumeral, months, years }: CoinCase): void => {
+    renderCoin({ isOpened: true, months, years })
+
+    expect(screen.getByText("AA Milestone Coin")).toBeInTheDocument()
+    expect(screen.getByText(expectedLabel)).toBeInTheDocument()
+    expect(screen.getByText("RECOVERY")).toBeInTheDocument()
+    expect(screen.getByText(expectedNumeral)).toBeInTheDocument()
+  })
+
+  test("displays empty numeral when years exceed maximum", (): void => {
+    const invalidYears = fake.number.int({ max: MAX_INVALID_YEARS, min: MIN_INVALID_YEARS })
+
+    renderCoin({ isOpened: true, months: 0, years: invalidYears })
+
+    const recovery = screen.getByText("RECOVERY")
+
+    expect(screen.getByText(`${invalidYears.toLocaleString()} Years`)).toBeInTheDocument()
+    expect(recovery).toBeInTheDocument()
+    expect(recovery.previousElementSibling).toHaveTextContent("")
+  })
 
   test("calls closeCoin", (): void => {
     const closeCoin = mock((): void => undefined)

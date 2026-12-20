@@ -15,21 +15,18 @@ import { render, screen } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event"
 import { default as dayjs } from "dayjs"
 
+import { Per, StatsType } from "../../../src/constants/metrics.ts"
+import { DATETIME_FORMAT, DATETIME_FORMAT_SHORT } from "../../../src/constants/shared.ts"
+import { CostType } from "../../../src/constants/substances.ts"
 import { Stats } from "../../../src/pages/Stats.tsx"
 import { type Chart, type Savings } from "../../../src/types/metrics.ts"
 import { type SharedProps } from "../../../src/types/shared.ts"
 import { TIME } from "../../../src/utils/calc.ts"
 import { type DisplayStats, defaultValues } from "../../../src/utils/displayStore.ts"
-import { currencyFormatter, getStartDate, Per } from "../../../src/utils/index.ts"
-import {
-  CostType,
-  DATETIME_FORMAT,
-  DATETIME_FORMAT_SHORT,
-  getObjectValues,
-  StatsType,
-  type Substance
-} from "../../../src/utils/schemas.ts"
-import { getSubstance, toDisplay } from "../utils/helpers.ts"
+import { currencyFormatter, getObjectValues } from "../../../src/utils/helpers.ts"
+import { type Substance } from "../../../src/utils/schemas.ts"
+import { getStartDate } from "../../../src/utils/substances.ts"
+import { getSubstance, getSubstanceStartingAt, toDisplay } from "../utils/helpers.ts"
 
 type MockComponent = Record<string, unknown>
 
@@ -79,6 +76,15 @@ mock.module(
   })
 )
 
+const HEALTH_BAR_COUNT = 4
+const MIN_ALCOHOL_DAYS = 75
+const MIN_SMOKING_DAYS = 65
+const MIN_BAR_DAYS = 200
+const THIRTY_DAYS = 30
+const ANGLE = -45
+const DECIMALS_8 = 8
+const DECIMALS_6 = 6
+
 const getNum = (): number => fake.number.int({ max: 100, min: 10 })
 
 const getDecimal = (hasDecimals: boolean): number =>
@@ -125,7 +131,9 @@ mock.module(
 )
 
 let substance: Substance
+
 let setSelectedSubstance: ReturnType<typeof mock>
+
 let currentUser: Nullable<string>
 
 const renderStats = (overrides: Partial<SharedProps> = {}): void => {
@@ -146,21 +154,16 @@ const RE_PERCENT = /%/v
 beforeEach((): void => {
   isMobile = false
 
-  substance = getSubstance({
+  const startDays = fake.number.int({ max: Math.floor(TIME.DAYS_PER_YEAR), min: 1 })
+
+  substance = getSubstanceStartingAt(dayjs().subtract(startDays, "days"), {
     cost: getAmount(),
     costType: CostType.Day,
     showCoin: true,
     showCost: true,
     showDecimals: fake.datatype.boolean(),
     showTime: true,
-    statsType: StatsType.Alcohol,
-    streaks: [
-      {
-        startDate: dayjs()
-          .subtract(fake.number.int({ max: Math.floor(TIME.DAYS_PER_YEAR), min: 1 }), "days")
-          .format(DATETIME_FORMAT)
-      }
-    ]
+    statsType: StatsType.Alcohol
   })
 
   statsMock = getStats(substance.showDecimals)
@@ -168,6 +171,7 @@ beforeEach((): void => {
   savingsMock = getSavings()
 
   currentUser = fake.internet.jwt()
+
   setSelectedSubstance = mock((): undefined => undefined)
 })
 
@@ -223,11 +227,11 @@ describe("Stats", (): void => {
   })
 
   test("displays alcohol bars", (): void => {
+    // * NOTE: >= 75 days ensures all four bars are > 10%
     statsMock = {
       ...statsMock,
-      days: fake.number.int({ max: Math.floor(TIME.DAYS_PER_YEAR), min: 75 })
+      days: fake.number.int({ max: Math.floor(TIME.DAYS_PER_YEAR), min: MIN_ALCOHOL_DAYS })
     }
-    // * NOTE: >= 75 days ensures all four bars are > 10%
 
     renderStats()
 
@@ -241,9 +245,7 @@ describe("Stats", (): void => {
       )
     ).toBeInTheDocument()
 
-    const LEN = 4
-
-    expect(screen.getAllByText(RE_PERCENT)).toHaveLength(LEN)
+    expect(screen.getAllByText(RE_PERCENT)).toHaveLength(HEALTH_BAR_COUNT)
   })
 
   test("hides bars", (): void => {
@@ -258,7 +260,8 @@ describe("Stats", (): void => {
   })
 
   test("displays savings breakdown", (): void => {
-    const amount = fake.number.int({ max: 140, min: 50 })
+    const MIN_AMOUNT = 15
+    const amount = fake.number.int({ max: 100, min: MIN_AMOUNT })
 
     savingsMock = {
       ...savingsMock,
@@ -274,22 +277,17 @@ describe("Stats", (): void => {
       expect(screen.getByText(label)).toBeInTheDocument()
     }
 
-    const DECIMALS_8 = 8
-    const DECIMALS_6 = 6
-
     expect(screen.getByText(`$${(amount / TIME.SECONDS_PER_DAY).toFixed(DECIMALS_8)}`)).toBeInTheDocument()
     expect(screen.getByText(`$${(amount / TIME.MINUTES_PER_DAY).toFixed(DECIMALS_6)}`)).toBeInTheDocument()
     expect(screen.getByText(`$${amount.toFixed(2)}`)).toBeInTheDocument()
   })
 
   test("displays chart", (): void => {
-    const THIRTY_DAYS = 30
-
+    // * NOTE: the "30 Days" milestone is replaced by "Today (30 Days)"
     statsMock = {
       ...statsMock,
       days: THIRTY_DAYS
     }
-    // * NOTE: the "30 Days" milestone is replaced by "Today (30 Days)"
 
     renderStats()
 
@@ -302,23 +300,23 @@ describe("Stats", (): void => {
       throw new Error("Expected chartProps to be defined")
     }
 
-    expect(chartProps?.data.some((d: Chart): boolean => d.label === "30 Days")).toBe(false)
-    expect(chartProps?.data.some((d: Chart): boolean => d.label === "Today (30 Days)")).toBe(true)
-    expect(chartProps?.data.some((d: Chart): boolean => d.label === "1 Year From Now")).toBe(true)
+    expect(chartProps.data.some((d: Chart): boolean => d.label === "30 Days")).toBe(false)
+    expect(chartProps.data.some((d: Chart): boolean => d.label === "Today (30 Days)")).toBe(true)
+    expect(chartProps.data.some((d: Chart): boolean => d.label === "1 Year From Now")).toBe(true)
 
     const daysOrder = chartProps.data.map((d: Chart): number => d.days)
+
     expect(daysOrder).toStrictEqual([...daysOrder].sort((a: number, b: number): number => a - b))
 
     const thousand = fake.number.int({ max: 2000, min: 1000 })
+
     const hundred = fake.number.int({ max: 200, min: 100 })
 
-    const ANGLE = -45
-
-    expect(chartProps?.valueFormatter?.(thousand)).toBe(currencyFormatter.format(thousand))
-    expect(chartProps?.yAxisProps?.tickFormatter?.(0)).toHaveLength(0)
-    expect(chartProps?.yAxisProps?.tickFormatter?.(hundred)).toBe(currencyFormatter.format(hundred))
-    expect(chartProps?.xAxisProps?.interval).toBe(0)
-    expect(chartProps?.xAxisProps?.tick?.angle).toBe(ANGLE)
+    expect(chartProps.valueFormatter?.(thousand)).toBe(currencyFormatter.format(thousand))
+    expect(chartProps.yAxisProps?.tickFormatter?.(0)).toHaveLength(0)
+    expect(chartProps.yAxisProps?.tickFormatter?.(hundred)).toBe(currencyFormatter.format(hundred))
+    expect(chartProps.xAxisProps?.interval).toBe(0)
+    expect(chartProps.xAxisProps?.tick?.angle).toBe(ANGLE)
   })
 
   test("show chart - mobile", (): void => {
@@ -335,11 +333,11 @@ describe("Stats", (): void => {
   })
 
   test("displays smoking bars", (): void => {
+    // * NOTE: >= 65 days ensures all four bars are > 10%
     statsMock = {
       ...statsMock,
-      days: fake.number.int({ max: Math.floor(TIME.DAYS_PER_YEAR), min: 65 })
+      days: fake.number.int({ max: Math.floor(TIME.DAYS_PER_YEAR), min: MIN_SMOKING_DAYS })
     }
-    // * NOTE: >= 65 days ensures all four bars are > 10%
 
     renderStats({ selectedSubstance: getSubstance({ statsType: StatsType.Smoking }) })
 
@@ -348,9 +346,7 @@ describe("Stats", (): void => {
     expect(screen.getByText("Heart & Vascular Risk Reduction")).toBeInTheDocument()
     expect(screen.getByText("Overall Respiratory Recovery")).toBeInTheDocument()
 
-    const LEN = 4
-
-    expect(screen.getAllByText(RE_PERCENT)).toHaveLength(LEN)
+    expect(screen.getAllByText(RE_PERCENT)).toHaveLength(HEALTH_BAR_COUNT)
   })
 
   test("hides health card when StatsType.None", (): void => {
@@ -370,36 +366,30 @@ describe("Stats", (): void => {
 
     renderStats()
 
-    const NUM_DIGITS = 8
-
-    expect(screen.getByText(`Based on $${num.toFixed(NUM_DIGITS)} per Day`)).toBeInTheDocument()
+    expect(screen.getByText(`Based on $${num.toFixed(DECIMALS_8)} per Day`)).toBeInTheDocument()
   })
 
   test.each([
     {
       bars: ["THC Clearance", "Sleep Architecture", "Cognitive Focus", "Overall Recovery"],
-      days: 100,
       statsType: StatsType.Cannabis
     },
     {
       bars: ["Physical Stabilization", "Sleep Regulation", "Mood & Endorphins", "Overall Recovery"],
-      days: 150,
       statsType: StatsType.Opioids
     },
     {
       bars: ["Withdrawal Stabilization", "Sleep Restoration", "Anxiety & GABA Balance", "Overall Recovery"],
-      days: 200,
       statsType: StatsType.Sedatives
     },
     {
       bars: ["Cardiovascular Relief", "Sleep & Energy", "Dopamine Recovery", "Overall Recovery"],
-      days: 200,
       statsType: StatsType.Stimulants
     }
-  ])("displays $statsType bars", ({ bars, days, statsType }): void => {
+  ])("displays $statsType bars", ({ bars, statsType }): void => {
     statsMock = {
       ...statsMock,
-      days
+      days: fake.number.int({ max: Math.floor(TIME.DAYS_PER_YEAR), min: MIN_BAR_DAYS })
     }
 
     renderStats({ selectedSubstance: getSubstance({ statsType }) })
@@ -408,20 +398,18 @@ describe("Stats", (): void => {
       expect(screen.getByText(bar)).toBeInTheDocument()
     }
 
-    const LEN = 4
-
-    expect(screen.getAllByText(RE_PERCENT)).toHaveLength(LEN)
+    expect(screen.getAllByText(RE_PERCENT)).toHaveLength(HEALTH_BAR_COUNT)
   })
 
   test("displays longest streak tooltip from completed streak", async (): Promise<void> => {
-    const LONGEST_DAYS = 45
-    const ACTIVE_DAYS = 10
+    const longestDays = fake.number.int({ max: 90, min: 20 })
+    const activeDays = fake.number.int({ max: 15, min: 1 })
+    const completedEndDays = activeDays + fake.number.int({ max: 10, min: 2 })
+    const completedStartDays = completedEndDays + longestDays
 
-    const completedStart = dayjs().subtract(60, "days").format(DATETIME_FORMAT)
-    const completedEnd = dayjs()
-      .subtract(60 - LONGEST_DAYS, "days")
-      .format(DATETIME_FORMAT)
-    const activeStart = dayjs().subtract(ACTIVE_DAYS, "days").format(DATETIME_FORMAT)
+    const completedStart = dayjs().subtract(completedStartDays, "days").format(DATETIME_FORMAT)
+    const completedEnd = dayjs().subtract(completedEndDays, "days").format(DATETIME_FORMAT)
+    const activeStart = dayjs().subtract(activeDays, "days").format(DATETIME_FORMAT)
 
     renderStats({
       selectedSubstance: getSubstance({
@@ -432,9 +420,7 @@ describe("Stats", (): void => {
     const user = userEvent.setup()
 
     const daysLabel = screen.getByText("DAYS SOBER")
-
     const card = daysLabel.closest(".mantine-Paper-root")
-
     const infoIcon = card?.querySelector("svg.tabler-icon-info-circle-filled")
 
     expect(infoIcon).not.toBeNull()
@@ -443,6 +429,6 @@ describe("Stats", (): void => {
       await user.hover(infoIcon)
     }
 
-    expect(await screen.findByText(`Longest Streak: ${LONGEST_DAYS} Days`)).toBeInTheDocument()
+    expect(await screen.findByText(`Longest Streak: ${longestDays} Days`)).toBeInTheDocument()
   })
 })

@@ -11,24 +11,20 @@ import { type Nullable } from "@postfmly/types"
 import { fakerEN_US as fake } from "@faker-js/faker"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { type UserEvent, userEvent } from "@testing-library/user-event"
+import { default as dayjs } from "dayjs"
 import { default as fetchMock } from "jest-fetch-mock"
 import { type Cache, SWRConfig, unstable_serialize } from "swr"
 import { match, P } from "ts-pattern"
 
+import { Endpoint, HttpMethod } from "../../../src/constants/endpoints.ts"
+import { StatsType } from "../../../src/constants/metrics.ts"
+import { CostType } from "../../../src/constants/substances.ts"
+import { AvatarType } from "../../../src/constants/ui.ts"
+import { Settings } from "../../../src/pages/Settings.tsx"
 import { type SharedProps } from "../../../src/types/shared.ts"
 import { defaultSubstance } from "../../../src/types/substances.ts"
-import { getKeyByValue, isDefined, validate } from "../../../src/utils/index.ts"
-import {
-  AvatarType,
-  CostType,
-  Endpoint,
-  HttpMethod,
-  StatsType,
-  type Substance,
-  SubstanceSchema,
-  type User,
-  UserSchema
-} from "../../../src/utils/schemas.ts"
+import { getKeyByValue, getRandomSeed, isDefined } from "../../../src/utils/helpers.ts"
+import { type Substance, SubstanceSchema, type User, UserSchema, validate } from "../../../src/utils/schemas.ts"
 import { getSubstance, HttpStatus, toDisplay } from "../utils/helpers.ts"
 
 const showNotificationMock = mock((): void => undefined)
@@ -54,6 +50,7 @@ let fetchResponse: Nullable<Substance>
 let userProfile: Nullable<User> = null
 let userFetchResponse: Nullable<User> = null
 let lastRequest: Nullable<Request> = null
+let user: UserEvent
 
 const fetch = fetchMock.enableMocks().mockResponse((req: Request): Response => {
   lastRequest = req
@@ -71,8 +68,6 @@ const fetch = fetchMock.enableMocks().mockResponse((req: Request): Response => {
       throw new Error(`Invalid API call: ${s}`)
     })
 })
-
-const { Settings }: { Settings: (props: SharedProps) => JSX.Element } = await import("../../../src/pages/Settings.tsx") // set up mocks first
 
 const renderSettings = async (overrides: Partial<SharedProps> = {}): Promise<void> => {
   const props = {
@@ -101,6 +96,16 @@ const renderSettings = async (overrides: Partial<SharedProps> = {}): Promise<voi
   })
 }
 
+const selectOption = async (label: string, optionLabel: string): Promise<void> => {
+  await user.click(screen.getByLabelText(label, { selector: "input:not([type='hidden'])" }))
+  await user.click(await screen.findByText(optionLabel))
+}
+
+const getCostInput = (): HTMLElement =>
+  screen.getByRole("textbox", {
+    name: `Cost Per ${getKeyByValue(CostType, substance.costType)}`
+  })
+
 const RE_COST_PER = /Cost Per/v
 const RE_SHOW_COIN = /Show Coin/v
 const RE_SHOW_DECIMALS = /Show Decimals/v
@@ -109,6 +114,8 @@ const RE_AVATAR_SEED = /^[\da-f]{32}$/v
 const RE_PREFERENCES = /Preferences$/v
 
 beforeEach((): void => {
+  user = userEvent.setup()
+
   substance = getSubstance({
     cost: Number(fake.finance.amount({ dec: 2, max: 100, min: 10 })),
     costType: CostType.Day,
@@ -130,7 +137,7 @@ beforeEach((): void => {
       avatarType: AvatarType.Glass,
       email: fake.internet.email(),
       name: fake.person.firstName(),
-      seen: new Date().toISOString(),
+      seen: dayjs(fake.date.recent()).utc().toISOString(),
       user: currentUser
     },
     UserSchema
@@ -172,11 +179,7 @@ describe("Settings", (): void => {
 
     await renderSettings()
 
-    const user: UserEvent = userEvent.setup()
-
-    await user.click(screen.getByLabelText("Stats Type", { selector: "input:not([type='hidden'])" }))
-
-    await user.click(await screen.findByText(getKeyByValue(StatsType, StatsType.Alcohol)))
+    await selectOption("Stats Type", getKeyByValue(StatsType, StatsType.Alcohol))
 
     await waitFor((): void => {
       expect(fetch).toHaveBeenCalledTimes(1)
@@ -224,8 +227,6 @@ describe("Settings", (): void => {
 
     await renderSettings({ selectedSubstance: alcoholSubstance })
 
-    const user = userEvent.setup()
-
     const toggle = screen.getByLabelText(RE_SHOW_COIN)
 
     expect(toggle).toBeChecked()
@@ -267,8 +268,6 @@ describe("Settings", (): void => {
 
     await renderSettings()
 
-    const user = userEvent.setup()
-
     const toggle = screen.getByLabelText(RE_SHOW_DECIMALS)
 
     expect(toggle).toBeChecked()
@@ -307,8 +306,6 @@ describe("Settings", (): void => {
     fetchResponse = updated
 
     await renderSettings()
-
-    const user = userEvent.setup()
 
     const toggle = screen.getByLabelText(RE_SHOW_COST)
 
@@ -351,11 +348,7 @@ describe("Settings", (): void => {
 
     expect(screen.getByText("Cost must be greater than zero")).toBeInTheDocument()
 
-    fireEvent.blur(
-      screen.getByRole("textbox", {
-        name: `Cost Per ${getKeyByValue(CostType, substance.costType)}`
-      })
-    )
+    fireEvent.blur(getCostInput())
 
     expect(fetch).not.toHaveBeenCalled()
   })
@@ -372,9 +365,7 @@ describe("Settings", (): void => {
 
     await renderSettings()
 
-    const input = screen.getByRole("textbox", {
-      name: `Cost Per ${getKeyByValue(CostType, substance.costType)}`
-    })
+    const input = getCostInput()
 
     fireEvent.change(input, { target: { value: String(newCost) } })
 
@@ -406,9 +397,7 @@ describe("Settings", (): void => {
   test("clears cost", async (): Promise<void> => {
     await renderSettings()
 
-    const input = screen.getByRole("textbox", {
-      name: `Cost Per ${getKeyByValue(CostType, substance.costType)}`
-    })
+    const input = getCostInput()
 
     fireEvent.change(input, { target: { value: "" } })
 
@@ -430,11 +419,7 @@ describe("Settings", (): void => {
 
     await renderSettings()
 
-    const user: UserEvent = userEvent.setup()
-
-    await user.click(screen.getByLabelText("Cost Frequency", { selector: "input:not([type='hidden'])" }))
-
-    await user.click(await screen.findByText("Month"))
+    await selectOption("Cost Frequency", getKeyByValue(CostType, CostType.Month))
 
     await waitFor((): void => {
       expect(fetch).toHaveBeenCalledTimes(1)
@@ -462,8 +447,6 @@ describe("Settings", (): void => {
   test("does not update substance when user is null", async (): Promise<void> => {
     await renderSettings({ user: null })
 
-    const user = userEvent.setup()
-
     await user.click(screen.getByLabelText(RE_SHOW_DECIMALS))
 
     expect(fetch).not.toHaveBeenCalled()
@@ -474,8 +457,6 @@ describe("Settings", (): void => {
     fetchResponse = null
 
     await renderSettings()
-
-    const user = userEvent.setup()
 
     await user.click(screen.getByLabelText(RE_SHOW_DECIMALS))
 
@@ -503,11 +484,10 @@ describe("Settings", (): void => {
 
     const { rerender } = render(<Settings {...props} />, { wrapper: MantineProvider })
 
-    const input = screen.getByRole("textbox", {
-      name: `Cost Per ${getKeyByValue(CostType, substance.costType)}`
-    })
+    const input = getCostInput()
 
     fireEvent.change(input, { target: { value: "0" } })
+
     expect(input).toHaveValue("$ 0.00")
 
     // Switching to another substance with the exact same cost still resets unsaved input
@@ -537,11 +517,7 @@ describe("Settings", (): void => {
 
     await renderSettings()
 
-    const user: UserEvent = userEvent.setup()
-
-    await user.click(screen.getByLabelText("Avatar Type", { selector: "input:not([type='hidden'])" }))
-
-    await user.click(await screen.findByText(getKeyByValue(AvatarType, AvatarType.Waves)))
+    await selectOption("Avatar Type", getKeyByValue(AvatarType, AvatarType.Waves))
 
     await waitFor((): void => {
       expect(fetch).toHaveBeenCalledTimes(1)
@@ -569,11 +545,7 @@ describe("Settings", (): void => {
 
     await renderSettings()
 
-    const user: UserEvent = userEvent.setup()
-
-    await user.click(screen.getByLabelText("Avatar Type", { selector: "input:not([type='hidden'])" }))
-
-    await user.click(await screen.findByText(getKeyByValue(AvatarType, AvatarType.Waves)))
+    await selectOption("Avatar Type", getKeyByValue(AvatarType, AvatarType.Waves))
 
     await waitFor((): void => {
       expect(fetch).toHaveBeenCalledTimes(1)
@@ -596,7 +568,7 @@ describe("Settings", (): void => {
   })
 
   test("randomizes avatar seed", async (): Promise<void> => {
-    const generatedSeed = crypto.randomUUID().replaceAll("-", "")
+    const generatedSeed = getRandomSeed()
     const updatedUser = validate(
       {
         ...userProfile,
@@ -608,8 +580,6 @@ describe("Settings", (): void => {
     userFetchResponse = updatedUser
 
     await renderSettings()
-
-    const user = userEvent.setup()
 
     await user.click(screen.getByRole("button", { name: "Randomize" }))
 
@@ -638,7 +608,7 @@ describe("Settings", (): void => {
   })
 
   test("clears avatar seed", async (): Promise<void> => {
-    const existingSeed = crypto.randomUUID().replaceAll("-", "")
+    const existingSeed = getRandomSeed()
 
     userProfile = validate(
       {
@@ -659,8 +629,6 @@ describe("Settings", (): void => {
     await renderSettings()
 
     expect(screen.getByLabelText("Avatar Seed")).toHaveValue(existingSeed)
-
-    const user = userEvent.setup()
 
     await user.click(screen.getByRole("button", { name: "Clear" }))
 
@@ -691,8 +659,6 @@ describe("Settings", (): void => {
 
     await renderSettings()
 
-    const user = userEvent.setup()
-
     await user.click(screen.getByRole("button", { name: "Randomize" }))
 
     await waitFor((): void => {
@@ -709,8 +675,6 @@ describe("Settings", (): void => {
 
   test("does not update avatar seed when user is null", async (): Promise<void> => {
     await renderSettings({ user: null })
-
-    const user = userEvent.setup()
 
     await user.click(screen.getByRole("button", { name: "Randomize" }))
 
@@ -730,11 +694,7 @@ describe("Settings", (): void => {
   test("does not update avatarType when user is null", async (): Promise<void> => {
     await renderSettings({ user: null })
 
-    const user = userEvent.setup()
-
-    await user.click(screen.getByLabelText("Avatar Type", { selector: "input:not([type='hidden'])" }))
-
-    await user.click(await screen.findByText(getKeyByValue(AvatarType, AvatarType.Waves)))
+    await selectOption("Avatar Type", getKeyByValue(AvatarType, AvatarType.Waves))
 
     expect(fetch).not.toHaveBeenCalled()
   })
