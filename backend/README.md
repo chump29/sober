@@ -12,7 +12,7 @@
 ![ty](https://img.shields.io/badge/ty-1.5.0-informational?style=plastic&logo=ty "ty") &nbsp;
 ![uv](https://img.shields.io/badge/uv-0.14.0-informational?style=plastic&logo=uv "uv")
 
-![Coverage](https://img.shields.io/badge/Coverage-0%25-success?style=plastic "Coverage")
+![Coverage](https://img.shields.io/badge/Coverage-96.99%25-success?style=plastic "Coverage")
 
 ---
 

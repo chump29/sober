@@ -142,8 +142,8 @@ for _env in frontend backend; do
     uv run test --quiet
 
     _coverage=0
-    if [[ -f coverage/coverage.json ]]; then
-      _coverage=$(jq -r .totals.percent_statements_covered_display coverage/coverage.json)
+    if [[ -f tests/coverage/coverage.json ]]; then
+      _coverage=$(jq -r .totals.percent_statements_covered_display tests/coverage/coverage.json)
     fi
     export _coverage
     echo -e "\n☂️  Coverage: $_coverage%"

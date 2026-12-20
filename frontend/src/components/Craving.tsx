@@ -1,5 +1,5 @@
 // cSpell: ignore allister,martaindale,psychoneuroendocrinology
-// cSpell: ignore fdkaac,movflags,faststart
+// cSpell: ignore fdkaac,movflags,faststart,ffprobe,noprint,nokey
 
 import { type CSSProperties, type JSX, useEffect, useRef, useState } from "react"
 
@@ -86,11 +86,13 @@ const nop = (): undefined => undefined // ignore errors
 // * sudo apt install -y fdkaac \
 // *   && ffmpeg -i craving.mp3 -ac 1 -ar 22050 -f wav - | fdkaac -I -p 2 -b 20000 -o craving.m4a - \
 // *   && ffmpeg -i craving.m4a -c copy -movflags +faststart craving-fast.m4a && mv craving-fast.m4a craving.m4a
-const AUDIO_FILE = "/craving.m4a"
+// * ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 craving.m4a
+const AUDIO_FILE = "/craving.m4a" // 307.246984s
 
 interface AmbientAudioOptions {
+  isMuted: boolean
   isOpened: boolean
-  isPlaying: boolean
+  isStarted: boolean
   src: string
   volume: number
 }
@@ -101,13 +103,18 @@ interface AudioEngine {
   gain: GainNode
 }
 
-const useAmbientAudio = ({ src, isOpened, isPlaying, volume }: AmbientAudioOptions): void => {
+const useAmbientAudio = ({ src, isOpened, isStarted, isMuted, volume }: AmbientAudioOptions): void => {
   const engineRef = useRef<Nullable<AudioEngine>>(null)
-  const targetVolumeRef = useRef<number>(volume)
+  const targetGainRef = useRef<number>(isMuted ? 0 : clampVolume(volume))
+  const isStartedRef = useRef<boolean>(isStarted)
 
   useEffect((): void => {
-    targetVolumeRef.current = volume
-  }, [volume])
+    targetGainRef.current = isMuted ? 0 : clampVolume(volume)
+  }, [isMuted, volume])
+
+  useEffect((): void => {
+    isStartedRef.current = isStarted
+  }, [isStarted])
 
   useEffect((): (() => void) => {
     const audio = new Audio(src)
@@ -136,63 +143,71 @@ const useAmbientAudio = ({ src, isOpened, isPlaying, volume }: AmbientAudioOptio
   useEffect((): void => {
     const engine = engineRef.current
 
-    if (engine !== null) {
-      const { audio, ctx, gain } = engine
-
-      audio.currentTime = 0
-
-      gain.gain.cancelScheduledValues(ctx.currentTime)
-      gain.gain.setValueAtTime(0, ctx.currentTime)
-
-      if (!isOpened) {
-        audio.pause()
-
-        return
-      }
-
-      if (ctx.state === "suspended") {
-        ctx.resume().catch(nop)
-      }
-
-      audio.play().catch(nop)
-    }
-  }, [isOpened])
-
-  useEffect((): void => {
-    const engine = engineRef.current
-
-    if (engine === null || !isOpened) {
+    if (engine === null || isOpened) {
       return
     }
 
     const { audio, ctx, gain } = engine
 
-    if (isPlaying) {
+    audio.pause()
+    audio.currentTime = 0
+
+    gain.gain.cancelScheduledValues(ctx.currentTime)
+    gain.gain.setValueAtTime(0, ctx.currentTime)
+  }, [isOpened])
+
+  useEffect((): Optional<() => void> => {
+    const engine = engineRef.current
+
+    if (engine === null) {
+      return
+    }
+
+    const { audio, ctx, gain } = engine
+
+    const now = ctx.currentTime
+
+    gain.gain.cancelScheduledValues(now)
+
+    if (isStarted) {
       if (ctx.state === "suspended") {
         ctx.resume().catch(nop)
       }
 
-      if (audio.paused) {
-        audio.play().catch(nop)
-      }
+      audio.play().catch(nop)
+
+      gain.gain.setValueAtTime(0, now)
+      gain.gain.linearRampToValueAtTime(targetGainRef.current, now + FADE_DURATION_SECONDS)
+
+      return
     }
 
-    const now = ctx.currentTime
+    if (audio.paused) {
+      return
+    }
 
-    const endVolume = isPlaying ? clampVolume(targetVolumeRef.current) : 0
-
-    gain.gain.cancelScheduledValues(now)
     gain.gain.setValueAtTime(gain.gain.value, now)
-    gain.gain.linearRampToValueAtTime(endVolume, now + FADE_DURATION_SECONDS)
-  }, [isOpened, isPlaying])
+    gain.gain.linearRampToValueAtTime(0, now + FADE_DURATION_SECONDS)
+
+    const pauseTimer = globalThis.setTimeout((): void => {
+      audio.pause()
+    }, FADE_DURATION_MS)
+
+    return (): void => globalThis.clearTimeout(pauseTimer)
+  }, [isStarted])
 
   useEffect((): void => {
     const engine = engineRef.current
 
-    if (engine !== null && isPlaying) {
-      engine.gain.gain.setTargetAtTime(clampVolume(volume), engine.ctx.currentTime, VOLUME_SMOOTHING_SECONDS)
+    if (engine !== null && isStartedRef.current) {
+      const { ctx, gain } = engine
+
+      const nextGain = isMuted ? 0 : clampVolume(volume)
+
+      gain.gain.cancelScheduledValues(ctx.currentTime)
+      gain.gain.setTargetAtTime(nextGain, ctx.currentTime, VOLUME_SMOOTHING_SECONDS)
     }
-  }, [isPlaying, volume])
+  }, [isMuted, volume])
 }
 
 const MAX_VOLUME = 100
@@ -242,7 +257,8 @@ const Craving = ({ close, isOpened }: ModalProps): JSX.Element => {
   useAmbientAudio({
     src: AUDIO_FILE,
     isOpened,
-    isPlaying: isOpened && !isReady && !isFinished && !isMuted,
+    isStarted: isOpened && !isReady && !isFinished,
+    isMuted,
     volume
   })
 
@@ -294,12 +310,7 @@ const Craving = ({ close, isOpened }: ModalProps): JSX.Element => {
   }, [isFinished, stop])
 
   return (
-    <Modal
-      onClose={handleClose}
-      opened={isOpened}
-      overlayProps={{ backgroundOpacity: 1 }}
-      size="sm"
-      transitionProps={{ onEntered: start }}>
+    <Modal onClose={handleClose} opened={isOpened} overlayProps={{ backgroundOpacity: 1 }} size="sm">
       <Box mih={448} mx={{ base: "xs", sm: "md" }} pos="relative" pt={56}>
         {!isFinished && (
           <AudioControls isMuted={isMuted} onToggleMute={handleToggleMute} onVolumeChange={setVolume} volume={volume} />

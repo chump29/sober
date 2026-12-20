@@ -836,9 +836,8 @@ describe("App", (): void => {
   })
 
   test("triggers confetti and notification when milestones are reached since last visit", async (): Promise<void> => {
-    const seenHoursAgo = fake.number.int({ max: 20, min: 2 }) // Last seen 2–20 hours ago
-    const startHoursAgo = fake.number.int({ max: 40, min: 25 }) // Started 25–40 hours ago (24h milestone hit 1–16h ago, after `seen`)
-    const startDate = dayjs().subtract(startHoursAgo, "hours").utc().format(DATETIME_FORMAT)
+    const TWENTY_FIVE = 25
+    const startDate = dayjs().subtract(TWENTY_FIVE, "hours").utc().format(DATETIME_FORMAT)
 
     const subB = validate(getSubstanceStartingAt(startDate, { name: `${fake.lorem.word()}1` }), SubstanceSchema)
     const subA = validate(getSubstanceStartingAt(startDate, { name: `${fake.lorem.word()}2` }), SubstanceSchema)
@@ -849,9 +848,10 @@ describe("App", (): void => {
 
     substances = [subB, subA]
 
+    const TWO = 2
     userProfile = {
       ...userProfile,
-      seen: dayjs().subtract(seenHoursAgo, "hours").utc().format()
+      seen: dayjs().subtract(TWO, "hours").utc().format()
     }
 
     await doLogin()

@@ -369,22 +369,25 @@ describe("Craving", (): void => {
     expect(screen.getByText("5:00")).toBeInTheDocument()
   })
 
-  test("unlocks audio silently on open, fades in at 50% volume, and toggles mute", async (): Promise<void> => {
+  test("stays silent during Get Ready, fades in at 50% volume on start, and toggles mute smoothly", async (): Promise<void> => {
     renderCraving({ isOpened: true })
 
     await waitForIntervalStart()
 
-    // Unlocked immediately on modal open at 0 gain (required for iOS Safari)
+    // Remains paused and silent during the 3-second Get Ready countdown
     expect(latestAudio?.src).toBe("/craving.m4a")
-    expect(latestAudio?.play).toHaveBeenCalledTimes(1)
-    expect(latestAudioContext?.resume).toHaveBeenCalledTimes(1)
+    expect(latestAudio?.play).not.toHaveBeenCalled()
+    expect(latestAudioContext?.resume).not.toHaveBeenCalled()
     expect(latestAudioContext?.gainNode?.gain.value).toBe(0)
 
     advanceSeconds(READY_SECONDS)
 
     const FIFTY_PERCENT = 0.5
     const FADE_SECONDS = 1.5
+    const FIVE_PERCENT = 0.05
 
+    expect(latestAudioContext?.resume).toHaveBeenCalledTimes(1)
+    expect(latestAudio?.play).toHaveBeenCalledTimes(1)
     expect(latestAudioContext?.gainNode?.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(
       FIFTY_PERCENT,
       FADE_SECONDS
@@ -400,17 +403,17 @@ describe("Craving", (): void => {
 
     expect(screen.getByRole("button", { name: "Unmute" })).toBeInTheDocument()
     expect(screen.queryByRole("slider")).toBeNull()
-    expect(latestAudioContext?.gainNode?.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(0, FADE_SECONDS)
+    expect(latestAudioContext?.gainNode?.gain.setTargetAtTime).toHaveBeenLastCalledWith(0, 0, FIVE_PERCENT)
     expect(latestAudioContext?.gainNode?.gain.value).toBe(0)
+    expect(latestAudio?.paused).toBe(false)
 
     fireEvent.click(screen.getByRole("button", { name: "Unmute" }))
 
     expect(screen.getByRole("button", { name: "Mute" })).toBeInTheDocument()
     expect(screen.getByRole("slider")).toBeInTheDocument()
-    expect(latestAudioContext?.gainNode?.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(
-      FIFTY_PERCENT,
-      FADE_SECONDS
-    )
+    expect(latestAudioContext?.gainNode?.gain.setTargetAtTime).toHaveBeenLastCalledWith(FIFTY_PERCENT, 0, FIVE_PERCENT)
+    expect(latestAudioContext?.gainNode?.gain.value).toBe(FIFTY_PERCENT)
+    expect(latestAudio?.play).toHaveBeenCalledTimes(1)
   })
 
   test("stops audio immediately on close and resets volume to 50% and unmuted on reopen", async (): Promise<void> => {
@@ -419,6 +422,8 @@ describe("Craving", (): void => {
     const { rerenderCraving } = renderCraving({ close: closeModal, isOpened: true })
 
     await waitForIntervalStart()
+
+    advanceSeconds(READY_SECONDS)
 
     const volumeSlider = screen.getByRole("slider")
 
@@ -471,23 +476,27 @@ describe("Craving", (): void => {
     expect(latestAudioContext?.gainNode?.gain.value).toBe(SIXTY_PERCENT)
   })
 
-  test("resumes suspended AudioContext and paused audio when playback starts", async (): Promise<void> => {
+  test("fades out and pauses audio when the 5-minute session finishes", async (): Promise<void> => {
     renderCraving({ isOpened: true })
 
     await waitForIntervalStart()
 
-    fireEvent.click(screen.getByRole("button", { name: "Mute" }))
-
     advanceSeconds(READY_SECONDS)
 
-    if (latestAudioContext !== null && latestAudio !== null) {
-      latestAudioContext.state = "suspended"
-      latestAudio.paused = true
-    }
+    expect(latestAudio?.paused).toBe(false)
 
-    fireEvent.click(screen.getByRole("button", { name: "Unmute" }))
+    advanceSeconds(TOTAL_SECONDS)
 
-    expect(latestAudioContext?.resume).toHaveBeenCalledTimes(2)
-    expect(latestAudio?.play).toHaveBeenCalledTimes(2)
+    const FADE_SECONDS = 1.5
+
+    expect(latestAudioContext?.gainNode?.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(0, FADE_SECONDS)
+    expect(latestAudioContext?.gainNode?.gain.value).toBe(0)
+
+    await waitFor(
+      (): void => {
+        expect(latestAudio?.paused).toBe(true)
+      },
+      { timeout: 2000 }
+    )
   })
 })
