@@ -10,25 +10,31 @@ from pathlib import Path
 from secrets import randbelow
 from string import Template
 from threading import RLock
-from typing import Annotated, Any, Final, TypedDict, cast
+from typing import TYPE_CHECKING, Annotated, Final, TypedDict
 
 from aiosmtplib import send
 from argon2 import PasswordHasher
-from cachetools import LRUCache, cached
+from cachetools import LRUCache
 from fastapi import Depends, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError, decode, encode
 from mjml import mjml_to_html
+from sqlalchemy import select
 from whenever import Instant
 
-from db import User
+from db import User, get_db
 from env import env
 from utils import CACHE_SIZE, CONSOLE, OTP_LEN, http_exception, log, shorten
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 # region Constants
 
 
 _ALG: Final[str] = "HS256"
+
+_BEARER: Final[HTTPBearer] = HTTPBearer()
 
 # ^ OOO
 PH: Final[PasswordHasher] = PasswordHasher()
@@ -44,26 +50,36 @@ OTP_TTL: Final[int] = 10
 # region Caching
 
 
-@cached(
-    cache=LRUCache(maxsize=CACHE_SIZE),
-    info=True,
-    lock=RLock(),
-)
-def _get_cached_user(user_id: str) -> User | None:
+_USER_CACHE: Final[LRUCache[str, User]] = LRUCache(maxsize=CACHE_SIZE)
+_USER_LOCK: Final[RLock] = RLock()
+
+
+async def _get_cached_user(db: AsyncSession, user_id: str) -> User | None:
     """Get user"""
-    return User.get_or_none(User.user_id == user_id)
+    with _USER_LOCK:
+        if user_id in _USER_CACHE:
+            return _USER_CACHE[user_id]
+
+    user: Final[User | None] = await db.scalar(
+        select(User).where(User.user_id == user_id),
+    )
+
+    if user is not None:
+        db.expunge(user)
+
+        with _USER_LOCK:
+            _USER_CACHE[user_id] = user
+
+    return user
 
 
 def evict_cached_user(user_id: str) -> None:
     """Evict user from cache"""
-    key: Final[tuple[str]] = _get_cached_user.cache_key(user_id)
+    with _USER_LOCK:
+        _USER_CACHE.pop(user_id, None)
 
-    if _get_cached_user.cache_lock is not None:
-        with _get_cached_user.cache_lock:
-            _get_cached_user.cache.pop(key, None)
-
-        if env.DEBUG:
-            log("Evicted", shorten(user_id))
+    if env.DEBUG:
+        log("Evicted", shorten(user_id))
 
 
 # endregion
@@ -100,10 +116,13 @@ def create_jwt(user_id: str) -> str:
     )
 
 
-def verify_jwt(token: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]) -> User:
+async def verify_jwt(
+    token: Annotated[HTTPAuthorizationCredentials, Depends(_BEARER)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> User:
     """Verify JWT"""
     try:
-        payload: Final[dict[str, Any]] = decode(
+        payload: Final[dict[str, object]] = decode(
             jwt=token.credentials,
             key=env.JWT_KEY,
             algorithms=[_ALG],
@@ -121,42 +140,40 @@ def verify_jwt(token: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer
         )
     except InvalidTokenError as e:
         if env.DEBUG:
-            CONSOLE.print(f"[bold][red]❌ JWT Error:[/bold] {e}[/red]")
+            CONSOLE.print(f"[red][bold]❌ JWT Error:[/] {e}[/]")
 
         http_exception(
             code=status.HTTP_401_UNAUTHORIZED,
             msg=str(e),
             headers={"WWW-Authenticate": "Bearer"},
         )
-    else:
-        sub: Final[Any] = payload.get("sub")
 
-        if not isinstance(sub, str) or not sub.strip():
-            msg = "Invalid sub"
+    sub: Final[object] = payload.get("sub")
 
-            log(msg)
+    if not isinstance(sub, str) or not sub.strip():
+        msg = "Invalid sub"
 
-            http_exception(
-                code=status.HTTP_401_UNAUTHORIZED,
-                msg=msg,
-                headers={"WWW-Authenticate": "Bearer"},
-            )
+        log(msg)
 
-        user_id: Final[str] = cast("str", sub)
+        http_exception(
+            code=status.HTTP_401_UNAUTHORIZED,
+            msg=msg,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
-        user: Final[User | None] = _get_cached_user(user_id)
+    user: Final[User | None] = await _get_cached_user(db, sub)
 
-        if user is None:
-            msg = "User not found"
+    if user is None:
+        msg = "User not found"
 
-            log(msg, sub)
+        log(msg, sub)
 
-            http_exception(
-                code=status.HTTP_404_NOT_FOUND,
-                msg=msg,
-            )
+        http_exception(
+            code=status.HTTP_404_NOT_FOUND,
+            msg=msg,
+        )
 
-        return user
+    return user
 
 
 # endregion
@@ -212,7 +229,7 @@ async def send_otp(to: str, name: str, code: str) -> None:
     try:
         await send(
             message,  # must be first parameter
-            hostname="in-v3.mailjet.com",
+            hostname="mailjet.com",
             password=env.MAILJET_PRIVATE,
             port=587,
             start_tls=True,

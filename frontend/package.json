@@ -59,7 +59,7 @@
   },
   "dependencies": {
     "@dicebear/core": "^11.2.1",
-    "@dicebear/styles": "^11.2.0",
+    "@dicebear/styles": "^11.2.1",
     "@jarrodek/pluralize": "1.0.2",
     "@lukeed/ms": "2.0.2",
     "@mantine/charts": "^9.9.1",
@@ -91,7 +91,7 @@
     "@castlenine/vite-plugin-remove-attribute": "^2.1.0",
     "@faker-js/faker": "^10.6.0",
     "@happy-dom/global-registrator": "^21.0.4",
-    "@postfmly/config": "^1.6.76",
+    "@postfmly/config": "^1.6.77",
     "@postfmly/types": "^1.0.19",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",

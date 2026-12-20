@@ -49,9 +49,9 @@ def log(msg: str, info: str | None = None) -> None:
     if not env.DEBUG:
         return
 
-    s: Final[str] = f"[bold green]{msg}[/bold green]"
+    s: Final[str] = f"[bold green]{msg}[/]"
 
-    CONSOLE.log(s if not info else f"{s}: [cyan]{info}[/cyan]")
+    CONSOLE.log(s if not info else f"{s}: [cyan]{info}[/]")
 
 
 # endregion

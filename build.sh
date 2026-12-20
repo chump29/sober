@@ -2,6 +2,11 @@
 
 for img in backend frontend; do
     pushd $img > /dev/null
-    ./build.sh
+
+    case "$img" in
+        frontend) ./build.sh ;;
+        backend) uv run build ;;
+    esac
+
     popd > /dev/null
 done

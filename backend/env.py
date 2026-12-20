@@ -33,7 +33,7 @@ class EnvBox(Box):
     MAILJET_PUBLIC: str
     NAME: str
     OTP_KEY: str
-    IPS: tuple[str, ...] | None
+    IPS: list[str]
     VERSION: str
 
 
@@ -74,4 +74,4 @@ if __name__ == "__main__":
     for key in ("JWT_KEY", "MAILJET_PRIVATE", "MAILJET_PUBLIC", "OTP_KEY"):
         out[key] = "[REDACTED]"
 
-    show(Panel(JSON(out.to_json()), title="[bold red]Current Environment[/bold red]", expand=False))
+    show(Panel(JSON(out.to_json()), title="[bold red]Current Environment[/]", expand=False))

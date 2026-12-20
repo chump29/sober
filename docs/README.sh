@@ -6,8 +6,13 @@ export _repo=sober
 export _frontendPort=89
 export _backendPort=5560
 
-getVersion() {
-  echo ">=$(echo "$1" | cut -d '=' -f 2)"
+getNodeVersion() {
+  echo "${1#[\^~]}"
+}
+
+getPythonVersion() {
+  local v="${1##*=}"
+  echo "${v%%,*}"
 }
 
 clear
@@ -25,7 +30,7 @@ for _env in frontend backend; do
     echo -e " • Bun: $_bun"
 
     _dicebear=$(jq -r '.dependencies."@dicebear/core" // "❓"' package.json)
-    _dicebear=${_dicebear:1}
+    _dicebear=$(getNodeVersion "$_dicebear")
     export _dicebear
     echo -e " • @dicebear/core: $_dicebear"
 
@@ -76,24 +81,31 @@ for _env in frontend backend; do
   else
     _fastapi=$(yq '[.project.dependencies[] | select(test("^fastapi(\\[.*\\])?[>=<~!]"))] | .[0] // "❓"' pyproject.toml)
     if [[ $_fastapi != "❓" ]]; then
-      _fastapi=$(getVersion "$_fastapi")
+      _fastapi=$(getPythonVersion "$_fastapi")
     fi
     export _fastapi
     echo -e " • fastapi: $_fastapi"
 
-    _peewee=$(yq '[.project.dependencies[] | select(test("^peewee(\\[.*\\])?[>=<~!]"))] | .[0] // "❓"' pyproject.toml)
-    if [[ $_peewee != "❓" ]]; then
-      _peewee=$(getVersion "$_peewee")
-    fi
-    export _peewee
-    echo -e " • peewee: $_peewee"
-
     _pydantic=$(yq '[.project.dependencies[] | select(test("^pydantic(\\[.*\\])?[>=<~!]"))] | .[0] // "❓"' pyproject.toml)
     if [[ $_pydantic != "❓" ]]; then
-      _pydantic=$(getVersion "$_pydantic")
+      _pydantic=$(getPythonVersion "$_pydantic")
     fi
     export _pydantic
     echo -e " • pydantic: $_pydantic"
+
+    _pytest=$(yq '[.project.optional-dependencies.dev[] | select(test("^pytest(\\[.*\\])?[>=<~!]"))] | .[0] // "❓"' pyproject.toml)
+    if [[ $_pytest != "❓" ]]; then
+      _pytest=$(getPythonVersion "$_pytest")
+    fi
+    export _pytest
+    echo -e " • pytest: $_pytest"
+
+    _sqlalchemy=$(yq '[.project.dependencies[] | select(test("^sqlalchemy(\\[.*\\])?[>=<~!]"))] | .[0] // "❓"' pyproject.toml)
+    if [[ $_sqlalchemy != "❓" ]]; then
+      _sqlalchemy=$(getPythonVersion "$_sqlalchemy")
+    fi
+    export _sqlalchemy
+    echo -e " • sqlalchemy: $_sqlalchemy"
 
     _name=$(jq -r .name ../frontend/package.json)
     if [[ $HOSTNAME == guru ]]; then
@@ -117,7 +129,7 @@ for _env in frontend backend; do
 
     _ty=$(yq '[.project.optional-dependencies.dev[] | select(test("^ty(\\[.*\\])?[>=<~!]"))] | .[0] // "❓"' pyproject.toml)
     if [[ $_ty != "❓" ]]; then
-      _ty=$(getVersion "$_ty")
+      _ty=$(getPythonVersion "$_ty")
     fi
     export _ty
     echo -e " • ty: $_ty"
@@ -127,7 +139,7 @@ for _env in frontend backend; do
     echo -e " • uv: $_uv"
 
     echo -e "\n🧪 Running $_env tests…"
-    ./test.sh -q
+    uv run test --quiet
 
     _coverage=0
     if [[ -f coverage/coverage.json ]]; then

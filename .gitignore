@@ -1,5 +1,6 @@
 __pycache__/
 .env.local
+.pytest_cache/
 .venv/
 .vscode
 coverage/

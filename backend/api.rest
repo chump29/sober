@@ -1,11 +1,15 @@
-@url = http://localhost:5560/api
+@url = http://localhost:5560
+@api = {{url}}/api
+
+### Version
+GET {{url}}/version
 
 ### Register User
 # @prompt email
 # @prompt name
 # @prompt password
 
-POST {{url}}/auth/register
+POST {{api}}/auth/register
 Content-Type: application/json
 
 {
@@ -17,14 +21,14 @@ Content-Type: application/json
 ### Get User
 # @prompt email
 
-GET {{url}}/user
+GET {{api}}/user
 X-Email: {{email}}
 
 ### Add Substance
 # @prompt email
 # @prompt name
 
-POST {{url}}/substances/add
+POST {{api}}/substances/add
 Content-Type: application/json
 X-Email: {{email}}
 
@@ -39,9 +43,8 @@ X-Email: {{email}}
   "stats_type": 0
 }
 
-
 ### Get Substances
 # @prompt email
 
-GET {{url}}/substances
+GET {{api}}/substances
 X-Email: {{email}}

@@ -1,21 +1,15 @@
+# pylint: disable=no-self-use,too-many-ancestors,unsubscriptable-object
+
 """Database"""
 
+from datetime import datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Final, final
 from uuid import uuid4
 
-from peewee import (
-    AutoField,
-    BooleanField,
-    CharField,
-    DecimalField,
-    ForeignKeyField,
-    IntegerField,
-    Model as DatabaseModel,
-    SqliteDatabase,
-    SQL,
-)
-from playhouse.sqlite_ext import ISODateTimeField  # ty: ignore[missing-module-member] # pyright: ignore[reportAttributeAccessIssue] # pylint: disable=line-too-long
+from sqlalchemy import Boolean, ForeignKey, Index, Integer, Numeric, String, Text, TypeDecorator, event, text
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from env import env
 from utils import (
@@ -32,9 +26,12 @@ from utils import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-    from datetime import datetime
+    from collections.abc import AsyncGenerator
     from pathlib import Path
+
+    from sqlalchemy.engine import Dialect
+    from sqlalchemy.engine.interfaces import DBAPIConnection
+    from sqlalchemy.pool import ConnectionPoolEntry
 
 # region Init
 
@@ -47,30 +44,136 @@ if not DB_PATH.is_relative_to(DB_DIR):
 
     raise ValueError(_MSG)
 
-DB: Final[SqliteDatabase] = SqliteDatabase(
-    database=str(DB_PATH),
-    pragmas={
-        "busy_timeout": 3000,
-        "foreign_keys": True,
-        "journal_mode": "WAL",
-        "synchronous": "NORMAL",
-    },
+DATABASE_URL: Final[str] = f"sqlite+aiosqlite:///{DB_PATH}"
+
+ENGINE: Final[AsyncEngine] = create_async_engine(
+    DATABASE_URL,
+    connect_args={"timeout": 3.0},
 )
+
+ASYNC_SESSION_LOCAL: Final[async_sessionmaker[AsyncSession]] = async_sessionmaker(
+    bind=ENGINE,
+    class_=AsyncSession,
+    expire_on_commit=False,
+)
+
+
+@event.listens_for(ENGINE.sync_engine, "connect")
+def _sqlite_pragmas(dbapi_connection: DBAPIConnection, connection_record: ConnectionPoolEntry) -> None:
+    """SQLite pragmas"""
+    del connection_record
+
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA busy_timeout = 3000")
+    cursor.execute("PRAGMA foreign_keys = ON")
+    cursor.execute("PRAGMA journal_mode = WAL")
+    cursor.execute("PRAGMA synchronous = NORMAL")
+    cursor.close()
+
+
+async def get_db() -> AsyncGenerator[AsyncSession]:
+    """Database session"""
+    async with ASYNC_SESSION_LOCAL() as session:
+        yield session
+
+
+async def create_tables() -> None:
+    """Create database tables"""
+    async with ENGINE.begin() as conn:
+        await conn.run_sync(_DBModel.metadata.create_all)
+
 
 # endregion
 
-# region Converters
+# region Custom Types
+
+
+def _quantize_decimal(value: Decimal | float | str | None) -> Decimal | None:
+    """Quantize numeric value to two decimals"""
+    if value is None:
+        return None
+
+    dec = value if isinstance(value, Decimal) else Decimal(str(value))
+    return dec.quantize(Decimal("0.01"))
 
 
 @final
-class _DecimalFieldToDecimal(DecimalField):
+class _ISODateTime(TypeDecorator[datetime]):
+    """ISO 8601 date/time"""
+
+    impl = Text
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect: Dialect) -> str | None:
+        """Convert datetime to ISO"""
+        del self, dialect
+
+        return value.isoformat() if value is not None else None
+
+    def process_literal_param(self, value: datetime | None, dialect: Dialect) -> str:
+        """Convert literal datetime to SQL string"""
+        del self, dialect
+
+        return f"'{value.isoformat()}'" if value is not None else "NULL"
+
+    def process_result_value(self, value: str | None, dialect: Dialect) -> datetime | None:
+        """Convert ISO to datetime"""
+        del self, dialect
+
+        return datetime.fromisoformat(value) if value is not None else None
+
+
+@final
+class _DecimalTwoPlaces(TypeDecorator[Decimal]):
     """Convert to Decimal instead of str"""
 
-    def python_value(self, value: str | Decimal | None) -> Decimal | None:
-        """Convert to Decimal with two digits"""
-        return (
-            Decimal(value).quantize(Decimal("0.01")) if value is not None and not isinstance(value, Decimal) else value
-        )
+    impl = Numeric(precision=10, scale=2, asdecimal=True)
+    cache_ok = True
+
+    def process_bind_param(self, value: Decimal | float | str | None, dialect: Dialect) -> Decimal | None:
+        """Quantize value during save"""
+        del self, dialect
+
+        return _quantize_decimal(value)
+
+    def process_literal_param(self, value: Decimal | float | str | None, dialect: Dialect) -> str:
+        """Convert literal decimal to SQL string"""
+        del self, dialect
+
+        quantized = _quantize_decimal(value)
+        return str(quantized) if quantized is not None else "NULL"
+
+    def process_result_value(self, value: Decimal | float | str | None, dialect: Dialect) -> Decimal | None:
+        """Quantize value on get"""
+        del self, dialect
+
+        return _quantize_decimal(value)
+
+
+# endregion
+
+
+# region Base Models
+
+
+class _DBModel(DeclarativeBase):
+    """Base database model"""
+
+
+class _TimestampDBModel(_DBModel):
+    """Base database model with timestamps"""
+
+    __abstract__ = True
+
+    created_at: Mapped[datetime] = mapped_column(
+        _ISODateTime,
+        default=get_datetime_now,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        _ISODateTime,
+        default=get_datetime_now,
+        onupdate=get_datetime_now,
+    )
 
 
 # endregion
@@ -78,51 +181,55 @@ class _DecimalFieldToDecimal(DecimalField):
 # region Models
 
 
-class _DBModel(DatabaseModel):
-    """Base database model"""
-
-    class Meta:
-        """Metadata"""
-
-        abstract = True
-        database: SqliteDatabase = DB
-
-
-class _TimestampDBModel(DatabaseModel):
-    """Base database model with timestamps"""
-
-    created_at: datetime = ISODateTimeField(default=get_datetime_now)
-    updated_at: datetime = ISODateTimeField(default=get_datetime_now)
-
-    class Meta:
-        """Metadata"""
-
-        abstract = True
-        database: SqliteDatabase = DB
-
-
 # ^ OOO
 @final
 class User(_TimestampDBModel):
     """User database model"""
 
-    avatar_seed = CharField(
-        max_length=LEN_UUID,
-        null=True,
+    __tablename__ = "user"
+
+    avatar_seed: Mapped[str | None] = mapped_column(
+        String(LEN_UUID),
+        nullable=True,
     )
-    avatar_type = IntegerField(default=AvatarType.GLASS.value)
-    email = CharField(
-        max_length=MAX_LEN_EMAIL,
+    avatar_type: Mapped[int] = mapped_column(
+        Integer,
+        default=AvatarType.GLASS.value,
+    )
+    email: Mapped[str] = mapped_column(
+        String(MAX_LEN_EMAIL),
         unique=True,
     )
-    id = AutoField()
-    name = CharField(max_length=MAX_LEN_STR)
-    password = CharField(max_length=MAX_LEN_PASSWORD)
-    seen_at: datetime = ISODateTimeField(default=get_datetime_now)
-    user_id = CharField(
+    id: Mapped[int] = mapped_column(
+        Integer,
+        autoincrement=True,
+        primary_key=True,
+    )
+    name: Mapped[str] = mapped_column(
+        String(MAX_LEN_STR),
+    )
+    password: Mapped[str] = mapped_column(
+        String(MAX_LEN_PASSWORD),
+    )
+    seen_at: Mapped[datetime] = mapped_column(
+        _ISODateTime,
+        default=get_datetime_now,
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(LEN_UUID),
         default=lambda: uuid4().hex,
-        max_length=LEN_UUID,
         unique=True,
+    )
+
+    otp: Mapped[OTP | None] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        uselist=False,
+    )
+
+    substances: Mapped[list[Substance]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
     )
 
     def __str__(self: User) -> str:
@@ -143,22 +250,35 @@ class User(_TimestampDBModel):
 class OTP(_DBModel):
     """OTP database model"""
 
-    attempts = IntegerField(default=0)
-    hash = CharField(max_length=MAX_LEN_STR)
-    expires = ISODateTimeField()
-    id = AutoField()
-    user = ForeignKeyField(
-        field=User.user_id,
-        model=User,
-        on_delete="CASCADE",
+    __tablename__ = "otp"
+
+    attempts: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+    )
+    hash: Mapped[str] = mapped_column(
+        String(MAX_LEN_STR),
+    )
+    expires: Mapped[datetime] = mapped_column(
+        _ISODateTime,
+    )
+    id: Mapped[int] = mapped_column(
+        Integer,
+        autoincrement=True,
+        primary_key=True,
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("user.user_id", ondelete="CASCADE"),
         unique=True,
     )
+
+    user: Mapped[User] = relationship(back_populates="otp")
 
     def __str__(self: OTP) -> str:
         """Show OTP data as string"""
         return (
             f"attempts={self.attempts}, hash={shorten(self.hash)}, "
-            f"expires={format_datetime(self.expires)}, user={shorten(self.__data__.get('user'))}"
+            f"expires={format_datetime(self.expires)}, user={shorten(self.user_id)}"
         )
 
     def __repr__(self: OTP) -> str:
@@ -171,32 +291,68 @@ class OTP(_DBModel):
 class Substance(_TimestampDBModel):
     """Substance database model"""
 
-    cost = _DecimalFieldToDecimal(
-        auto_round=True,
-        decimal_places=2,
-        default=Decimal,
-    )
-    cost_type = IntegerField(default=CostType.DAY.value)
-    id = AutoField()
-    name = CharField(max_length=MAX_LEN_STR)
-    show_coin = BooleanField(default=False)
-    show_cost = BooleanField(default=False)
-    show_decimals = BooleanField(default=True)
-    show_time = BooleanField(default=True)
-    stats_type = IntegerField(default=StatsType.NONE.value)
-    user = ForeignKeyField(
-        field=User.user_id,
-        model=User,
-        on_delete="CASCADE",
+    __tablename__ = "substance"
+
+    __table_args__ = (
+        Index(
+            "substance_user_id_name",
+            "user_id",
+            "name",
+            unique=True,
+        ),
     )
 
-    if TYPE_CHECKING:
-        streaks: Sequence[Streak]  # backref
+    cost: Mapped[Decimal] = mapped_column(
+        _DecimalTwoPlaces,
+        default=lambda: Decimal("0.00"),
+    )
+    cost_type: Mapped[int] = mapped_column(
+        Integer,
+        default=CostType.DAY.value,
+    )
+    id: Mapped[int] = mapped_column(
+        Integer,
+        autoincrement=True,
+        primary_key=True,
+    )
+    name: Mapped[str] = mapped_column(
+        String(MAX_LEN_STR),
+    )
+    show_coin: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+    )
+    show_cost: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+    )
+    show_decimals: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+    )
+    show_time: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+    )
+    stats_type: Mapped[int] = mapped_column(
+        Integer,
+        default=StatsType.NONE.value,
+    )
+    user_id: Mapped[str] = mapped_column(ForeignKey("user.user_id", ondelete="CASCADE"))
+
+    user: Mapped[User] = relationship(
+        back_populates="substances",
+    )
+
+    streaks: Mapped[list[Streak]] = relationship(
+        back_populates="substance",
+        cascade="all, delete-orphan",
+    )
 
     def __str__(self: Substance) -> str:
         """Show Substance data as string"""
         return (
-            f"name={self.name}, user={shorten(self.__data__.get('user'))}, "
+            f"name={self.name}, user={shorten(self.user_id)}, "
             f"created_at={format_datetime(self.created_at)}, updated_at={format_datetime(self.updated_at)}, "
             f"show_coin={self.show_coin}, show_cost={self.show_cost}, show_decimals={self.show_decimals}, "
             f"show_time={self.show_time}, cost={self.cost}, cost_type={CostType(self.cost_type)}, "
@@ -212,22 +368,40 @@ class Substance(_TimestampDBModel):
 class Streak(_TimestampDBModel):
     """Streak database model"""
 
-    end_date: datetime | None = ISODateTimeField(null=True)
-    id = AutoField()
-    start_date: datetime = ISODateTimeField(default=get_datetime_now)
-    substance = ForeignKeyField(
-        backref="streaks",
-        field=Substance.id,
-        model=Substance,
-        on_delete="CASCADE",
+    __tablename__ = "streak"
+
+    __table_args__ = (
+        Index(
+            "streak_active_substance_id",
+            "substance_id",
+            sqlite_where=text("end_date IS NULL"),
+            unique=True,
+        ),
+    )
+
+    end_date: Mapped[datetime | None] = mapped_column(
+        _ISODateTime,
+        nullable=True,
+    )
+    id: Mapped[int] = mapped_column(
+        Integer,
+        autoincrement=True,
+        primary_key=True,
+    )
+    start_date: Mapped[datetime] = mapped_column(
+        _ISODateTime,
+        default=get_datetime_now,
+    )
+    substance_id: Mapped[int] = mapped_column(ForeignKey("substance.id", ondelete="CASCADE"))
+
+    substance: Mapped[Substance] = relationship(
+        back_populates="streaks",
     )
 
     def __str__(self: Streak) -> str:
         """Show Streak data as string"""
-        rel_substance: Final[Substance | None] = self.__rel__.get("substance")
-
-        # * NOTE: fall back to Substance.id if Substance is not loaded
-        substance_val: str | int | None = rel_substance.name if rel_substance else self.__data__.get("substance")
+        rel_substance: Final[Substance | None] = self.__dict__.get("substance")
+        substance_val: str | int = rel_substance.name if rel_substance else self.substance_id
 
         return (
             f"created_at={format_datetime(self.created_at)}, updated_at={format_datetime(self.updated_at)}, "
@@ -240,22 +414,5 @@ class Streak(_TimestampDBModel):
         """Show Streak data as string representation"""
         return str(self)
 
-
-# endregion
-
-# region Indexes
-
-Streak.add_index(
-    Streak.substance,
-    name="streak_active_substance_id",
-    unique=True,
-    where=SQL("end_date IS NULL"),
-)
-
-Substance.add_index(
-    Substance.user,
-    Substance.name,
-    unique=True,
-)
 
 # endregion

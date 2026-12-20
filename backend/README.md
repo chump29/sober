@@ -4,14 +4,15 @@
 
 ---
 
-![FastAPI](https://img.shields.io/badge/FastAPI->=0.168.3-informational?style=plastic&logo=fastapi "FastAPI") &nbsp;
-![Peewee](https://img.shields.io/badge/Peewee->=4.5.3-informational?style=plastic "Peewee") &nbsp;
-![Pydantic](https://img.shields.io/badge/Pydantic->=2.14.4-informational?style=plastic&logo=pydantic "Pydantic") &nbsp;
+![FastAPI](https://img.shields.io/badge/FastAPI-0.168.3-informational?style=plastic&logo=fastapi "FastAPI") &nbsp;
+![Pydantic](https://img.shields.io/badge/Pydantic-2.14.4-informational?style=plastic&logo=pydantic "Pydantic") &nbsp;
+![Pytest](https://img.shields.io/badge/Pytest-9.2.0-informational?style=plastic&logo=pytest "Pytest") &nbsp;
+![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.1.10-informational?style=plastic&logo=sqlalchemy "SQLAlchemy") &nbsp;
 ![SQLite](https://img.shields.io/badge/SQLite-3.54.1-informational?style=plastic&logo=sqlite "SQLite") &nbsp;
-![ty](https://img.shields.io/badge/ty->=1.5.0-informational?style=plastic&logo=ty "ty") &nbsp;
+![ty](https://img.shields.io/badge/ty-1.5.0-informational?style=plastic&logo=ty "ty") &nbsp;
 ![uv](https://img.shields.io/badge/uv-0.14.0-informational?style=plastic&logo=uv "uv")
 
-![Coverage](https://img.shields.io/badge/Coverage-97.21%25-success?style=plastic "Coverage")
+![Coverage](https://img.shields.io/badge/Coverage-0%25-success?style=plastic "Coverage")
 
 ---
 

@@ -114,10 +114,10 @@ jobs:
             ${{ env.RUFF_CACHE_DIR }}
 
       - name: Linting
-        run: ./lint.sh
+        run: uv run lint
 
       - name: Testing
-        run: ./test.sh
+        run: uv run test
 
   amd64:
     if: github.event_name != 'pull_request'
