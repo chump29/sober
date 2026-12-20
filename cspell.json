@@ -1,5 +1,5 @@
 {
   "$schema": "https://raw.githubusercontent.com/streetsidesoftware/cspell/main/cspell.schema.json",
   "ignorePaths": ["./frontend/src/components/quotes.json"],
-  "import": ["./.vscode/cspell.json"]
+  "import": ["./frontend/node_modules/@postfmly/config/.vscode/cspell.json"]
 }
