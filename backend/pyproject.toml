@@ -25,7 +25,7 @@ dependencies = [
     "cachetools~=8.0.5",
     "email-validator~=2.4.0",
     "fastapi-guard~=8.1.2",
-    "fastapi[standard-no-fastapi-cloud-cli]~=0.168.3",
+    "fastapi[standard-no-fastapi-cloud-cli]~=0.168.4",
     "loadfig~=0.1.1",
     "mjml~=0.12.0",
     "nh3~=0.3.8",
@@ -64,6 +64,8 @@ dev = [
 
 [project.scripts]
 build = "tasks:cli_build"
+docs = "docs:cli_docs"
+docs-notest = "docs:cli_docs_notest"
 lint = "tasks:cli_lint"
 test = "tasks:cli_test"
 
@@ -86,7 +88,7 @@ show_missing = true
 
 [tool.coverage.run]
 data_file = "tests/coverage/.coverage"
-omit = ["tasks.py", "tests/*.py"]
+omit = ["docs.py", "tasks.py", "tests/*.py"]
 
 [tool.pylint.design]
 min-public-methods = 0

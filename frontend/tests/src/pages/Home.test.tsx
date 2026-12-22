@@ -232,7 +232,7 @@ beforeEach((): void => {
 
   const pastDate = dayjs(fake.date.past({ years: 1 }))
 
-  yearRegex = new RegExp(String(pastDate.year()), "u")
+  yearRegex = new RegExp(String(pastDate.year()), "v")
 
   substance = getSubstanceStartingAt(pastDate, {
     showCoin: true,

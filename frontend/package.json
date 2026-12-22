@@ -27,6 +27,8 @@
     "build": "bun vite build && bun size:dist",
     "deps": "knip-bun --cache",
     "dev": "bun vite",
+    "docs": "bun docs.ts",
+    "docs:notest": "bun docs.ts --skip-tests",
     "env": "bun src/env.ts",
     "env:test": "NODE_ENV=test bun src/env.ts",
     "preinstall": "bunx --bun only-allow bun",
@@ -71,7 +73,7 @@
     "@mantine/notifications": "^9.9.1",
     "@mesh-gradient/react": "^2.0.2",
     "@postfmly/logger": "^1.2.15",
-    "@tabler/icons-react": "^3.60.0",
+    "@tabler/icons-react": "^3.61.0",
     "balloons-js": "^0.0.3",
     "colord": "^2.14.1",
     "cr-numeral": "^2.1.0",
@@ -85,13 +87,13 @@
     "title-case": "^4.3.2",
     "ts-pattern": "^5.9.2",
     "valibot": "^1.6.0",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@castlenine/vite-plugin-remove-attribute": "^2.1.0",
     "@faker-js/faker": "^10.6.0",
     "@happy-dom/global-registrator": "^21.0.4",
-    "@postfmly/config": "^1.6.77",
+    "@postfmly/config": "^1.6.80",
     "@postfmly/types": "^1.0.19",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
@@ -101,7 +103,8 @@
     "@vitejs/plugin-react": "^6.3.1",
     "jest-fetch-mock": "^4.2.0",
     "lightningcss": "^1.33.0",
-    "vite": "^8.4.4",
+    "ts-markdown-builder": "^0.7.0",
+    "vite": "^8.4.5",
     "vite-plugin-minify": "^4.0.0"
   },
   "packageManager": "bun@1.5.0",
@@ -118,6 +121,7 @@
   ],
   "patchedDependencies": {
     "@jarrodek/pluralize@1.0.2": "patches/@jarrodek%2Fpluralize@1.0.2.patch",
-    "@lukeed/ms@2.0.2": "patches/@lukeed%2Fms@2.0.2.patch"
+    "@lukeed/ms@2.0.2": "patches/@lukeed%2Fms@2.0.2.patch",
+    "ts-markdown-builder@0.7.0": "patches/ts-markdown-builder@0.7.0.patch"
   }
 }

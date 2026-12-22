@@ -9,7 +9,7 @@ import { type Rule, type Selector, type SelectorComponent } from "lightningcss"
 import { type ConfigEnv, defineConfig, type UserConfig } from "vite"
 import { ViteMinifyPlugin as minifyHtml } from "vite-plugin-minify"
 
-const RE_REACT = /node_modules[\\/](?:react|react-dom)[\\/]/u
+const RE_REACT = /node_modules[\\\/](?:react|react-dom)[\\\/]/v
 const RE_VENDOR = /node_modules/v
 const RE_CSS = /<link rel="stylesheet"[^>]*href="[^"]*mantine-(?:charts|dates)[^"]*\.css"[^>]*>/gv
 

@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/knip/schema.json",
-  "ignoreBinaries": ["biome", "cspell", "cve-lite", "knip-bun", "lefthook"],
+  "ignoreBinaries": ["biome", "cspell", "cve-lite", "knip-bun", "lcov-total", "lefthook"],
   "ignoreDependencies": ["@postfmly/config"],
   "includeEntryExports": true
 }

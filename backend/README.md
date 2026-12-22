@@ -1,18 +1,19 @@
-# ![Sᴏʙᴇᴙ Tᴙᴀᴄᴋᴇᴙ (Backend)](../frontend/public/sober.webp "Sᴏʙᴇᴙ Tᴙᴀᴄᴋᴇᴙ (Backend)") Sᴏʙᴇᴙ Tᴙᴀᴄᴋᴇᴙ (Backend)
+# ![Sᴏʙᴇᴙ Tᴙᴀᴄᴋᴇᴙ (Backend)](../frontend/public/sober.png)
 
-### Sobriety tracker
+### Sobriety tracker <sup>_(Backend)_</sup>
 
 ---
 
-![FastAPI](https://img.shields.io/badge/FastAPI-0.168.3-informational?style=plastic&logo=fastapi "FastAPI") &nbsp;
-![Pydantic](https://img.shields.io/badge/Pydantic-2.14.4-informational?style=plastic&logo=pydantic "Pydantic") &nbsp;
-![Pytest](https://img.shields.io/badge/Pytest-9.2.0-informational?style=plastic&logo=pytest "Pytest") &nbsp;
-![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.1.10-informational?style=plastic&logo=sqlalchemy "SQLAlchemy") &nbsp;
-![SQLite](https://img.shields.io/badge/SQLite-3.54.1-informational?style=plastic&logo=sqlite "SQLite") &nbsp;
-![ty](https://img.shields.io/badge/ty-1.5.0-informational?style=plastic&logo=ty "ty") &nbsp;
-![uv](https://img.shields.io/badge/uv-0.14.0-informational?style=plastic&logo=uv "uv")
+![FastAPI](https://img.shields.io/badge/FastAPI-0.168.4-informational?style=plastic&logo=fastapi) &nbsp;
+![Pydantic](https://img.shields.io/badge/Pydantic-2.14.4-informational?style=plastic&logo=pydantic) &nbsp;
+![Pytest](https://img.shields.io/badge/Pytest-9.2.0-informational?style=plastic&logo=pytest) &nbsp;
+![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.1.10-informational?style=plastic&logo=sqlalchemy) &nbsp;
+![SQLite](https://img.shields.io/badge/SQLite-3.55.0-informational?style=plastic&logo=sqlite) &nbsp;
+![ty](https://img.shields.io/badge/ty-1.5.0-informational?style=plastic&logo=ty) &nbsp;
+![Typer](https://img.shields.io/badge/Typer-0.29.5-informational?style=plastic&logo=typer) &nbsp;
+![uv](https://img.shields.io/badge/uv-0.14.0-informational?style=plastic&logo=uv)
 
-![Coverage](https://img.shields.io/badge/Coverage-96.99%25-success?style=plastic "Coverage")
+![Coverage](https://img.shields.io/badge/Coverage-97.00%25-success?style=plastic&logo=v8)
 
 ---
 

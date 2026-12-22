@@ -21,7 +21,7 @@ const Endpoint = {
 type Endpoint = ValueOf<typeof Endpoint>
 
 /** Placeholder regex */
-const RE_PLACEHOLDER = /\{[^}]+\}/u
+const RE_PLACEHOLDER = /\{[^\}]+\}/v
 
 /** {@link https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods HTTP request methods} */
 const HttpMethod = {

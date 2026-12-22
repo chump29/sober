@@ -8,20 +8,20 @@ from os import environ
 from pathlib import Path
 from subprocess import run  # nosec B404
 from sys import argv
-from typing import Annotated
+from typing import Annotated, Final
 
 from rich.console import Console
 from typer import Context, Exit, Option, Typer
 
-app = Typer(
+_APP: Final[Typer] = Typer(
     add_completion=False,
     help="Tasks",
     no_args_is_help=True,
 )
 
-console = Console()
+_CONSOLE: Final[Console] = Console()
 
-TEST_ENV = {
+_TEST_ENV = {
     **environ,
     "JWT_KEY": environ.get("JWT_KEY", "test-jwt-secret-key-for-ci-only-32chars"),
     "OTP_KEY": environ.get("OTP_KEY", "test-otp-secret-key-for-ci-only-32chars"),
@@ -36,53 +36,18 @@ def _run(
     env: dict[str, str] | None = None,
 ) -> None:
     """Task runner"""
-    result = run(cmd, env=env, check=False)  # noqa: S603 # nosec B603
+    result = run(  # noqa: S603 # nosec B603
+        cmd,
+        env=env,
+        check=False,
+    )
+
     if result.returncode != 0:
         raise Exit(code=result.returncode)
 
 
-@app.command()
-def build() -> None:
-    """Lint, test, and build Docker container"""
-    console.clear()
-
-    console.print("✨ [bold underline red]Sᴏʙᴇᴙ Tᴙᴀᴄᴋᴇᴙ BACKEND[/] ✨\n")  # noqa: RUF001
-
-    console.print("🛠️  [yellow]Installing dependencies[/]… ", end="")
-    _run(
-        [
-            "uv",
-            "sync",
-            "--frozen",
-            "--extra",
-            "dev",
-            "--quiet",
-        ]
-    )
-    console.print("[cyan]Complete[/]\n")
-
-    console.print("🔍 [yellow]Linting[/]:\n")
-    lint()
-
-    console.print("\n🧪 [yellow]Testing[/]:\n")
-    _run_tests(
-        quiet=False,
-        extra_args=[],
-    )
-
-    console.print("\n📦 [yellow]Building[/]:\n")
-    _run([str(Path("./Dockerfile"))])
-
-    console.print("\n✔️  [green]Done[/]!\n")
-
-
-def cli_build() -> None:
-    """Build entry"""
-    app(["build"])
-
-
-@app.command()
-def lint() -> None:
+@_APP.command("lint")
+def _lint() -> None:
     """Lint files"""
     _run(
         [
@@ -97,13 +62,16 @@ def lint() -> None:
 
 def cli_lint() -> None:
     """Lint entry"""
-    app(["lint"])
+    _CONSOLE.clear()
+
+    _APP(["lint", *argv[1:]])
 
 
-def _run_tests(
+def run_tests(
     *,
-    quiet: bool,
-    extra_args: list[str],
+    quiet: bool = False,
+    skip_coverage: bool = False,
+    extra_args: list[str] | None = None,
 ) -> None:
     """Run tests"""
     cmd = [
@@ -114,22 +82,21 @@ def _run_tests(
         "--quiet",
     ]
 
-    if quiet:
-        cmd.append("--cov-report=")
+    if skip_coverage:
+        cmd.append("--no-cov")
     else:
-        cmd.extend(
-            [
-                "--cov-report=json",
-                "--cov-report=term-missing",
-            ]
-        )
+        cmd.append("--cov-report=json")
 
-    cmd.extend(extra_args)
+        if not quiet:
+            cmd.append("--cov-report=term-missing")
 
-    _run(cmd, env=TEST_ENV)
+    if extra_args:
+        cmd.extend(extra_args)
+
+    _run(cmd, env=_TEST_ENV)
 
 
-@app.command(
+@_APP.command(
     "test",
     context_settings={
         "allow_extra_args": True,
@@ -144,21 +111,69 @@ def _test(
         Option(
             "--quiet",
             "-q",
+            help="Hide coverage",
+        ),
+    ] = False,
+    skip_coverage: Annotated[
+        bool,
+        Option(
+            "--skip-coverage",
+            "-s",
             help="Skip coverage",
         ),
     ] = False,
 ) -> None:
     """Run tests"""
-    _run_tests(
+    run_tests(
         quiet=quiet,
+        skip_coverage=skip_coverage,
         extra_args=ctx.args,
     )
 
 
 def cli_test() -> None:
     """Test entry"""
-    app(["test", *argv[1:]])
+    _CONSOLE.clear()
+
+    _APP(["test", *argv[1:]])
+
+
+@_APP.command("build")
+def _build() -> None:
+    """Lint, test, and build Docker container"""
+    _CONSOLE.print("\n🛠️  [yellow]Installing dependencies[/]… ", end="")
+    _run(
+        [
+            "uv",
+            "sync",
+            "--frozen",
+            "--extra",
+            "dev",
+            "--quiet",
+        ]
+    )
+    _CONSOLE.print("[cyan]Complete[/]\n")
+
+    _CONSOLE.print("🔍 [yellow]Linting[/]:\n")
+    _lint()
+
+    _CONSOLE.print("\n🧪 [yellow]Testing[/]:\n")
+    run_tests()
+
+    _CONSOLE.print("\n📦 [yellow]Building[/]:\n")
+    _run([str(Path("./Dockerfile"))])
+
+    _CONSOLE.print("\n✔️  [green]Done[/]!\n")
+
+
+def cli_build() -> None:
+    """Build entry"""
+    _CONSOLE.clear()
+
+    _APP(["build", *argv[1:]])
 
 
 if __name__ == "__main__":
-    app()
+    _CONSOLE.clear()
+
+    _APP()
