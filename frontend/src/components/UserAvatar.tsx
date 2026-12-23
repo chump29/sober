@@ -18,9 +18,9 @@ import { getAllColors } from "../utils/palette.ts"
 extend([a11yPlugin, mixPlugin])
 
 const styles: Record<AvatarType, () => Promise<{ default: ConstructorParameters<typeof Style>[0] }>> = {
-  [AvatarType.Glass]: () => import("@dicebear/styles/glass.json"),
-  [AvatarType.Landscape]: () => import("@dicebear/styles/landscape.json"),
-  [AvatarType.Waves]: () => import("@dicebear/styles/waves.json")
+  [AvatarType.Glass]: async () => import("@dicebear/styles/glass.json"),
+  [AvatarType.Landscape]: async () => import("@dicebear/styles/landscape.json"),
+  [AvatarType.Waves]: async () => import("@dicebear/styles/waves.json")
 }
 
 const cache = new Map<AvatarType, Style>()

@@ -28,10 +28,6 @@ import { getSubstance, getSubstanceStartingAt } from "./utils/helpers.ts"
 
 const version = fake.system.semver()
 
-let token: string
-
-let userProfile: User
-
 const getError = (msg?: string): Error => new Error(msg ?? fake.lorem.sentence())
 
 const substance = validate(getSubstance(), SubstanceSchema)
@@ -39,6 +35,10 @@ if (!substance) {
   throw getError("Invalid test substance")
 }
 let substances: Substance[] = [substance]
+
+let token: string
+
+let userProfile: User
 
 const fetch = fetchMock.enableMocks().mockResponse(
   (req: Request): Response =>
@@ -58,7 +58,7 @@ const fetch = fetchMock.enableMocks().mockResponse(
 
 type MockComponent = Record<string, unknown>
 
-const confettiMock = mock((): Promise<void> => Promise.resolve())
+const confettiMock = mock().mockResolvedValue(undefined)
 mock.module(
   "js-confetti",
   (): MockComponent => ({
@@ -68,7 +68,7 @@ mock.module(
   })
 )
 
-const balloonsMock = mock((): Promise<void> => Promise.resolve())
+const balloonsMock = mock().mockResolvedValue(undefined)
 mock.module(
   "balloons-js",
   (): MockComponent => ({
@@ -88,7 +88,7 @@ let hasFetchedVersion = false
 
 let versionData = `v${version}`
 
-const updateCacheMock = mock((): Promise<undefined> => Promise.resolve(undefined))
+const updateCacheMock = mock().mockResolvedValue(undefined)
 mock.module(
   "swr",
   (): MockComponent => ({
@@ -302,6 +302,22 @@ const getFirstPinInput = (): HTMLElement => {
   return firstPinInput
 }
 
+const mountApp = async (): Promise<ReturnType<typeof render>> => {
+  let rendered: Optional<ReturnType<typeof render>>
+
+  await act(async (): Promise<void> => {
+    rendered = renderApp()
+
+    await Promise.resolve()
+  })
+
+  if (!rendered) {
+    throw getError("Expected rendered app")
+  }
+
+  return rendered
+}
+
 beforeEach(async (): Promise<void> => {
   localStorage.clear()
 
@@ -320,11 +336,7 @@ beforeEach(async (): Promise<void> => {
   substances = [substance]
   versionData = `v${version}`
 
-  await act((): Promise<void> => {
-    renderApp()
-
-    return Promise.resolve()
-  })
+  await mountApp()
 })
 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
@@ -646,11 +658,7 @@ describe("App", (): void => {
   test("clears invalid user from localStorage", async (): Promise<void> => {
     localStorage.setItem("soberUser", "   ")
 
-    await act((): Promise<void> => {
-      renderApp()
-
-      return Promise.resolve()
-    })
+    await mountApp()
 
     expect(localStorage.getItem("soberUser")).toBeNull()
     expect(screen.getAllByText("Not Logged In").length).toBeGreaterThan(0)
@@ -694,7 +702,9 @@ describe("App", (): void => {
 
     const { rerender } = renderApp()
 
-    await act((): Promise<void> => Promise.resolve())
+    await act(async (): Promise<void> => {
+      await Promise.resolve()
+    })
 
     rerender(
       <MantineProvider theme={theme}>
@@ -812,11 +822,7 @@ describe("App", (): void => {
   test("logs out when token was restored from localStorage on reload", async (): Promise<void> => {
     localStorage.setItem("soberUser", token)
 
-    await act((): Promise<void> => {
-      renderApp()
-
-      return Promise.resolve()
-    })
+    await mountApp()
 
     const user = userEvent.setup()
 
@@ -1015,11 +1021,7 @@ describe("App", (): void => {
 
     localStorage.setItem("soberUser", token)
 
-    await act((): Promise<void> => {
-      renderApp()
-
-      return Promise.resolve()
-    })
+    await mountApp()
 
     expect(setSelectedSubstance).toHaveBeenCalledWith(substance)
   })
@@ -1030,8 +1032,8 @@ describe("App", (): void => {
     let resolveLogin: Optional<(val: unknown) => void>
 
     const pendingLoginSpy = spyOn(fetchClientMod, "fetchClient").mockImplementationOnce(
-      (): Promise<unknown> =>
-        new Promise((resolve) => {
+      async (): Promise<unknown> =>
+        await new Promise((resolve) => {
           resolveLogin = resolve
         })
     )
@@ -1045,10 +1047,10 @@ describe("App", (): void => {
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled()
     expect(screen.getByPlaceholderText("Enter email…")).toBeInTheDocument()
 
-    await act((): Promise<void> => {
+    await act(async (): Promise<void> => {
       resolveLogin?.(null)
 
-      return Promise.resolve()
+      await Promise.resolve()
     })
 
     expect(screen.getByRole("button", { name: "Log In" })).toBeEnabled()

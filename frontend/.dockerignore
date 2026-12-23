@@ -1,15 +1,12 @@
 .dockerignore
 .env.local
 .npmrc
-*.sh
 biome.json
 bunfig.toml
 coverage/
 dist/
 Dockerfile
-docs.ts
 knip.json
 node_modules/
 README.md
-
-!healthcheck.sh
+tasks.ts

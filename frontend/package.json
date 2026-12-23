@@ -25,10 +25,14 @@
   "type": "module",
   "scripts": {
     "build": "bun vite build && bun size:dist",
+    "build:docker": "bun tasks.ts build",
+    "build:docker:skipclear": "bun tasks.ts build --skip-clear",
+    "build:docker:skiptests": "bun tasks.ts build --skip-tests",
     "deps": "knip-bun --cache",
     "dev": "bun vite",
-    "docs": "bun docs.ts",
-    "docs:notest": "bun docs.ts --skip-tests",
+    "docs": "bun tasks.ts docs",
+    "docs:skipclear": "bun tasks.ts docs --skip-clear",
+    "docs:skiptests": "bun tasks.ts docs --skip-tests",
     "env": "bun src/env.ts",
     "env:test": "NODE_ENV=test bun src/env.ts",
     "preinstall": "bunx --bun only-allow bun",
@@ -43,7 +47,7 @@
     "prepare:commit": "cd .. && lefthook run pre-commit",
     "scan": "bun scan:audit && bun scan:cve && bun scan:dupe",
     "scan:audit": "bun audit --production",
-    "scan:cve": "bun cve-lite --check-overrides --check-network --check-maintenance --prod-only --only-used",
+    "scan:cve": "bun cve-lite --check-overrides --check-network --check-maintenance --prod-only --only-used --fail-on low --fail-on-unknown --incomplete-policy error",
     "scan:dupe": "bun dedupe --check",
     "size:dist": "bunx --bun pkg-size dist --sizes size,gzip --sort-by size",
     "size:pkg": "bunx --bun howfat --reporter tree --registry-url https://npm.postfmly.com/ --fields dependencies,size,files --sort size",
@@ -52,12 +56,7 @@
     "test:coverage:full": "TEST_FULL=true bun test --isolate --coverage --coverage-reporter=text --coverage-reporter=lcov --bail --check",
     "test:coverage:silent": "bun test --isolate --dots --coverage --coverage-reporter=lcov --bail --check",
     "test:full": "TEST_FULL=true bun test --isolate --bail --check",
-    "updates": "bunx --bun npm-check-updates --dep overrides,prod,dev --cooldown 0 --install never --packageManager bun --peer"
-  },
-  "overrides": {
-    "aria-query": "5.3.2",
-    "react-is": "19.3.1",
-    "undici-types": "8.14.1"
+    "updates": "bunx --bun npm-check-updates --dep prod,dev --cooldown 0 --install never --packageManager bun --peer"
   },
   "dependencies": {
     "@dicebear/core": "^11.2.1",
@@ -72,7 +71,7 @@
     "@mantine/modals": "^9.9.1",
     "@mantine/notifications": "^9.9.1",
     "@mesh-gradient/react": "^2.0.2",
-    "@postfmly/logger": "^1.2.15",
+    "@postfmly/logger": "^1.2.16",
     "@tabler/icons-react": "^3.61.0",
     "balloons-js": "^0.0.3",
     "colord": "^2.14.1",
@@ -93,14 +92,16 @@
     "@castlenine/vite-plugin-remove-attribute": "^2.1.0",
     "@faker-js/faker": "^10.6.0",
     "@happy-dom/global-registrator": "^21.0.4",
-    "@postfmly/config": "^1.6.80",
+    "@postfmly/config": "^1.6.83",
     "@postfmly/types": "^1.0.19",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
+    "ansis": "^4.6.0",
+    "citty": "^0.2.2",
     "jest-fetch-mock": "^4.2.0",
     "lightningcss": "^1.33.0",
     "ts-markdown-builder": "^0.7.0",
@@ -121,7 +122,6 @@
   ],
   "patchedDependencies": {
     "@jarrodek/pluralize@1.0.2": "patches/@jarrodek%2Fpluralize@1.0.2.patch",
-    "@lukeed/ms@2.0.2": "patches/@lukeed%2Fms@2.0.2.patch",
-    "ts-markdown-builder@0.7.0": "patches/ts-markdown-builder@0.7.0.patch"
+    "@lukeed/ms@2.0.2": "patches/@lukeed%2Fms@2.0.2.patch"
   }
 }

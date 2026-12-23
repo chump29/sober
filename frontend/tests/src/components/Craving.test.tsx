@@ -68,10 +68,10 @@ const MockAudio = function MockAudio(src = ""): MockAudioInstance {
       instance.paused = true
     }),
     paused: true,
-    play: mock((): Promise<void> => {
+    play: mock(async (): Promise<void> => {
       instance.paused = false
 
-      return Promise.resolve()
+      await Promise.resolve()
     }),
     preload: "",
     src
@@ -84,14 +84,14 @@ const MockAudio = function MockAudio(src = ""): MockAudioInstance {
 
 const MockAudioContext = function MockAudioContext(): MockAudioContextInstance {
   const ctx: MockAudioContextInstance = {
-    close: mock((): Promise<void> => Promise.resolve()),
+    close: mock(async (): Promise<void> => Promise.resolve()),
     currentTime: 0,
     destination: {},
     gainNode: null,
-    resume: mock((): Promise<void> => {
+    resume: mock(async (): Promise<void> => {
       ctx.state = "running"
 
-      return Promise.resolve()
+      await Promise.resolve()
     }),
     state: "suspended",
     createGain: (): MockGainNode => {

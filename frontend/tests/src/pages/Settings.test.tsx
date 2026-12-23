@@ -69,7 +69,7 @@ const fetch = fetchMock.enableMocks().mockResponse((req: Request): Response => {
     })
 })
 
-const renderSettings = async (overrides: Partial<SharedProps> = {}): Promise<void> => {
+const renderSettings = (overrides: Partial<SharedProps> = {}): void => {
   const props = {
     allSubstances: [substance],
     selectedSubstance: substance,
@@ -84,15 +84,13 @@ const renderSettings = async (overrides: Partial<SharedProps> = {}): Promise<voi
     cache.set(unstable_serialize([Endpoint.User, props.user]), { data: userProfile })
   }
 
-  await act((): Promise<void> => {
+  act((): void => {
     render(
       <SWRConfig value={{ provider: (): Cache => cache }}>
         <Settings {...props} />
       </SWRConfig>,
       { wrapper: MantineProvider }
     )
-
-    return Promise.resolve()
   })
 }
 
@@ -148,16 +146,16 @@ beforeEach((): void => {
 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
 describe("Settings", (): void => {
-  test("displays substances and header", async (): Promise<void> => {
-    await renderSettings()
+  test("displays substances and header", (): void => {
+    renderSettings()
 
     expect(screen.getByTestId("substances")).toBeInTheDocument()
     expect(screen.getByText("SETTINGS")).toBeInTheDocument()
     expect(screen.getByText("Customize these settings to your preference")).toBeInTheDocument()
   })
 
-  test("hides substance preferences when there are no substances", async (): Promise<void> => {
-    await renderSettings({
+  test("hides substance preferences when there are no substances", (): void => {
+    renderSettings({
       allSubstances: [],
       selectedSubstance: defaultSubstance,
       substances: []

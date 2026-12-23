@@ -17,11 +17,11 @@ import { useAuthSession } from "./hooks/useAuthSession.tsx"
 import { type SharedProps } from "./types/shared.ts"
 import { isDefined } from "./utils/helpers.ts"
 
-const Home = lazy(() => import("./pages/Home.tsx").then((m) => ({ default: m.Home })))
-const Stats = lazy(() => import("./pages/Stats.tsx").then((m) => ({ default: m.Stats })))
-const Milestones = lazy(() => import("./pages/Milestones.tsx").then((m) => ({ default: m.Milestones })))
-const Settings = lazy(() => import("./pages/Settings.tsx").then((m) => ({ default: m.Settings })))
-const Craving = lazy(() => import("./components/Craving.tsx").then((m) => ({ default: m.Craving })))
+const Home = lazy(async () => import("./pages/Home.tsx").then((m) => ({ default: m.Home })))
+const Stats = lazy(async () => import("./pages/Stats.tsx").then((m) => ({ default: m.Stats })))
+const Milestones = lazy(async () => import("./pages/Milestones.tsx").then((m) => ({ default: m.Milestones })))
+const Settings = lazy(async () => import("./pages/Settings.tsx").then((m) => ({ default: m.Settings })))
+const Craving = lazy(async () => import("./components/Craving.tsx").then((m) => ({ default: m.Craving })))
 
 const loading: JSX.Element = (
   <Paper>

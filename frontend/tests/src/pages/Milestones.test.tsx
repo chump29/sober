@@ -71,9 +71,10 @@ describe("Milestones", (): void => {
     expect(screen.getByTestId("substances")).toBeInTheDocument()
     expect(screen.getByText("YOUR JOURNEY")).toBeInTheDocument()
     expect(screen.getByText("Every milestone is worth celebrating")).toBeInTheDocument()
-    expect(
-      screen.getByText(`Started on ${dayjs(getStartDate(substance)).format(DATETIME_FORMAT_SHORT)}`)
-    ).toBeInTheDocument()
+
+    const startDate = getStartDate(substance)
+
+    expect(screen.getByText(`Started on ${dayjs(startDate).format(DATETIME_FORMAT_SHORT)}`)).toBeInTheDocument()
   })
 
   test("displays milestones", (): void => {

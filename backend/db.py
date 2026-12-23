@@ -94,7 +94,7 @@ def _quantize_decimal(value: Decimal | float | str | None) -> Decimal | None:
         return None
 
     dec = value if isinstance(value, Decimal) else Decimal(str(value))
-    return dec.quantize(Decimal("0.01"))
+    return dec.quantize(Decimal("0.01"))  # ROUND_HALF_EVEN
 
 
 @final

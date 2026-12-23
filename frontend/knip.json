@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/knip/schema.json",
+  "entry": ["tasks.ts"],
   "ignoreBinaries": ["biome", "cspell", "cve-lite", "knip-bun", "lcov-total", "lefthook"],
   "ignoreDependencies": ["@postfmly/config"],
   "includeEntryExports": true

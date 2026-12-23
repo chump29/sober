@@ -64,9 +64,9 @@ dev = [
 
 [project.scripts]
 build = "tasks:cli_build"
-docs = "docs:cli_docs"
-docs-notest = "docs:cli_docs_notest"
+docs = "tasks:cli_docs"
 lint = "tasks:cli_lint"
+tasks = "tasks:cli_tasks"
 test = "tasks:cli_test"
 
 [tool.bandit]
@@ -88,7 +88,7 @@ show_missing = true
 
 [tool.coverage.run]
 data_file = "tests/coverage/.coverage"
-omit = ["docs.py", "tasks.py", "tests/*.py"]
+omit = ["tasks.py", "tests/*.py"]
 
 [tool.pylint.design]
 min-public-methods = 0

@@ -203,10 +203,12 @@ describe("Substances", (): void => {
     await user.click(add)
 
     await waitFor((): void => {
+      const titleName = titleCase(name)
+
       expect(fetch).toHaveBeenCalledWith(
         expect.stringContaining(Endpoint.AddSubstance),
         expect.objectContaining({
-          body: expect.stringContaining(titleCase(name)),
+          body: expect.stringContaining(titleName),
           method: HttpMethod.POST
         })
       )

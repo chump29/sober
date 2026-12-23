@@ -8,7 +8,7 @@ COPY package.json bun.lock ./
 COPY patches ./patches
 
 RUN --mount=type=cache,target=/root/.bun/install/cache \
-    bun ci
+    bun ci --ignore-scripts
 
 COPY . .
 

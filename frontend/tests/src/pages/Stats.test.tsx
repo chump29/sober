@@ -184,9 +184,10 @@ describe("Stats", (): void => {
     expect(screen.getByText("DAYS SOBER")).toBeInTheDocument()
     expect(screen.getByText("MONEY SAVED")).toBeInTheDocument()
     expect(screen.getByText("POTENTIAL HEALTH GAIN")).toBeInTheDocument()
-    expect(
-      screen.getByText(`Since ${dayjs(getStartDate(substance)).format(DATETIME_FORMAT_SHORT)}`)
-    ).toBeInTheDocument()
+
+    const startDate = getStartDate(substance)
+
+    expect(screen.getByText(`Since ${dayjs(startDate).format(DATETIME_FORMAT_SHORT)}`)).toBeInTheDocument()
     expect(screen.getByText(`Based on $${savingsMock.day.toFixed(2)} per Day`)).toBeInTheDocument()
   })
 
