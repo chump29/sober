@@ -48,6 +48,7 @@ _SKEW: Final[timedelta] = timedelta(seconds=5)
 class _BaseValidation(DTOModel):
     """Base domain model"""
 
+    # * NOTE: FastAPI handles serialization aliases
     model_config = ConfigDict(
         extra="ignore",
         from_attributes=True,
@@ -116,9 +117,9 @@ class RegisterData(LoginData):
 
     @field_validator("name", mode="before")  # must be first decorator
     @classmethod
-    def _sanitize_name(cls: type[RegisterData], name: str) -> str:
+    def _sanitize_name(cls: type[RegisterData], name: object) -> object:
         """Sanitize display name"""
-        return sanitize(name)
+        return sanitize(name) if isinstance(name, str) else name
 
     def __str__(self: RegisterData) -> str:
         """Show RegisterData data as string"""
@@ -157,19 +158,6 @@ class StreakDTO(_BaseValidation):
         default=None,
     )
     start_date: AwareDatetime = Field(alias="startDate")
-
-    @field_validator("start_date", "end_date")  # must be first decorator
-    @classmethod
-    def _future_date(cls: type[StreakDTO], date: AwareDatetime | None) -> AwareDatetime | None:
-        """Check date"""
-        if date is not None and date > get_datetime_now() + _SKEW:
-            msg: Final[str] = "Date cannot be in the future"
-
-            log(msg, format_datetime(date))
-
-            raise ValueError(msg)
-
-        return date
 
     @model_validator(mode="after")
     def _check_date_order(self: StreakDTO) -> StreakDTO:
@@ -211,7 +199,10 @@ class SubstanceDTO(_BaseValidation):
         default=None,
         gt=0,
     )
-    name: StrictStr = Field(max_length=MAX_LEN_STR)
+    name: StrictStr = Field(
+        max_length=MAX_LEN_STR,
+        min_length=1,
+    )
     show_coin: bool = Field(alias="showCoin")
     show_cost: bool = Field(alias="showCost")
     show_decimals: bool = Field(alias="showDecimals")
@@ -282,7 +273,23 @@ class UpdateUserData(_BaseValidation):
         min_length=LEN_UUID,
         pattern=UUID_PATTERN,
     )
-    avatar_type: StrictInt | None = Field(alias="avatarType", default=None, ge=0, lt=len(AvatarType))
+    avatar_type: StrictInt | None = Field(
+        alias="avatarType",
+        default=None,
+        ge=0,
+        lt=len(AvatarType),
+    )
+
+    @field_validator("avatar_type")  # must be first decorator
+    @classmethod
+    def _reject_null_avatar_type(cls: type[UpdateUserData], value: int | None) -> int:
+        """Disallow explicit null for avatarType"""
+        if value is None:
+            msg: Final[str] = "avatarType cannot be null"
+
+            raise ValueError(msg)
+
+        return value
 
     def __str__(self: UpdateUserData) -> str:
         """Show UpdateUserData data as string"""
@@ -313,7 +320,10 @@ class UserDTO(_BaseValidation):
         lt=len(AvatarType),
     )
     email: EmailStr
-    name: StrictStr = Field(max_length=MAX_LEN_STR)
+    name: StrictStr = Field(
+        max_length=MAX_LEN_STR,
+        min_length=1,
+    )
     seen: AwareDatetime = Field(validation_alias="seen_at")
     user: StrictStr = Field(
         max_length=LEN_UUID,

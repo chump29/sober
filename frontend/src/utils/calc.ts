@@ -6,7 +6,7 @@ import { MilestoneType } from "../constants/metrics.ts"
 import { CostType } from "../constants/substances.ts"
 import { type Milestone, type MilestoneDefinition, type Savings } from "../types/metrics.ts"
 import { type DisplayStats } from "./displayStore.ts"
-import { round, roundDown } from "./helpers.ts"
+import { nonNegative, round, roundDown } from "./helpers.ts"
 
 const DAYS_PER_YEAR = 365.2425
 const MONTHS_PER_YEAR = 12
@@ -21,7 +21,7 @@ const SIX_MONTHS = 6
 const getDiff = (date: string, now: Dayjs = dayjs()): Duration => {
   const start = dayjs(date)
 
-  return dayjs.duration(start.isValid() ? Math.max(0, now.diff(start)) : 0) // clamped at 0
+  return dayjs.duration(start.isValid() ? nonNegative(now.diff(start)) : 0)
 }
 
 const TIME = {
@@ -69,7 +69,7 @@ interface CalculateSavings {
 }
 
 const calculateSavings = ({ date, cost, costType, now = dayjs() }: CalculateSavings): Savings => {
-  const c = Math.max(0, cost) // clamped at 0
+  const c = nonNegative(cost)
 
   const dailyCost = match<CostType, number>(costType)
     .with(CostType.Day, () => c)

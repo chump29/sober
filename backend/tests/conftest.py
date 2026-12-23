@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from api import _SUBSTANCES_CACHE, _SUBSTANCES_LOCK, ROUTER
 from auth import _USER_CACHE, _USER_LOCK, verify_jwt
-from db import _DBModel, get_db
+from db import _DBModel, _sqlite_begin, get_db
 from dto import SubstanceDTO
 from tests.fake import fake
 from utils import CostType, StatsType
@@ -77,7 +77,10 @@ def smtp_mock() -> Generator[AsyncMock]:
 @pytest.fixture(name="db_session")
 async def _db_session() -> AsyncGenerator[AsyncSession]:
     """Create isolated in-memory async SQLite session per test"""
-    engine: Final[AsyncEngine] = create_async_engine("sqlite+aiosqlite:///:memory:")
+    engine: Final[AsyncEngine] = create_async_engine(
+        "sqlite+aiosqlite:///:memory:",
+        connect_args={"isolation_level": None},
+    )
 
     @event.listens_for(engine.sync_engine, "connect")
     def _pragmas(dbapi_connection: DBAPIConnection, connection_record: ConnectionPoolEntry) -> None:
@@ -85,6 +88,8 @@ async def _db_session() -> AsyncGenerator[AsyncSession]:
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys = ON")
         cursor.close()
+
+    event.listen(engine.sync_engine, "begin", _sqlite_begin)
 
     async with engine.begin() as conn:
         await conn.run_sync(_DBModel.metadata.create_all)

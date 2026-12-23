@@ -14,6 +14,7 @@ from venvalid.dotenv import load_env_file
 class _PyProjectProjectBox(Box):
     """Typed box for [project]"""
 
+    name: str
     version: str
 
 
@@ -29,6 +30,8 @@ load_env_file(".env.local", override=True)
 
 MIN_PORT: Final[int] = 1024
 MAX_PORT: Final[int] = 65_535
+
+MIN_LEN_SECRET: Final[int] = 32
 
 
 class EnvBox(Box):
@@ -55,7 +58,12 @@ def _is_non_empty(value: str) -> bool:
     return bool(value.strip())
 
 
-env: EnvBox = EnvBox(
+def _is_valid_secret(value: str) -> bool:
+    """Secret length must be >= MIN_LEN_SECRET"""
+    return len(value.strip()) >= MIN_LEN_SECRET
+
+
+env: Final[EnvBox] = EnvBox(
     venvalid(
         {
             "API_PORT": int_(default=5560, validate=lambda i: MIN_PORT <= i <= MAX_PORT),
@@ -63,19 +71,24 @@ env: EnvBox = EnvBox(
             "DB_PATH": path_(default=Path("./db")),
             "DEBUG": bool_(default=False),
             "DISABLE_AUTH": bool_(default=False),
-            "JWT_KEY": str_(validate=_is_non_empty),
+            "JWT_KEY": str_(validate=_is_valid_secret),
             "MAIL_FROM": str_(default="admin@postfmly.com", validate=_is_non_empty),
             "MAIL_NAME": str_(default="Sober Tracker"),
             "MAILJET_PRIVATE": str_(validate=_is_non_empty),
             "MAILJET_PUBLIC": str_(validate=_is_non_empty),
             "NAME": str_(default=_pyproject.project.name, validate=_is_non_empty),
-            "OTP_KEY": str_(validate=_is_non_empty),
+            "OTP_KEY": str_(validate=_is_valid_secret),
             "IPS": list_(default=[]),
             "VERSION": str_(default=_pyproject.project.version, validate=_is_non_empty),
         },
     ),
     frozen_box=True,
 )
+
+if env.DISABLE_AUTH and not env.DEBUG:
+    _MSG: Final[str] = "DISABLE_AUTH cannot be enabled when DEBUG is False"
+
+    raise RuntimeError(_MSG)
 
 if __name__ == "__main__":
     from rich import print as show

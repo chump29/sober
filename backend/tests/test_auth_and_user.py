@@ -12,7 +12,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from whenever import Instant, ZonedDateTime
 
-from auth import _USER_CACHE, _USER_LOCK, create_jwt
+from auth import _USER_CACHE, _USER_LOCK, create_jwt, update_seen_at
 from db import OTP, User
 from dto import UserDTO
 from tests.conftest import auth_headers
@@ -125,6 +125,8 @@ async def test_user_fetch_cache_and_evict(client: AsyncClient, db_session: Async
     with _USER_LOCK:
         assert dto.user not in _USER_CACHE
 
+    assert update_seen_at(dto.user, t2) is None
+
 
 @pytest.mark.anyio
 async def test_user_profile_updates(client: AsyncClient, db_session: AsyncSession) -> None:
@@ -134,6 +136,9 @@ async def test_user_profile_updates(client: AsyncClient, db_session: AsyncSessio
 
     empty_upd = await client.patch("/api/user/update", headers=headers, json={})
     assert empty_upd.status_code == status.HTTP_400_BAD_REQUEST
+
+    null_type = await client.patch("/api/user/update", headers=headers, json={"avatarType": None})
+    assert null_type.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
     new_type = fake.enum_value(AvatarType).value
     upd_type = await client.patch("/api/user/update", headers=headers, json={"avatarType": new_type})

@@ -1,5 +1,7 @@
 #!.venv/bin/python
 
+# cSpell: ignore coep,embedder
+
 """API Service"""
 
 from contextlib import asynccontextmanager
@@ -15,11 +17,12 @@ from guard import SecurityConfig
 from guard.middleware import SecurityMiddleware
 from pluralizer import Pluralizer
 from pydantic import Field, TypeAdapter, ValidationError
-from secure import ContentSecurityPolicy, Secure
+from secure import ContentSecurityPolicy, CrossOriginEmbedderPolicy, Secure
 from secure.middleware import SecureASGIMiddleware
 from semver import Version
-from sqlalchemy import ScalarResult, delete, select, text, update
+from sqlalchemy import ScalarResult, delete, select, update
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from uvicorn import run
 from whenever import ZonedDateTime
@@ -34,6 +37,7 @@ from auth import (
     generate_otp,
     hash_otp,
     send_otp,
+    update_seen_at,
     verify_jwt,
 )
 from db import DB_PATH, ENGINE, OTP, Streak, Substance, User, create_tables, get_db
@@ -54,8 +58,6 @@ from utils import CACHE_SIZE, CONSOLE, get_datetime_now, http_exception, log, lo
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
     from datetime import datetime
-
-    from sqlalchemy.ext.asyncio import AsyncSession
 
 
 @asynccontextmanager
@@ -83,9 +85,6 @@ async def _lifespan(_: FastAPI) -> AsyncGenerator[None]:
     if env.DEBUG:
         CONSOLE.print("🛢️  Closing database")
 
-    async with ENGINE.begin() as conn:
-        await conn.execute(text("PRAGMA wal_checkpoint(TRUNCATE)"))
-
     await ENGINE.dispose()
 
     if env.DEBUG:
@@ -96,7 +95,7 @@ ROUTER: Final[FastAPI] = FastAPI(
     docs_url="/docs",
     lifespan=_lifespan,
     openapi_url="/openapi.json",
-    redoc_url="/redoc",
+    redoc_url=None,
 )
 
 ROUTER.add_middleware(
@@ -111,6 +110,7 @@ ROUTER.add_middleware(
 ROUTER.add_middleware(
     SecureASGIMiddleware,
     secure=Secure(
+        coep=CrossOriginEmbedderPolicy().unsafe_none(),
         corp=None,
         csp=(
             ContentSecurityPolicy()
@@ -118,17 +118,13 @@ ROUTER.add_middleware(
             .font_src("'self'", "https://fonts.gstatic.com")
             .script_src("'self'", "https://cdn.jsdelivr.net", "'unsafe-inline'")
             .style_src("'self'", "https://cdn.jsdelivr.net", "https://fonts.googleapis.com", "'unsafe-inline'")
-            .img_src(
-                "'self'",
-                "data:",
-                "https://cdn.jsdelivr.net",
-                "https://fastapi.tiangolo.com",
-                "https://cdn.redoc.ly",
-            )
+            .img_src("'self'", "data:", "https://cdn.jsdelivr.net", "https://fastapi.tiangolo.com")
             .worker_src("'self'", "blob:")
         ),
     ),
 )
+
+# region Version
 
 
 @ROUTER.get(
@@ -163,17 +159,38 @@ def get_version() -> str | None:
     return env.VERSION
 
 
-API: Final[APIRouter] = APIRouter(prefix="/api")
+# endregion
+
+AUTH: Final[APIRouter] = APIRouter(
+    prefix="/api/auth",
+    tags=["Auth"],
+)
+
+SUBSTANCES: Final[APIRouter] = APIRouter(
+    dependencies=[Depends(verify_jwt)],
+    prefix="/api/substances",
+    tags=["Substances"],
+)
+
+USER: Final[APIRouter] = APIRouter(
+    dependencies=[Depends(verify_jwt)],
+    prefix="/api/user",
+    tags=["User"],
+)
+
+DBSession = Annotated[AsyncSession, Depends(get_db)]
+
+# region Auth
 
 
-@API.post(
-    path="/auth/register",
+@AUTH.post(
+    path="/register",
     response_model=JWTResponse,
     status_code=status.HTTP_201_CREATED,
 )
 async def register_user(
     data: RegisterData,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: DBSession,
 ) -> JWTResponse:
     """Register user"""
     email: Final[str] = lower_strip(data.email)
@@ -231,13 +248,13 @@ async def register_user(
     return JWTResponse(access_token=create_jwt(u.user_id))
 
 
-@API.post(
-    path="/auth/login",
+@AUTH.post(
+    path="/login",
     response_model=JWTResponse,
 )
 async def login_user(
     data: LoginData,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: DBSession,
 ) -> JWTResponse:
     """Log in user"""
     email: Final[str] = lower_strip(data.email)
@@ -280,8 +297,8 @@ async def login_user(
     return JWTResponse(access_token=create_jwt(user.user_id))
 
 
-@API.post(
-    path="/auth/forgot",
+@AUTH.post(
+    path="/forgot",
     response_class=Response,
     response_model=None,
     status_code=status.HTTP_202_ACCEPTED,
@@ -289,7 +306,7 @@ async def login_user(
 async def forgot(
     data: ForgotPasswordData,
     background_tasks: BackgroundTasks,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: DBSession,
 ) -> None:
     """Generate and send OTP"""
     email: Final[str] = lower_strip(data.email)
@@ -340,15 +357,15 @@ async def forgot(
 _INVALID: Final[str] = "Invalid or expired code"
 
 
-@API.post(
-    path="/auth/reset",
+@AUTH.post(
+    path="/reset",
     response_class=Response,
     response_model=None,
     status_code=status.HTTP_204_NO_CONTENT,
 )
 async def reset(
     data: ResetPasswordData,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: DBSession,
 ) -> None:
     """Reset OTP"""
     email: Final[str] = lower_strip(data.email)
@@ -432,63 +449,81 @@ async def reset(
         log("Password reset completed", f"{user.name} ({user.email})")
 
 
+# endregion
+
+# region User
+
+
 def _to_user_dto(user: User) -> UserDTO:
     """Convert User to UserDTO"""
     return UserDTO.model_validate(user)
 
 
-@API.get(
-    path="/user",
+CurrentUser = Annotated[UserDTO, Depends(verify_jwt)]
+
+
+@USER.get(
+    path="",
     response_model=UserDTO,
 )
 async def get_user(
-    user: Annotated[User, Depends(verify_jwt)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    user: CurrentUser,
+    db: DBSession,
 ) -> UserDTO:
     """Get user"""
     now: Final[datetime] = get_datetime_now()
 
-    await db.execute(
-        update(User).where(User.user_id == user.user_id).values(seen_at=now),
-    )
+    try:
+        await db.execute(
+            update(User).where(User.user_id == user.user).values(seen_at=now),
+        )
 
-    await db.commit()
+        await db.commit()
+    except Exception:
+        await db.rollback()
 
-    user.seen_at = now
+        CONSOLE.print_exception()
 
-    return _to_user_dto(user)
+        http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    if (cached_user := update_seen_at(user.user, now)) is not None:
+        return cached_user
+
+    return user.model_copy(update={"seen": now})
 
 
 _SUBSTANCES_CACHE: Final[LRUCache[str, list[SubstanceDTO] | None]] = LRUCache(maxsize=CACHE_SIZE)
 _SUBSTANCES_LOCK: Final[RLock] = RLock()
 
 
-def _evict_substances(user: User) -> None:
+def _evict_substances(user: UserDTO) -> None:
     """Evict user's substances from cache"""
     with _SUBSTANCES_LOCK:
-        _SUBSTANCES_CACHE.pop(user.user_id, None)
+        _SUBSTANCES_CACHE.pop(user.user, None)
 
 
-@API.delete(
-    path="/user/evict",
+@USER.delete(
+    path="/evict",
     response_class=Response,
     response_model=None,
 )
 async def evict_user(
-    user: Annotated[User, Depends(verify_jwt)],
+    user: CurrentUser,
 ) -> None:
     """Evict user from cache"""
-    evict_cached_user(user.user_id)
+    evict_cached_user(user.user)
 
     _evict_substances(user)
 
 
-@API.patch(
-    path="/user/update",
+@USER.patch(
+    path="/update",
     response_model=UserDTO,
 )
 async def update_user(
-    data: UpdateUserData, user: Annotated[User, Depends(verify_jwt)], db: Annotated[AsyncSession, Depends(get_db)]
+    data: UpdateUserData,
+    user: CurrentUser,
+    db: DBSession,
 ) -> UserDTO:
     """Update user"""
     updates = data.model_dump(exclude_unset=True)
@@ -503,7 +538,7 @@ async def update_user(
             msg=msg,
         )
 
-    user_id: Final[str] = user.user_id
+    user_id: Final[str] = user.user
 
     try:
         u: Final[User | None] = await db.scalar(
@@ -542,6 +577,11 @@ async def update_user(
     return _to_user_dto(u)
 
 
+# endregion
+
+# region Substances
+
+
 def _to_substance_dto(substance: Substance) -> SubstanceDTO:
     """Convert Substance to SubstanceDTO"""
     return SubstanceDTO.model_validate(substance)
@@ -550,16 +590,16 @@ def _to_substance_dto(substance: Substance) -> SubstanceDTO:
 _PLURALIZER: Final[Pluralizer] = Pluralizer()
 
 
-@API.get(
-    path="/substances",
+@SUBSTANCES.get(
+    path="",
     response_model=list[SubstanceDTO] | None,
 )
 async def get_substances(
-    user: Annotated[User, Depends(verify_jwt)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    user: CurrentUser,
+    db: DBSession,
 ) -> list[SubstanceDTO] | None:
     """Get all substances"""
-    user_id: Final[str] = user.user_id
+    user_id: Final[str] = user.user
 
     with _SUBSTANCES_LOCK:
         if user_id in _SUBSTANCES_CACHE:
@@ -602,18 +642,18 @@ async def get_substances(
     return dtos
 
 
-@API.post(
-    path="/substances/add",
+@SUBSTANCES.post(
+    path="/add",
     response_model=SubstanceDTO,
     status_code=status.HTTP_201_CREATED,
 )
 async def add_substance(
     substance: SubstanceDTO,
-    user: Annotated[User, Depends(verify_jwt)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    user: CurrentUser,
+    db: DBSession,
 ) -> SubstanceDTO:
     """Add substance"""
-    user_id: Final[str] = user.user_id
+    user_id: Final[str] = user.user
 
     user_name: Final[str] = user.name
 
@@ -656,15 +696,18 @@ async def add_substance(
     return _to_substance_dto(created)
 
 
-@API.delete(
-    path="/substances/delete/{substance_id}",
+PositiveId = Annotated[int, FastAPIPath(gt=0)]
+
+
+@SUBSTANCES.delete(
+    path="/delete/{substance_id}",
     response_class=Response,
     response_model=None,
 )
 async def delete_substance(
-    substance_id: Annotated[int, FastAPIPath(gt=0)],
-    user: Annotated[User, Depends(verify_jwt)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    substance_id: PositiveId,
+    user: CurrentUser,
+    db: DBSession,
 ) -> None:
     """Delete substance"""
     user_name: Final[str] = user.name
@@ -672,7 +715,7 @@ async def delete_substance(
     substance: Final[Substance | None] = await db.scalar(
         select(Substance).where(
             Substance.id == substance_id,
-            Substance.user_id == user.user_id,
+            Substance.user_id == user.user,
         ),
     )
 
@@ -728,20 +771,20 @@ async def _load_substance_with_streaks(db: AsyncSession, substance_id: int) -> S
     return substance
 
 
-@API.patch(
-    path="/substances/reset/{substance_id}",
+@SUBSTANCES.patch(
+    path="/reset/{substance_id}",
     response_model=SubstanceDTO,
 )
 async def reset_substance(
-    substance_id: Annotated[int, FastAPIPath(gt=0)],
-    user: Annotated[User, Depends(verify_jwt)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    substance_id: PositiveId,
+    user: CurrentUser,
+    db: DBSession,
 ) -> SubstanceDTO:
     """Reset streak"""
     substance_exists: Final[int | None] = await db.scalar(
         select(Substance.id).where(
             Substance.id == substance_id,
-            Substance.user_id == user.user_id,
+            Substance.user_id == user.user,
         ),
     )
 
@@ -799,18 +842,18 @@ async def reset_substance(
     return _to_substance_dto(s)
 
 
-@API.patch(
-    path="/substances/update/{substance_id}",
+@SUBSTANCES.patch(
+    path="/update/{substance_id}",
     response_model=SubstanceDTO,
 )
 async def update_substance(
-    substance_id: Annotated[int, FastAPIPath(gt=0)],
+    substance_id: PositiveId,
     substance: SubstanceDTO,
-    user: Annotated[User, Depends(verify_jwt)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    user: CurrentUser,
+    db: DBSession,
 ) -> SubstanceDTO:
     """Update substance"""
-    user_id: Final[str] = user.user_id
+    user_id: Final[str] = user.user
 
     user_name: Final[str] = user.name
 
@@ -869,21 +912,21 @@ async def update_substance(
     return _to_substance_dto(s)
 
 
-@API.patch(
-    path="/substances/update/{substance_id}/streak",
+@SUBSTANCES.patch(
+    path="/update/{substance_id}/streak",
     response_model=SubstanceDTO,
 )
 async def update_substance_streak(
-    substance_id: Annotated[int, FastAPIPath(gt=0)],
+    substance_id: PositiveId,
     data: UpdateStreakData,
-    user: Annotated[User, Depends(verify_jwt)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    user: CurrentUser,
+    db: DBSession,
 ) -> SubstanceDTO:
     """Update streak date"""
     substance_name: Final[str | None] = await db.scalar(
         select(Substance.name).where(
             Substance.id == substance_id,
-            Substance.user_id == user.user_id,
+            Substance.user_id == user.user,
         ),
     )
 
@@ -969,14 +1012,18 @@ async def update_substance_streak(
     return _to_substance_dto(s)
 
 
-ROUTER.include_router(API)
+# endregion
+
+ROUTER.include_router(AUTH)
+ROUTER.include_router(SUBSTANCES)
+ROUTER.include_router(USER)
 
 
 # * NOTE: uses X-Email header
 async def _bypass_jwt(
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: DBSession,
     x_email: Annotated[str | None, Header()] = None,
-) -> User:
+) -> UserDTO:
     """Bypass JWT"""
     if not x_email:
         http_exception(
@@ -994,7 +1041,7 @@ async def _bypass_jwt(
             msg="DISABLE_AUTH is enabled, no user found",
         )
 
-    return user
+    return _to_user_dto(user)
 
 
 if env.DISABLE_AUTH:

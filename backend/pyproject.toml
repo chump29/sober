@@ -178,7 +178,7 @@ runtime-evaluated-base-classes = ["pydantic.BaseModel"]
 [tool.ruff.lint.isort]
 combine-as-imports = true
 force-single-line = false
-known-first-party = ["api", "auth", "db", "dto", "env", "utils"]
+known-first-party = ["api", "auth", "db", "deps", "dto", "env", "utils"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

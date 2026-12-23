@@ -11,7 +11,7 @@ from rich.console import Console
 from rich.traceback import install as catch_exceptions
 from whenever import OffsetDateTime, ZonedDateTime
 
-from env import env
+from env import MIN_LEN_SECRET, env
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 CACHE_SIZE: Final[int] = 32
 
-LEN_UUID: Final[int] = 32  # * NOTE: no dashes
+LEN_UUID: Final[int] = MIN_LEN_SECRET  # * NOTE: no dashes
 
 MAX_LEN_EMAIL: Final[int] = 254
 

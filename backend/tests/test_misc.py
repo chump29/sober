@@ -16,7 +16,7 @@ from whenever import Instant
 import api
 import db
 from api import ROUTER, _bypass_jwt, _lifespan, get_version
-from db import OTP, Streak, Substance, User, _sqlite_pragmas, get_db
+from db import OTP, Streak, Substance, User, _sqlite_begin, _sqlite_pragmas, get_db
 from dto import (
     ForgotPasswordData,
     JWTResponse,
@@ -102,7 +102,7 @@ def test_stringify_dtos_and_models() -> None:
     earlier_dt = Instant.now().subtract(hours=10).to_stdlib()
 
     with pytest.raises(ValidationError):
-        StreakDTO(startDate=future_dt)
+        UpdateStreakData(startDate=future_dt)
 
     with pytest.raises(ValidationError):
         StreakDTO(startDate=past_dt, endDate=earlier_dt)
@@ -136,9 +136,13 @@ async def test_get_favicon(client: AsyncClient) -> None:
 async def test_lifespan_and_db_session(tmp_path: Path) -> None:
     """Verify FastAPI lifespan creates SQLite DB, applies pragmas, yields get_db, and checkpoints on shutdown"""
     test_db_path = tmp_path / "lifespan_test.db"
-    test_engine = create_async_engine(f"sqlite+aiosqlite:///{test_db_path}")
+    test_engine = create_async_engine(
+        f"sqlite+aiosqlite:///{test_db_path}",
+        connect_args={"isolation_level": None, "timeout": 5.0},
+    )
 
     event.listen(test_engine.sync_engine, "connect", _sqlite_pragmas)
+    event.listen(test_engine.sync_engine, "begin", _sqlite_begin)
 
     test_session_maker = db.async_sessionmaker(
         bind=test_engine,
@@ -181,4 +185,4 @@ async def test_bypass_jwt_dependency(db_session: AsyncSession) -> None:
     await db_session.commit()
 
     resolved = await _bypass_jwt(db=db_session, x_email=f"  {email.upper()}  ")
-    assert resolved.user_id == user.user_id
+    assert resolved.user == user.user_id

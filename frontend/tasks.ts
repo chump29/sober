@@ -94,9 +94,10 @@ const docs = defineCommand({
 
     console.info("📦 Packages:\n")
 
-    const max = Math.max(...packages.map((p: Package): number => p.name.length))
+    const maxLen = Math.max(...packages.map((p: Package): number => p.name.length))
+    const padding = 2
     for (const p of packages) {
-      console.info(` • ${white(p.name.padEnd(max + 2))}${cyan(p.version)}`)
+      console.info(` • ${white(p.name.padEnd(maxLen + padding))}${cyan(p.version)}`)
     }
 
     if (hasSkipTests) {

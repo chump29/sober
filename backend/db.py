@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
     from pathlib import Path
 
-    from sqlalchemy.engine import Dialect
+    from sqlalchemy.engine import Connection, Dialect
     from sqlalchemy.engine.interfaces import DBAPIConnection
     from sqlalchemy.pool import ConnectionPoolEntry
 
@@ -48,7 +48,10 @@ DATABASE_URL: Final[str] = f"sqlite+aiosqlite:///{DB_PATH}"
 
 ENGINE: Final[AsyncEngine] = create_async_engine(
     DATABASE_URL,
-    connect_args={"timeout": 3.0},
+    connect_args={
+        "isolation_level": None,
+        "timeout": 5.0,
+    },
 )
 
 ASYNC_SESSION_LOCAL: Final[async_sessionmaker[AsyncSession]] = async_sessionmaker(
@@ -64,11 +67,17 @@ def _sqlite_pragmas(dbapi_connection: DBAPIConnection, connection_record: Connec
     del connection_record
 
     cursor = dbapi_connection.cursor()
-    cursor.execute("PRAGMA busy_timeout = 3000")
+    cursor.execute("PRAGMA busy_timeout = 5000")
     cursor.execute("PRAGMA foreign_keys = ON")
     cursor.execute("PRAGMA journal_mode = WAL")
     cursor.execute("PRAGMA synchronous = NORMAL")
     cursor.close()
+
+
+@event.listens_for(ENGINE.sync_engine, "begin")
+def _sqlite_begin(conn: Connection) -> None:
+    """Use BEGIN IMMEDIATE"""
+    conn.exec_driver_sql("BEGIN IMMEDIATE")
 
 
 async def get_db() -> AsyncGenerator[AsyncSession]:
@@ -376,6 +385,11 @@ class Streak(_TimestampDBModel):
             "substance_id",
             sqlite_where=text("end_date IS NULL"),
             unique=True,
+        ),
+        Index(
+            "streak_substance_id_end_date",
+            "substance_id",
+            "end_date",
         ),
     )
 

@@ -23,10 +23,13 @@ from sqlalchemy import select
 from whenever import Instant
 
 from db import User, get_db
+from dto import UserDTO
 from env import env
 from utils import CACHE_SIZE, CONSOLE, OTP_LEN, http_exception, log, shorten
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from sqlalchemy.ext.asyncio import AsyncSession
 
 # region Constants
@@ -50,11 +53,11 @@ OTP_TTL: Final[int] = 10
 # region Caching
 
 
-_USER_CACHE: Final[LRUCache[str, User]] = LRUCache(maxsize=CACHE_SIZE)
+_USER_CACHE: Final[LRUCache[str, UserDTO]] = LRUCache(maxsize=CACHE_SIZE)
 _USER_LOCK: Final[RLock] = RLock()
 
 
-async def _get_cached_user(db: AsyncSession, user_id: str) -> User | None:
+async def _get_cached_user(db: AsyncSession, user_id: str) -> UserDTO | None:
     """Get user"""
     with _USER_LOCK:
         if user_id in _USER_CACHE:
@@ -65,12 +68,27 @@ async def _get_cached_user(db: AsyncSession, user_id: str) -> User | None:
     )
 
     if user is not None:
-        db.expunge(user)
+        dto: Final[UserDTO] = UserDTO.model_validate(user)
 
         with _USER_LOCK:
-            _USER_CACHE[user_id] = user
+            _USER_CACHE[user_id] = dto
 
-    return user
+        return dto
+
+    return None
+
+
+def update_seen_at(user_id: str, seen_at: datetime) -> UserDTO | None:
+    """Update seen_at"""
+    with _USER_LOCK:
+        if (cached_user := _USER_CACHE.get(user_id)) is not None:
+            dto: Final[UserDTO] = cached_user.model_copy(update={"seen": seen_at})
+
+            _USER_CACHE[user_id] = dto
+
+            return dto
+
+    return None
 
 
 def evict_cached_user(user_id: str) -> None:
@@ -119,7 +137,7 @@ def create_jwt(user_id: str) -> str:
 async def verify_jwt(
     token: Annotated[HTTPAuthorizationCredentials, Depends(_BEARER)],
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> User:
+) -> UserDTO:
     """Verify JWT"""
     try:
         payload: Final[dict[str, object]] = decode(
@@ -161,7 +179,7 @@ async def verify_jwt(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    user: Final[User | None] = await _get_cached_user(db, sub)
+    user: Final[UserDTO | None] = await _get_cached_user(db, sub)
 
     if user is None:
         msg = "User not found"

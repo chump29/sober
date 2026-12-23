@@ -70,7 +70,11 @@ const isDefined = <T>(obj: T): obj is NonNullable<T> => {
   return true
 }
 
+/** Get UUID without hyphens */
 const getRandomSeed = (): string => crypto.randomUUID().replaceAll("-", "")
+
+/** Clamp to non-negative value */
+const nonNegative = (n: number): number => Math.max(0, n)
 
 export {
   currencyFormatter,
@@ -79,6 +83,7 @@ export {
   getRandomElement,
   getRandomSeed,
   isDefined,
+  nonNegative,
   round,
   roundDown
 }

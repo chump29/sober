@@ -9,10 +9,6 @@ pre-commit:
     - name: cSpell
       run: bun ./frontend/node_modules/.bin/cspell --dot --no-must-find-files {staged_files}
 
-    - name: CSS/HTML/JSON/MD/TS/TSX/YAML
-      glob: "**/*.{css,html,json,md,ts,tsx,yaml}"
-      run: ./frontend/node_modules/.bin/biome ci --no-errors-on-unmatched --error-on-warnings {staged_files}
-
     - name: frontend
       root: frontend/
       group:
@@ -25,6 +21,10 @@ pre-commit:
           - name: TS
             glob: "**/*.{ts,tsx}"
             run: bun check
+
+          - name: Lint
+            glob: "**/*.{css,html,json,md,ts,tsx,yaml}"
+            run: bun lint:ci {staged_files}
 
           - name: Deps
             glob: "**/package.json"

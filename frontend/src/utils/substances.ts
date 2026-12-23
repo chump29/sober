@@ -1,5 +1,6 @@
 import { type Dayjs, default as dayjs } from "dayjs"
 
+import { nonNegative } from "./helpers.ts"
 import { type Streak, type Substance } from "./schemas.ts"
 
 const getActiveStreak = (substance: Substance): Streak =>
@@ -19,7 +20,7 @@ const getStartDate = (substance: Substance): string => getActiveStreak(substance
  * @returns Longest streak
  */
 const getLongestStreak = (substance: Substance, now: Dayjs = dayjs()): Streak => {
-  const getDuration = (streak: Streak): number => Math.max(0, dayjs(streak.endDate ?? now).diff(streak.startDate))
+  const getDuration = (streak: Streak): number => nonNegative(dayjs(streak.endDate ?? now).diff(streak.startDate))
 
   return substance.streaks.reduce(
     (longest: Streak, current: Streak): Streak => (getDuration(current) > getDuration(longest) ? current : longest)

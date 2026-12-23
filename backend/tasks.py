@@ -396,8 +396,9 @@ def _docs(
     packages: list[_PackageBox] = _get_packages()
 
     max_len: Final[int] = max(len(p.name) for p in packages)
+    padding: Final[int] = 2
     for p in packages:
-        _CONSOLE.print(f" [white]• {p.name.ljust(max_len + 2)}[/][cyan]{p.version}[/]")
+        _CONSOLE.print(f" [white]• {p.name.ljust(max_len + padding)}[/][cyan]{p.version}[/]")
 
     if skip_tests:
         _CONSOLE.print("\n⏭️  [yellow]Skipping tests[/]")
@@ -499,7 +500,6 @@ user-->update_user
 |  📄 UI  |  🌐 URL  |
 | :-----: | :------: |
 | Swagger | `/docs`  |
-|  ReDoc  | `/redoc` |
 """
 
     Path("README.md").write_text(md)
