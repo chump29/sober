@@ -1,7 +1,5 @@
 #!.venv/bin/python
 
-# cSpell: ignore exitfirst
-
 """Tasks"""
 
 from enum import UNIQUE, StrEnum, verify
@@ -495,14 +493,16 @@ user-->update_user
 
 ---
 
-### API Documentation
+### API Documentation<sup>1</sup>
 
 |  📄 UI  |  🌐 URL  |
 | :-----: | :------: |
 | Swagger | `/docs`  |
+
+###### <sup>1</sup> Only available when `PRODUCTION=false`
 """
 
-    Path("README.md").write_text(md)
+    Path("README.md").write_text(f"{md}\n")
 
     _CONSOLE.print("✔️  [bold green]Done![/]")
 

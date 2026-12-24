@@ -42,6 +42,7 @@ class EnvBox(Box):
     DB_PATH: Path
     DEBUG: bool
     DISABLE_AUTH: bool
+    IPS: list[str]
     JWT_KEY: str
     MAIL_FROM: str
     MAIL_NAME: str
@@ -49,7 +50,7 @@ class EnvBox(Box):
     MAILJET_PUBLIC: str
     NAME: str
     OTP_KEY: str
-    IPS: list[str]
+    PRODUCTION: bool
     VERSION: str
 
 
@@ -71,6 +72,7 @@ env: Final[EnvBox] = EnvBox(
             "DB_PATH": path_(default=Path("./db")),
             "DEBUG": bool_(default=False),
             "DISABLE_AUTH": bool_(default=False),
+            "IPS": list_(default=[]),
             "JWT_KEY": str_(validate=_is_valid_secret),
             "MAIL_FROM": str_(default="admin@postfmly.com", validate=_is_non_empty),
             "MAIL_NAME": str_(default="Sober Tracker"),
@@ -78,7 +80,7 @@ env: Final[EnvBox] = EnvBox(
             "MAILJET_PUBLIC": str_(validate=_is_non_empty),
             "NAME": str_(default=_pyproject.project.name, validate=_is_non_empty),
             "OTP_KEY": str_(validate=_is_valid_secret),
-            "IPS": list_(default=[]),
+            "PRODUCTION": bool_(default=False),
             "VERSION": str_(default=_pyproject.project.version, validate=_is_non_empty),
         },
     ),

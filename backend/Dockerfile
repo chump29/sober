@@ -39,6 +39,7 @@ COPY --from=build /backend/*.py /backend/pyproject.toml /backend/email.mjml /bac
 COPY --chmod=755 healthcheck.sh /usr/local/bin/healthcheck.sh
 
 ENV PATH="/backend/.venv/bin:$PATH" \
+    PRODUCTION=true \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     TZ=Etc/GMT

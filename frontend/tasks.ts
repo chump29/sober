@@ -16,6 +16,8 @@ const cmdArgs = {
   "skip-tests": { default: false, description: "Skip tests", type: "boolean" }
 } as const
 
+// #region Build
+
 const build = defineCommand({
   args: cmdArgs,
   meta: { description: "Lint, test, and build Docker container", name: "build" },
@@ -46,6 +48,10 @@ const build = defineCommand({
     console.info(bold.green("\n✔️  Done!"))
   }
 })
+
+// #endregion Build
+
+// #region Docs
 
 const RE_SEMVER = /[\^~]?(?<version>\d+\.\d+\.\d+)/v
 
@@ -163,6 +169,10 @@ const docs = defineCommand({
   }
 })
 
+// #endregion Docs
+
+// #region Main
+
 const main = defineCommand({
   meta: { description: "Frontend tasks", name: "tasks" },
   subCommands: { build, docs }
@@ -187,3 +197,5 @@ if (cmd === undefined || (rawArgs.length === 1 && cmd === HELP)) {
 }
 
 runMain(main).catch(error)
+
+// #endregion Main

@@ -164,7 +164,6 @@ select = [
     "T10",
     "T20",
     "TC",
-    "TD",
     "TID",
     "TRY",
     "UP",

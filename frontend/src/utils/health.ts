@@ -1,4 +1,4 @@
-// cSpell: ignore mehta,niaaa,nida,samhsa,neuroadaptation,neurochemical,hyperexcitability,gaba
+// cSpell: ignore mehta,niaaa,nida,neuroadaptation,neurochemical,hyperexcitability
 
 import { type Optional, type Prettify } from "@postfmly/types"
 

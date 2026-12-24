@@ -13,7 +13,7 @@
 ![SWR](https://img.shields.io/badge/SWR-2.5.1-informational?style=plastic&logo=swr) &nbsp;
 ![Testing Library](https://img.shields.io/badge/Testing%20Library-16.3.3-informational?style=plastic&logo=testinglibrary) &nbsp;
 ![Valibot](https://img.shields.io/badge/Valibot-1.6.0-informational?style=plastic&logo=) &nbsp;
-![Vite](https://img.shields.io/badge/Vite-8.4.5-informational?style=plastic&logo=vite) &nbsp;
+![Vite](https://img.shields.io/badge/Vite-8.4.6-informational?style=plastic&logo=vite) &nbsp;
 ![Zustand](https://img.shields.io/badge/Zustand-5.1.1-informational?style=plastic&logo=)
 
 ![Coverage](https://img.shields.io/badge/Coverage-99.55%25-success?style=plastic&logo=v8)

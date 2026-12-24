@@ -1,5 +1,3 @@
-// cSpell: ignore samhsa
-
 import { describe, expect, mock, test } from "bun:test"
 
 import { MantineProvider } from "@mantine/core"

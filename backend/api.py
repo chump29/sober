@@ -1,7 +1,5 @@
 #!.venv/bin/python
 
-# cSpell: ignore coep,embedder
-
 """API Service"""
 
 from contextlib import asynccontextmanager
@@ -92,9 +90,9 @@ async def _lifespan(_: FastAPI) -> AsyncGenerator[None]:
 
 
 ROUTER: Final[FastAPI] = FastAPI(
-    docs_url="/docs",
+    docs_url=None if env.PRODUCTION else "/docs",
     lifespan=_lifespan,
-    openapi_url="/openapi.json",
+    openapi_url=None if env.PRODUCTION else "/openapi.json",
     redoc_url=None,
 )
 

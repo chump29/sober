@@ -1,5 +1,3 @@
-// cSpell: ignore gaba
-
 // biome-ignore-all lint/style/useComponentExportOnlyModules: mocks
 
 import { beforeEach, describe, expect, mock, test } from "bun:test"

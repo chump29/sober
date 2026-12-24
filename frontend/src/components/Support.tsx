@@ -1,5 +1,3 @@
-// cSpell: ignore samhsa
-
 import { type JSX } from "react"
 
 import { IconLifebuoy, IconMessage, IconPhone, IconX } from "@tabler/icons-react"

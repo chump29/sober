@@ -58,8 +58,11 @@ user-->update_user
 
 ---
 
-### API Documentation
+### API Documentation<sup>1</sup>
 
 |  📄 UI  |  🌐 URL  |
 | :-----: | :------: |
 | Swagger | `/docs`  |
+
+###### <sup>1</sup> Only available when `PRODUCTION=false`
+
