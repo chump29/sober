@@ -98,12 +98,10 @@ jobs:
         uses: actions/cache@v6
         with:
           key: uv-${{ github.event.repository.name }}-${{ hashFiles('backend/uv.lock') }}
-          path: |
-            ${{ env.UV_CACHE_DIR }}
-            backend/.venv
+          path: ${{ env.UV_CACHE_DIR }}
 
       - name: Install dependencies
-        run: uv sync --frozen --extra dev
+        run: uv sync --frozen
 
       - name: Get pre-commit cache
         uses: actions/cache@v6
