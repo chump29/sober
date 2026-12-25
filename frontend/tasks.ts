@@ -81,11 +81,11 @@ const docs = defineCommand({
     const packages: Readonly<Package[]> = [
       { name: "Bun", slug: "bun", version: (await $`bun -v`.text()).trim() },
       { name: "DiceBear", slug: "dicebear", version: getVersion("@dicebear/core") },
-      { name: "Envalid", version: getVersion("envalid") },
       { name: "Faker", slug: "faker", version: getVersion("@faker-js/faker") },
       { name: "Mantine", slug: "mantine", version: getVersion("@mantine/core") },
       { name: "React", slug: "react", version: getVersion("react") },
       { name: "SWR", slug: "swr", version: getVersion("swr") },
+      { name: "Tabler Icons", version: getVersion("@tabler/icons-react") },
       { name: "Testing Library", slug: "testinglibrary", version: getVersion("@testing-library/react") },
       { name: "Valibot", version: getVersion("valibot") },
       { name: "Vite", slug: "vite", version: getVersion("vite") },

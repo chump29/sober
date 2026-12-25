@@ -1,7 +1,6 @@
-import { beforeEach, describe, expect, test } from "bun:test"
+import { beforeEach, describe, expect, mock, test } from "bun:test"
 
 import { fakerEN_US as fake } from "@faker-js/faker"
-import { default as fetchMock } from "jest-fetch-mock"
 import { match } from "ts-pattern"
 import { strictObject, string } from "valibot"
 
@@ -20,15 +19,20 @@ let mode: ResponseMode = "empty"
 
 let jsonMessage = fake.lorem.word()
 
-const fetch = fetchMock.enableMocks().mockResponse(
-  (): Response =>
-    match<ResponseMode, Response>(mode)
-      .with("empty", () => new Response(" "))
-      .with("error", () => new Response(null, { status: HttpStatus.IM_A_TEAPOT, statusText: fake.lorem.word() }))
-      .with("json", () => Response.json({ message: jsonMessage }))
-      .with("ok", () => new Response(null, { status: HttpStatus.OK }))
-      .exhaustive()
-)
+const fetchMock = mock(async (): Promise<Response> => {
+  await Promise.resolve()
+
+  return match<ResponseMode, Response>(mode)
+    .with("empty", () => new Response(" "))
+    .with("error", () => new Response(null, { status: HttpStatus.IM_A_TEAPOT, statusText: fake.lorem.word() }))
+    .with("json", () => Response.json({ message: jsonMessage }))
+    .with("ok", () => new Response(null, { status: HttpStatus.OK }))
+    .exhaustive()
+})
+
+globalThis.fetch = Object.assign(fetchMock, {
+  preconnect: fetch.preconnect
+})
 
 beforeEach((): void => {
   mode = "empty"

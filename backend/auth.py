@@ -25,7 +25,7 @@ from whenever import Instant
 from db import User, get_db
 from dto import UserDTO
 from env import env
-from utils import CACHE_SIZE, CONSOLE, OTP_LEN, http_exception, log, shorten
+from utils import AUTH_SCHEME, CACHE_SIZE, CONSOLE, OTP_LEN, http_exception, log, shorten
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -163,7 +163,7 @@ async def verify_jwt(
         http_exception(
             code=status.HTTP_401_UNAUTHORIZED,
             msg=str(e),
-            headers={"WWW-Authenticate": "Bearer"},
+            headers={"WWW-Authenticate": AUTH_SCHEME},
         )
 
     sub = payload.get("sub")
@@ -176,7 +176,7 @@ async def verify_jwt(
         http_exception(
             code=status.HTTP_401_UNAUTHORIZED,
             msg=msg,
-            headers={"WWW-Authenticate": "Bearer"},
+            headers={"WWW-Authenticate": AUTH_SCHEME},
         )
 
     user = await _get_cached_user(db, sub)

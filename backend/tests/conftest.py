@@ -15,7 +15,7 @@ from auth import _USER_CACHE, _USER_LOCK, verify_jwt
 from db import _DBModel, _sqlite_begin, get_db
 from dto import SubstanceDTO
 from tests.fake import fake
-from utils import CostType, StatsType
+from utils import AUTH_SCHEME, CostType, StatsType
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Generator
@@ -49,7 +49,7 @@ def make_substance_dto() -> SubstanceDTO:
 
 def auth_headers(token: str) -> dict[str, str]:
     """Return Bearer authorization headers"""
-    return {"Authorization": f"Bearer {token}"}
+    return {"Authorization": f"{AUTH_SCHEME} {token}"}
 
 
 @pytest.fixture(autouse=True)

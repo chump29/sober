@@ -16,7 +16,7 @@ from db import OTP, User
 from dto import UserDTO
 from tests.conftest import auth_headers
 from tests.fake import fake
-from utils import AvatarType, lower_strip
+from utils import AUTH_SCHEME, AvatarType, lower_strip
 
 if TYPE_CHECKING:
     from email.message import EmailMessage
@@ -25,7 +25,6 @@ if TYPE_CHECKING:
     from httpx import AsyncClient
     from sqlalchemy.ext.asyncio import AsyncSession
 
-_BEARER: Final = "Bearer"
 _DUMMY_OTP: Final = "000000"
 _ALT_OTP: Final = "999999"
 
@@ -58,7 +57,7 @@ async def test_reject_invalid_jwt_requests(client: AsyncClient) -> None:
     """Verify /api/user rejects missing, malformed, empty-sub, and unknown-user tokens"""
     assert (await client.get("/api/user")).status_code == status.HTTP_401_UNAUTHORIZED
 
-    bad_auth = {"Authorization": f"{_BEARER} invalid.token.here"}
+    bad_auth = {"Authorization": f"{AUTH_SCHEME} invalid.token.here"}
     assert (await client.get("/api/user", headers=bad_auth)).status_code == status.HTTP_401_UNAUTHORIZED
 
     empty_sub_headers = auth_headers(create_jwt("   "))
@@ -78,7 +77,7 @@ async def test_register_and_login(client: AsyncClient) -> None:
     assert reg.status_code == status.HTTP_201_CREATED
     reg_body = reg.json()
     assert reg_body["access_token"]
-    assert reg_body["token_type"] == _BEARER
+    assert reg_body["token_type"] == AUTH_SCHEME
 
     dup = await client.post("/api/auth/register", json={"email": email, "name": name, "password": password})
     assert dup.status_code == status.HTTP_409_CONFLICT

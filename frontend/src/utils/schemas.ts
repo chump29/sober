@@ -2,12 +2,12 @@ import { type Nullable } from "@postfmly/types"
 
 import { default as dayjs } from "dayjs"
 import {
-  boolean,
   type CheckIssue,
   check,
   digits,
   email,
   enum_,
+  fallback,
   type GenericSchema,
   gtValue,
   guard,
@@ -25,20 +25,33 @@ import {
   number,
   optional,
   parse,
+  parseBoolean,
   pipe,
   regex,
   strictObject,
   string,
+  toNumber,
   transform,
   trim,
   tuple,
   tupleWithRest,
-  union
+  union,
+  unknown,
+  url,
+  words
 } from "valibot"
 
 import { Endpoint, HttpMethod, RE_PLACEHOLDER } from "../constants/endpoints.ts"
 import { StatsType } from "../constants/metrics.ts"
-import { MAX_LEN_EMAIL, MAX_LEN_STR, MAX_TIMEOUT, MIN_LEN_STR, ONE_SECOND_IN_MS, OTP_LEN } from "../constants/shared.ts"
+import {
+  AUTH_SCHEME,
+  MAX_LEN_EMAIL,
+  MAX_LEN_STR,
+  MAX_TIMEOUT,
+  MIN_LEN_STR,
+  ONE_SECOND_IN_MS,
+  OTP_LEN
+} from "../constants/shared.ts"
 import { CostType } from "../constants/substances.ts"
 import { AvatarType } from "../constants/ui.ts"
 import { type ApiEndpoint } from "../types/endpoints.ts"
@@ -53,9 +66,10 @@ const StringSchema = pipe(string(), trim(), nonEmpty())
 
 /**
  * Validate boolean
- * @remarks Valid boolean {@link https://developer.mozilla.org/en-US/docs/Glossary/Truthy value}
+ * @remarks Valid boolean {@link https://valibot.dev/api/parseBoolean/ value}
+ * @returns Boolean conversion, or false
  */
-const BooleanSchema = boolean()
+const BooleanSchema = fallback(pipe(unknown(), parseBoolean()), false)
 
 /**
  * Validate datetime
@@ -72,11 +86,18 @@ const DateTimeSchema = pipe(
   transform((d: string): string => dayjs(d).utc().format())
 )
 
+const StringToNumberSchema = pipe(StringSchema, toNumber())
+
 /**
  * Validate API timeout
  * @remarks Integer, min value = {@link ONE_SECOND_IN_MS}, max value = {@link MAX_TIMEOUT}, in ms
  */
-const TimeoutSchema = pipe(number(), integer(), minValue(ONE_SECOND_IN_MS), maxValue(MAX_TIMEOUT))
+const TimeoutSchema = pipe(
+  union([number(), StringToNumberSchema]),
+  integer(),
+  minValue(ONE_SECOND_IN_MS),
+  maxValue(MAX_TIMEOUT)
+)
 
 type TimeoutSchema = typeof TimeoutSchema
 
@@ -92,15 +113,11 @@ const CostSchema = pipe(number(), minValue(0))
  */
 const NameSchema = pipe(StringSchema, maxLength(MAX_LEN_STR))
 
-type NameSchema = typeof NameSchema
-
 /**
  * Validate password
  * @remarks Non-empty string, min length = {@link MIN_LEN_STR}, max length = {@link MAX_LEN_STR}
  */
 const PassSchema = pipe(StringSchema, minLength(MIN_LEN_STR), maxLength(MAX_LEN_STR))
-
-type PassSchema = typeof PassSchema
 
 /**
  * Validate email
@@ -229,7 +246,7 @@ type User = InferOutput<typeof UserSchema>
 /** Validate a JWT object */
 const JWTSchema = strictObject({
   access_token: StringSchema,
-  token_type: optional(literal("Bearer"))
+  token_type: optional(literal(AUTH_SCHEME))
 })
 
 /** Validate {@link Quote} */
@@ -320,6 +337,15 @@ const validate = <S extends GenericSchema>(o: unknown, s: S): Nullable<InferOutp
   }
 }
 
+/**
+ * Validate URL
+ * @remark Non-empty string, valid {@link https://developer.mozilla.org/en-US/docs/Web/API/URL/URL URL}
+ */
+const UrlSchema = pipe(StringSchema, url())
+
+/** Validate title */
+const TitleSchema = pipe(StringSchema, words("en-US", 2))
+
 export {
   AvatarTypeSchema,
   BooleanSchema,
@@ -332,9 +358,7 @@ export {
   type Forgot,
   JWTSchema,
   type Login,
-  NameSchema,
   OTPSchema,
-  PassSchema,
   type Quote,
   QuoteSchema,
   type Register,
@@ -345,9 +369,11 @@ export {
   type Substance,
   SubstanceSchema,
   TimeoutSchema,
+  TitleSchema,
   type UpdateStreak,
   UpdateStreakSchema,
   type UpdateUser,
+  UrlSchema,
   type User,
   UserSchema,
   validate

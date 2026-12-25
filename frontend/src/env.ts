@@ -1,27 +1,34 @@
 import { printVars } from "@postfmly/logger"
 
 import { parse as ms } from "@lukeed/ms"
-import { bool, cleanEnv, makeExactValidator, str, url } from "envalid"
-import { parse } from "valibot"
+import { type InferOutput, literal, object, optional, safeParse, union, ValiError } from "valibot"
 
 import { handleError } from "./utils/errors.ts"
-import { TimeoutSchema } from "./utils/schemas.ts"
+import { BooleanSchema, TimeoutSchema, TitleSchema, UrlSchema } from "./utils/schemas.ts"
 
-const timeoutValidator = makeExactValidator((s: string): number => parse(TimeoutSchema, Number(s)))
+const EmptyOrUrlSchema = union([literal(""), UrlSchema])
 
-const originalEnv = cleanEnv(import.meta.env, {
-  API_TIMEOUT: timeoutValidator({ default: ms("30s") }),
-  TEST_FULL: bool({ default: false }),
-  VITE_API_URL: url({ default: "" }), // * NOTE: set in .env.local
-  VITE_DEBUG: bool({ default: false, testDefault: true }), // * NOTE: set in .env.local
-  VITE_TITLE: str({ default: "Sᴏʙᴇᴙ Tᴙᴀᴄᴋᴇᴙ" }) // * NOTE: used in HTML
+const EnvSchema = object({
+  API_TIMEOUT: optional(TimeoutSchema, ms("30s")),
+  TEST_FULL: optional(BooleanSchema, false),
+  VITE_API_URL: optional(EmptyOrUrlSchema, ""), // * NOTE: set in .env.local
+  VITE_DEBUG: optional(BooleanSchema, false), // * NOTE: set in .env.local
+  VITE_TITLE: TitleSchema // * NOTE: set in .env
 })
 
-type OriginalEnv = typeof originalEnv
+type OriginalEnv = InferOutput<typeof EnvSchema>
 
 type Env = Readonly<{ [K in keyof OriginalEnv as K extends `VITE_${infer Rest}` ? Rest : K]: OriginalEnv[K] }>
 
-const { VITE_API_URL, VITE_DEBUG, VITE_TITLE, ...original }: OriginalEnv = originalEnv
+const result = safeParse(EnvSchema, import.meta.env)
+
+if (!result.success) {
+  handleError(new ValiError(result.issues))
+
+  throw new Error("Could not parse environment variables")
+}
+
+const { VITE_API_URL, VITE_DEBUG, VITE_TITLE, ...original }: OriginalEnv = result.output
 
 const env: Env = Object.freeze({
   ...original,

@@ -49,9 +49,7 @@ import {
   type Forgot,
   JWTSchema,
   type Login,
-  NameSchema,
   OTPSchema,
-  PassSchema,
   type Register,
   type Reset,
   type Substance,
@@ -110,8 +108,7 @@ const AuthModal = ({ fetchSubstances, fetchUser, isOpened, onAuthenticated, onCl
         return "Name cannot start or end with spaces"
       }
 
-      // * NOTE: validate() would log invalid keystrokes to console
-      return safeParse(NameSchema, s).success ? null : "Invalid name"
+      return null
     }
   })
 
@@ -156,8 +153,7 @@ const AuthModal = ({ fetchSubstances, fetchUser, isOpened, onAuthenticated, onCl
         return "Password cannot start or end with spaces"
       }
 
-      // * NOTE: validate() would log invalid keystrokes to console
-      return safeParse(PassSchema, s).success ? null : "Invalid password"
+      return null
     }
   })
 

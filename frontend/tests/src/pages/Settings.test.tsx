@@ -12,7 +12,6 @@ import { fakerEN_US as fake } from "@faker-js/faker"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { type UserEvent, userEvent } from "@testing-library/user-event"
 import { default as dayjs } from "dayjs"
-import { default as fetchMock } from "jest-fetch-mock"
 import { type Cache, SWRConfig, unstable_serialize } from "swr"
 import { match, P } from "ts-pattern"
 
@@ -52,10 +51,19 @@ let userFetchResponse: Nullable<User> = null
 let lastRequest: Nullable<Request> = null
 let user: UserEvent
 
-const fetch = fetchMock.enableMocks().mockResponse((req: Request): Response => {
-  lastRequest = req
+const origin: string = location.origin === "null" ? "http://localhost" : location.origin
+const fetchMock = mock(async (endpoint: string | URL | Request, config?: RequestInit): Promise<Response> => {
+  if (typeof endpoint !== "string") {
+    throw new Error("Expected fetch endpoint to be a string")
+  }
 
-  return match<string, Response>(new URL(req.url).pathname)
+  const url = new URL(endpoint, origin)
+
+  lastRequest = new Request(url, config)
+
+  await Promise.resolve()
+
+  return match<string, Response>(url.pathname)
     .with(P.string.includes(Endpoint.UpdateSubstance), () =>
       fetchResponse === null ? new Response(null, { status: HttpStatus.NOT_FOUND }) : Response.json(fetchResponse)
     )
@@ -67,6 +75,9 @@ const fetch = fetchMock.enableMocks().mockResponse((req: Request): Response => {
     .otherwise((s: string): never => {
       throw new Error(`Invalid API call: ${s}`)
     })
+})
+globalThis.fetch = Object.assign(fetchMock, {
+  preconnect: fetch.preconnect
 })
 
 const renderSettings = (overrides: Partial<SharedProps> = {}): void => {

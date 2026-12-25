@@ -20,6 +20,7 @@ from pydantic import (
 from pydantic.main import BaseModel as DTOModel
 
 from utils import (
+    AUTH_SCHEME,
     LEN_UUID,
     MAX_LEN_STR,
     MIN_LEN_STR,
@@ -108,7 +109,7 @@ class JWTResponse(_BaseValidation):
     """JWT Response"""
 
     access_token: StrictStr = Field(min_length=1)
-    token_type: Literal["Bearer"] = Field(default="Bearer")
+    token_type: Literal["Bearer"] = AUTH_SCHEME
 
     def __str__(self: Self) -> str:
         """Show JWTResponse data as string"""

@@ -48,7 +48,7 @@ from dto import (
     UserDTO,
 )
 from env import env
-from utils import CACHE_SIZE, CONSOLE, get_datetime_now, http_exception, log, lower_strip, shorten
+from utils import AUTH_SCHEME, CACHE_SIZE, CONSOLE, get_datetime_now, http_exception, log, lower_strip, shorten
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -267,7 +267,7 @@ async def login_user(
         http_exception(
             code=status.HTTP_401_UNAUTHORIZED,
             msg=msg,
-            headers={"WWW-Authenticate": "Bearer"},
+            headers={"WWW-Authenticate": AUTH_SCHEME},
         )
 
     if PH.check_needs_rehash(user.password):

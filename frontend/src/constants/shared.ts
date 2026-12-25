@@ -77,7 +77,14 @@ const FACTOR = 100
  */
 const OTP_LEN = 6
 
+/**
+ * HTTP authentication scheme
+ * @see {@link https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Authentication#authentication_schemes Authentication Schemes}
+ */
+const AUTH_SCHEME = "Bearer"
+
 export {
+  AUTH_SCHEME,
   DATETIME_FORMAT,
   DATETIME_FORMAT_MILESTONE,
   DATETIME_FORMAT_OUTPUT,

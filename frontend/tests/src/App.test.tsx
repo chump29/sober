@@ -12,11 +12,17 @@ import { fakerEN_US as fake } from "@faker-js/faker"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { type UserEvent, userEvent } from "@testing-library/user-event"
 import { default as dayjs } from "dayjs"
-import { default as fetchMock } from "jest-fetch-mock"
 import { match, P } from "ts-pattern"
 
 import { Endpoint, HttpMethod } from "../../src/constants/endpoints.ts"
-import { DATETIME_FORMAT, MAX_LEN_EMAIL, MAX_LEN_STR, MIN_LEN_STR, OTP_LEN } from "../../src/constants/shared.ts"
+import {
+  AUTH_SCHEME,
+  DATETIME_FORMAT,
+  MAX_LEN_EMAIL,
+  MAX_LEN_STR,
+  MIN_LEN_STR,
+  OTP_LEN
+} from "../../src/constants/shared.ts"
 import { AvatarType, Page } from "../../src/constants/ui.ts"
 import { type UserAvatarProps } from "../../src/types/shared.ts"
 import { type ModalProps } from "../../src/types/ui.ts"
@@ -40,21 +46,30 @@ let token: string
 
 let userProfile: User
 
-const fetch = fetchMock.enableMocks().mockResponse(
-  (req: Request): Response =>
-    match<string, Response>(new URL(req.url).pathname)
-      .with(P.string.endsWith(Endpoint.Version), () => Response.json(version))
-      .with(P.string.endsWith(Endpoint.Login), P.string.endsWith(Endpoint.Register), () =>
-        Response.json({ access_token: token, token_type: "Bearer" })
-      )
-      .with(P.string.endsWith(Endpoint.User), () => Response.json(userProfile))
-      .with(P.string.endsWith(Endpoint.Forgot), P.string.endsWith(Endpoint.Reset), () => new Response())
-      .with(P.string.endsWith(Endpoint.Evict), () => new Response())
-      .with(P.string.endsWith(Endpoint.Substances), () => Response.json(substances))
-      .otherwise((s: string): never => {
-        throw getError(`Invalid API call: ${s}`)
-      })
-)
+const origin: string = location.origin === "null" ? "http://localhost" : location.origin
+const fetchMock = mock(async (endpoint: string | URL | Request): Promise<Response> => {
+  if (typeof endpoint !== "string") {
+    throw getError("Expected fetch endpoint to be a string")
+  }
+
+  await Promise.resolve()
+
+  return match<string, Response>(new URL(endpoint, origin).pathname)
+    .with(P.string.endsWith(Endpoint.Version), () => Response.json(version))
+    .with(P.string.endsWith(Endpoint.Login), P.string.endsWith(Endpoint.Register), () =>
+      Response.json({ access_token: token, token_type: AUTH_SCHEME })
+    )
+    .with(P.string.endsWith(Endpoint.User), () => Response.json(userProfile))
+    .with(P.string.endsWith(Endpoint.Forgot), P.string.endsWith(Endpoint.Reset), () => new Response())
+    .with(P.string.endsWith(Endpoint.Evict), () => new Response())
+    .with(P.string.endsWith(Endpoint.Substances), () => Response.json(substances))
+    .otherwise((s: string): never => {
+      throw getError(`Invalid API call: ${s}`)
+    })
+})
+globalThis.fetch = Object.assign(fetchMock, {
+  preconnect: fetch.preconnect
+})
 
 type MockComponent = Record<string, unknown>
 
@@ -955,7 +970,7 @@ describe("App", (): void => {
     const fetchClientMod = await import("../../src/services/fetchClient.ts")
 
     const loginThenNullUserSpy = spyOn(fetchClientMod, "fetchClient")
-      .mockResolvedValueOnce({ access_token: token, token_type: "Bearer" })
+      .mockResolvedValueOnce({ access_token: token, token_type: AUTH_SCHEME })
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce([])
 

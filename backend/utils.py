@@ -19,6 +19,8 @@ if TYPE_CHECKING:
 
 # region Constants
 
+AUTH_SCHEME: Final = "Bearer"
+
 CACHE_SIZE: Final = 32
 
 LEN_UUID: Final = MIN_LEN_SECRET  # * NOTE: no dashes
@@ -60,6 +62,15 @@ def log(msg: str, info: str | None = None) -> None:
 
 
 @verify(CONTINUOUS, UNIQUE)
+class AvatarType(IntEnum):
+    """AvatarType lookup"""
+
+    GLASS = 0
+    LANDSCAPE = auto()
+    WAVES = auto()
+
+
+@verify(CONTINUOUS, UNIQUE)
 class CostType(IntEnum):
     """CostType lookup"""
 
@@ -80,15 +91,6 @@ class StatsType(IntEnum):
     SEDATIVES = auto()
     SMOKING = auto()
     STIMULANTS = auto()
-
-
-@verify(CONTINUOUS, UNIQUE)
-class AvatarType(IntEnum):
-    """AvatarType lookup"""
-
-    GLASS = 0
-    LANDSCAPE = auto()
-    WAVES = auto()
 
 
 # endregion Enums

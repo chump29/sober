@@ -20,7 +20,7 @@ describe("env", (): void => {
   test("DEBUG", (): void => {
     expect(env.DEBUG).toBeBoolean()
 
-    expect(env.DEBUG).toBeTrue()
+    expect(env.DEBUG).toBeFalse()
   })
 
   test("TEST_FULL", (): void => {

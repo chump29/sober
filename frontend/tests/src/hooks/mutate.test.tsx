@@ -1,6 +1,6 @@
 // biome-ignore-all lint/style/useComponentExportOnlyModules: mocks
 
-import { beforeEach, describe, expect, test } from "bun:test"
+import { beforeEach, describe, expect, mock, test } from "bun:test"
 
 import { type JSX, type ReactNode } from "react"
 
@@ -9,7 +9,6 @@ import { type Nullable } from "@postfmly/types"
 import { fakerEN_US as fake } from "@faker-js/faker"
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { default as dayjs } from "dayjs"
-import { default as fetchMock } from "jest-fetch-mock"
 import { type Cache, SWRConfig, default as useSWR } from "swr"
 import { match, P } from "ts-pattern"
 import { array } from "valibot"
@@ -53,10 +52,19 @@ let lastRequest: Nullable<Request> = null
 
 const RE_UPDATE_STREAK = /\/substances\/update\/\d+\/streak$/v
 
-const fetch = fetchMock.enableMocks().mockResponse((req: Request): Response => {
-  lastRequest = req
+const origin: string = location.origin === "null" ? "http://localhost" : location.origin
+const fetchMock = mock(async (endpoint: string | URL | Request, config?: RequestInit): Promise<Response> => {
+  if (typeof endpoint !== "string") {
+    throw new Error("Expected fetch endpoint to be a string")
+  }
 
-  return match<string, Response>(new URL(req.url).pathname)
+  const url = new URL(endpoint, origin)
+
+  lastRequest = new Request(url, config)
+
+  await Promise.resolve()
+
+  return match<string, Response>(url.pathname)
     .with(P.string.endsWith(Endpoint.Substances), () => Response.json(initialSubstances))
     .with(P.string.endsWith(Endpoint.AddSubstance), () =>
       apiResponse === null
@@ -82,6 +90,9 @@ const fetch = fetchMock.enableMocks().mockResponse((req: Request): Response => {
     .otherwise((s: string): never => {
       throw new Error(`Invalid API call: ${s}`)
     })
+})
+globalThis.fetch = Object.assign(fetchMock, {
+  preconnect: fetch.preconnect
 })
 
 const Wrapper = ({ children }: { children: ReactNode }): JSX.Element => (

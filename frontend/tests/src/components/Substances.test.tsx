@@ -7,7 +7,6 @@ import { createTheme, MantineProvider, Modal } from "@mantine/core"
 import { fakerEN_US as fake } from "@faker-js/faker"
 import { fireEvent, type RenderResult, render, screen, waitFor, within } from "@testing-library/react"
 import { type UserEvent, userEvent } from "@testing-library/user-event"
-import { default as fetchMock } from "jest-fetch-mock"
 import { type Cache, SWRConfig } from "swr"
 import { titleCase } from "title-case"
 import { match, P } from "ts-pattern"
@@ -22,17 +21,26 @@ import { getSubstance, HttpStatus, toDisplay } from "../utils/helpers.ts"
 
 let substance = getSubstance()
 
-const fetch = fetchMock.enableMocks().mockResponse(
-  (req: Request): Response =>
-    match<string, Response>(new URL(req.url).pathname)
-      .with(P.string.endsWith(Endpoint.AddSubstance), P.string.includes(Endpoint.UpdateSubstance), () =>
-        Response.json(substance)
-      )
-      .with(P.string.includes(Endpoint.DeleteSubstance), () => new Response(null, { status: HttpStatus.OK }))
-      .otherwise((s: string): never => {
-        throw new Error(`Invalid API call: ${s}`)
-      })
-)
+const origin: string = location.origin === "null" ? "http://localhost" : location.origin
+const fetchMock = mock(async (endpoint: string | URL | Request): Promise<Response> => {
+  if (typeof endpoint !== "string") {
+    throw new Error("Expected fetch endpoint to be a string")
+  }
+
+  await Promise.resolve()
+
+  return match<string, Response>(new URL(endpoint, origin).pathname)
+    .with(P.string.endsWith(Endpoint.AddSubstance), P.string.includes(Endpoint.UpdateSubstance), () =>
+      Response.json(substance)
+    )
+    .with(P.string.includes(Endpoint.DeleteSubstance), () => new Response(null, { status: HttpStatus.OK }))
+    .otherwise((s: string): never => {
+      throw new Error(`Invalid API call: ${s}`)
+    })
+})
+globalThis.fetch = Object.assign(fetchMock, {
+  preconnect: fetch.preconnect
+})
 
 type MockComponent = Record<string, unknown>
 
@@ -398,7 +406,7 @@ describe("Substances", (): void => {
   })
 
   test("shows error notification when remove fails", async (): Promise<void> => {
-    fetch.mockResolvedValueOnce(new Response(null, { status: HttpStatus.NOT_FOUND }))
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: HttpStatus.NOT_FOUND }))
 
     renderSubstances()
 
@@ -419,7 +427,7 @@ describe("Substances", (): void => {
   test("shows error notifications when API requests fail", async (): Promise<void> => {
     renderSubstances()
 
-    fetch.mockResolvedValueOnce(new Response(null, { status: HttpStatus.INTERNAL_SERVER_ERROR }))
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: HttpStatus.INTERNAL_SERVER_ERROR }))
 
     await user.click(screen.getByRole("button", { name: "Add" }))
 
@@ -431,7 +439,7 @@ describe("Substances", (): void => {
 
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }))
 
-    fetch.mockResolvedValueOnce(new Response(null, { status: HttpStatus.INTERNAL_SERVER_ERROR }))
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: HttpStatus.INTERNAL_SERVER_ERROR }))
 
     fireEvent.doubleClick(screen.getByRole("radio", { name: substance1.name }))
 
