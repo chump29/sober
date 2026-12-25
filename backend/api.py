@@ -5,7 +5,7 @@
 from contextlib import asynccontextmanager
 from hmac import compare_digest
 from threading import RLock
-from typing import TYPE_CHECKING, Annotated, Final, NoReturn
+from typing import TYPE_CHECKING, Annotated, Final
 
 from anyio import to_thread
 from argon2.exceptions import VerifyMismatchError
@@ -13,12 +13,9 @@ from cachetools import LRUCache, cached
 from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, Header, Path as FastAPIPath, Response, status
 from guard import SecurityConfig
 from guard.middleware import SecurityMiddleware
-from pluralizer import Pluralizer
-from pydantic import Field, TypeAdapter, ValidationError
 from secure import ContentSecurityPolicy, CrossOriginEmbedderPolicy, Secure
 from secure.middleware import SecureASGIMiddleware
-from semver import Version
-from sqlalchemy import ScalarResult, delete, select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -38,7 +35,7 @@ from auth import (
     update_seen_at,
     verify_jwt,
 )
-from db import DB_PATH, ENGINE, OTP, Streak, Substance, User, create_tables, get_db
+from db import DB_PATH, ENGINE, OTP, Streak, Substance, User, get_db, run_migrations
 from dto import (
     ForgotPasswordData,
     JWTResponse,
@@ -50,12 +47,11 @@ from dto import (
     UpdateUserData,
     UserDTO,
 )
-from env import MAX_PORT, MIN_PORT, env
+from env import env
 from utils import CACHE_SIZE, CONSOLE, get_datetime_now, http_exception, log, lower_strip, shorten
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
-    from datetime import datetime
 
 
 @asynccontextmanager
@@ -64,11 +60,11 @@ async def _lifespan(_: FastAPI) -> AsyncGenerator[None]:
     if env.DEBUG:
         CONSOLE.print("🐞 Debug is [bold green]ON[/]")
 
-    found: Final[bool] = DB_PATH.exists()
+    found = DB_PATH.exists()
 
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
-    await create_tables()
+    await run_migrations()
 
     if env.DEBUG:
         if not found:
@@ -89,7 +85,7 @@ async def _lifespan(_: FastAPI) -> AsyncGenerator[None]:
         CONSOLE.print("🛑 Stopping server")
 
 
-ROUTER: Final[FastAPI] = FastAPI(
+ROUTER: Final = FastAPI(
     docs_url=None if env.PRODUCTION else "/docs",
     lifespan=_lifespan,
     openapi_url=None if env.PRODUCTION else "/openapi.json",
@@ -102,16 +98,21 @@ ROUTER.add_middleware(
         enable_penetration_detection=False,
         enable_redis=False,
         rate_limit=100,
+        security_headers={"enabled": False},  # * NOTE: using secure's headers
+        trusted_proxies=("127.0.0.1", "172.16.0.0/12"),
         whitelist=tuple(env.IPS) if env.IPS else None,
     ),
 )
+
 ROUTER.add_middleware(
     SecureASGIMiddleware,
     secure=Secure(
         coep=CrossOriginEmbedderPolicy().unsafe_none(),
         corp=None,
         csp=(
-            ContentSecurityPolicy()
+            ContentSecurityPolicy().default_src("'none'").frame_ancestors("'none'")
+            if env.PRODUCTION
+            else ContentSecurityPolicy()
             .default_src("'self'")
             .font_src("'self'", "https://fonts.gstatic.com")
             .script_src("'self'", "https://cdn.jsdelivr.net", "'unsafe-inline'")
@@ -127,56 +128,44 @@ ROUTER.add_middleware(
 
 @ROUTER.get(
     path="/version",
-    response_model=str | None,
+    response_model=str,
 )
 @cached(
     cache=LRUCache(maxsize=1),
     info=True,
     lock=RLock(),
 )
-def get_version() -> str | None:
+def get_version() -> str:
     """Get version"""
-
-    def _invalid_version(version: str) -> NoReturn:
-        """Invalid version"""
-        msg: Final[str] = f"Invalid version: {version}"
-
-        raise ValueError(msg)
-
-    try:
-        if not Version.is_valid(env.VERSION):
-            _invalid_version(env.VERSION)
-
-        if env.DEBUG:
-            log("Got version", env.VERSION)
-    except Exception:
-        CONSOLE.print_exception()
-
-        http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
+    if env.DEBUG:
+        log("Got version", env.VERSION)
 
     return env.VERSION
 
 
-# endregion
+# endregion Version
 
-AUTH: Final[APIRouter] = APIRouter(
+AUTH: Final = APIRouter(
     prefix="/api/auth",
     tags=["Auth"],
 )
 
-SUBSTANCES: Final[APIRouter] = APIRouter(
+SUBSTANCES: Final = APIRouter(
     dependencies=[Depends(verify_jwt)],
     prefix="/api/substances",
     tags=["Substances"],
 )
 
-USER: Final[APIRouter] = APIRouter(
+USER: Final = APIRouter(
     dependencies=[Depends(verify_jwt)],
     prefix="/api/user",
     tags=["User"],
 )
 
-DBSession = Annotated[AsyncSession, Depends(get_db)]
+type DBSession = Annotated[
+    AsyncSession,
+    Depends(get_db),
+]
 
 # region Auth
 
@@ -191,14 +180,14 @@ async def register_user(
     db: DBSession,
 ) -> JWTResponse:
     """Register user"""
-    email: Final[str] = lower_strip(data.email)
+    email = lower_strip(data.email)
 
-    user_id: Final[int | None] = await db.scalar(
+    user_id = await db.scalar(
         select(User.id).where(User.email == email),
     )
 
     if user_id is not None:
-        msg: str = "Invalid registration"
+        msg = "Invalid registration"
 
         log(msg, str(data))
 
@@ -207,12 +196,12 @@ async def register_user(
             msg=msg,
         )
 
-    password: Final[str] = await to_thread.run_sync(
+    password = await to_thread.run_sync(
         PH.hash,
         data.password.get_secret_value(),
     )
 
-    u: Final[User] = User(
+    u = User(
         email=email,
         name=data.name,
         password=password,
@@ -255,9 +244,9 @@ async def login_user(
     db: DBSession,
 ) -> JWTResponse:
     """Log in user"""
-    email: Final[str] = lower_strip(data.email)
+    email = lower_strip(data.email)
 
-    user: User | None = await db.scalar(
+    user = await db.scalar(
         select(User).where(User.email == email),
     )
 
@@ -271,7 +260,7 @@ async def login_user(
         user = None
 
     if user is None:
-        msg: Final[str] = "Invalid credentials"
+        msg = "Invalid credentials"
 
         log(msg, str(data))
 
@@ -307,9 +296,9 @@ async def forgot(
     db: DBSession,
 ) -> None:
     """Generate and send OTP"""
-    email: Final[str] = lower_strip(data.email)
+    email = lower_strip(data.email)
 
-    user: Final[User | None] = await db.scalar(
+    user = await db.scalar(
         select(User).where(User.email == email),
     )
 
@@ -318,9 +307,9 @@ async def forgot(
 
         return
 
-    code: Final[str] = generate_otp()
-    code_hash: Final[str] = hash_otp(user.user_id, code)
-    expires: Final[datetime] = ZonedDateTime.now("UTC").add(minutes=OTP_TTL).to_stdlib()
+    code = generate_otp()
+    code_hash = hash_otp(user.user_id, code)
+    expires = ZonedDateTime.now("UTC").add(minutes=OTP_TTL).to_stdlib()
 
     try:
         await db.execute(delete(OTP).where(OTP.user_id == user.user_id))
@@ -352,7 +341,7 @@ async def forgot(
         log("Queued OTP", user.email)
 
 
-_INVALID: Final[str] = "Invalid or expired code"
+_INVALID: Final = "Invalid or expired code"
 
 
 @AUTH.post(
@@ -366,9 +355,9 @@ async def reset(
     db: DBSession,
 ) -> None:
     """Reset OTP"""
-    email: Final[str] = lower_strip(data.email)
+    email = lower_strip(data.email)
 
-    user: Final[User | None] = await db.scalar(
+    user = await db.scalar(
         select(User).where(User.email == email),
     )
 
@@ -380,7 +369,7 @@ async def reset(
             msg=_INVALID,
         )
 
-    otp: Final[OTP | None] = await db.scalar(
+    otp = await db.scalar(
         select(OTP).where(OTP.user_id == user.user_id),
     )
 
@@ -404,14 +393,14 @@ async def reset(
             msg=_INVALID,
         )
 
-    user_id: Final[str] = user.user_id
+    user_id = user.user_id
 
-    expected_hash: Final[str] = hash_otp(user_id, data.code)
+    expected_hash = hash_otp(user_id, data.code)
 
     if not compare_digest(otp.hash, expected_hash):
         otp.attempts += 1
 
-        attempts: Final[int] = otp.attempts  # capture
+        attempts = otp.attempts  # capture
 
         if attempts >= OTP_ATTEMPTS:
             await db.delete(otp)
@@ -447,7 +436,7 @@ async def reset(
         log("Password reset completed", f"{user.name} ({user.email})")
 
 
-# endregion
+# endregion Auth
 
 # region User
 
@@ -457,7 +446,10 @@ def _to_user_dto(user: User) -> UserDTO:
     return UserDTO.model_validate(user)
 
 
-CurrentUser = Annotated[UserDTO, Depends(verify_jwt)]
+type CurrentUser = Annotated[
+    UserDTO,
+    Depends(verify_jwt),
+]
 
 
 @USER.get(
@@ -469,7 +461,7 @@ async def get_user(
     db: DBSession,
 ) -> UserDTO:
     """Get user"""
-    now: Final[datetime] = get_datetime_now()
+    now = get_datetime_now()
 
     try:
         await db.execute(
@@ -487,11 +479,12 @@ async def get_user(
     if (cached_user := update_seen_at(user.user, now)) is not None:
         return cached_user
 
-    return user.model_copy(update={"seen": now})
+    # should never happen
+    return user.model_copy(update={"seen": now})  # pragma: no cover
 
 
 _SUBSTANCES_CACHE: Final[LRUCache[str, list[SubstanceDTO] | None]] = LRUCache(maxsize=CACHE_SIZE)
-_SUBSTANCES_LOCK: Final[RLock] = RLock()
+_SUBSTANCES_LOCK: Final = RLock()
 
 
 def _evict_substances(user: UserDTO) -> None:
@@ -527,7 +520,7 @@ async def update_user(
     updates = data.model_dump(exclude_unset=True)
 
     if not updates:
-        msg: str = "Bad request"
+        msg = "Bad request"
 
         log(msg, str(data))
 
@@ -536,10 +529,10 @@ async def update_user(
             msg=msg,
         )
 
-    user_id: Final[str] = user.user
+    user_id = user.user
 
     try:
-        u: Final[User | None] = await db.scalar(
+        u = await db.scalar(
             update(User)
             .where(User.user_id == user_id)
             .values(
@@ -575,7 +568,7 @@ async def update_user(
     return _to_user_dto(u)
 
 
-# endregion
+# endregion User
 
 # region Substances
 
@@ -583,9 +576,6 @@ async def update_user(
 def _to_substance_dto(substance: Substance) -> SubstanceDTO:
     """Convert Substance to SubstanceDTO"""
     return SubstanceDTO.model_validate(substance)
-
-
-_PLURALIZER: Final[Pluralizer] = Pluralizer()
 
 
 @SUBSTANCES.get(
@@ -597,18 +587,18 @@ async def get_substances(
     db: DBSession,
 ) -> list[SubstanceDTO] | None:
     """Get all substances"""
-    user_id: Final[str] = user.user
+    user_id = user.user
 
     with _SUBSTANCES_LOCK:
         if user_id in _SUBSTANCES_CACHE:
             return _SUBSTANCES_CACHE[user_id]
 
     try:
-        result: ScalarResult[Substance] = await db.scalars(
+        result = await db.scalars(
             select(Substance).options(selectinload(Substance.streaks)).where(Substance.user_id == user_id),
         )
 
-        substances: Final[list[Substance]] = list(result.all())
+        substances = list(result.all())
     except Exception:
         CONSOLE.print_exception()
 
@@ -621,18 +611,14 @@ async def get_substances(
         return None
 
     if env.DEBUG:
-        num_substances: Final[str] = _PLURALIZER.pluralize(
-            word="substance",
-            count=count,
-            inclusive=True,
-        )
+        num_substances = f"{count} substance{'' if count == 1 else 's'}"
 
         log("Got", f"{num_substances} [bold green]for[/] {user.name}")
 
     for substance in substances:
         substance.streaks = _sort_streaks(substance.streaks)
 
-    dtos: Final[list[SubstanceDTO]] = [_to_substance_dto(substance) for substance in substances]
+    dtos = [_to_substance_dto(substance) for substance in substances]
 
     with _SUBSTANCES_LOCK:
         _SUBSTANCES_CACHE[user_id] = dtos
@@ -651,16 +637,16 @@ async def add_substance(
     db: DBSession,
 ) -> SubstanceDTO:
     """Add substance"""
-    user_id: Final[str] = user.user
+    user_id = user.user
 
-    user_name: Final[str] = user.name
+    user_name = user.name
 
-    created: Final[Substance] = Substance(
+    created = Substance(
         **substance.model_dump(exclude={"id", "streaks"}),
         user_id=user_id,
     )
 
-    streak: Final[Streak] = Streak()
+    streak = Streak()
 
     created.streaks = [streak]
 
@@ -694,7 +680,10 @@ async def add_substance(
     return _to_substance_dto(created)
 
 
-PositiveId = Annotated[int, FastAPIPath(gt=0)]
+type PositiveId = Annotated[
+    int,
+    FastAPIPath(gt=0),
+]
 
 
 @SUBSTANCES.delete(
@@ -708,9 +697,9 @@ async def delete_substance(
     db: DBSession,
 ) -> None:
     """Delete substance"""
-    user_name: Final[str] = user.name
+    user_name = user.name
 
-    substance: Final[Substance | None] = await db.scalar(
+    substance = await db.scalar(
         select(Substance).where(
             Substance.id == substance_id,
             Substance.user_id == user.user,
@@ -718,7 +707,7 @@ async def delete_substance(
     )
 
     if substance is None:
-        msg: Final[str] = "Substance not found"
+        msg = "Substance not found"
 
         log(msg, f"substance_id={substance_id}, user={user_name}")
 
@@ -727,7 +716,7 @@ async def delete_substance(
             msg=msg,
         )
 
-    substance_name: Final[str] = substance.name  # capture
+    substance_name = substance.name  # capture
 
     try:
         await db.delete(substance)
@@ -756,7 +745,7 @@ def _sort_streaks(streaks: list[Streak]) -> list[Streak]:
 
 async def _load_substance_with_streaks(db: AsyncSession, substance_id: int) -> Substance | None:
     """Get substance with streaks"""
-    substance: Final[Substance | None] = await db.scalar(
+    substance = await db.scalar(
         select(Substance)
         .options(selectinload(Substance.streaks))
         .where(Substance.id == substance_id)
@@ -779,7 +768,7 @@ async def reset_substance(
     db: DBSession,
 ) -> SubstanceDTO:
     """Reset streak"""
-    substance_exists: Final[int | None] = await db.scalar(
+    substance_exists = await db.scalar(
         select(Substance.id).where(
             Substance.id == substance_id,
             Substance.user_id == user.user,
@@ -787,7 +776,7 @@ async def reset_substance(
     )
 
     if substance_exists is None:
-        msg: str = "Substance not found"
+        msg = "Substance not found"
 
         log(msg, f"substance_id={substance_id}, user={user.name}")
 
@@ -796,7 +785,7 @@ async def reset_substance(
             msg=msg,
         )
 
-    now: Final[datetime] = get_datetime_now()
+    now = get_datetime_now()
 
     try:
         await db.execute(
@@ -822,9 +811,9 @@ async def reset_substance(
 
         http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-    s: Final[Substance | None] = await _load_substance_with_streaks(db, substance_id)
+    s = await _load_substance_with_streaks(db, substance_id)
 
-    if s is None:
+    if s is None:  # pragma: no cover
         log(
             "Failed to reload substance after reset",
             f"substance_id={substance_id}, user={user.name}",
@@ -851,12 +840,12 @@ async def update_substance(
     db: DBSession,
 ) -> SubstanceDTO:
     """Update substance"""
-    user_id: Final[str] = user.user
+    user_id = user.user
 
-    user_name: Final[str] = user.name
+    user_name = user.name
 
     try:
-        updated_id: Final[int | None] = await db.scalar(
+        updated_id = await db.scalar(
             update(Substance)
             .where(
                 Substance.id == substance_id,
@@ -872,7 +861,7 @@ async def update_substance(
     except IntegrityError:
         await db.rollback()
 
-        msg: str = "Substance already exists"
+        msg = "Substance already exists"
 
         log(msg, f"substance_id={substance_id}, name={substance.name}")
 
@@ -897,9 +886,14 @@ async def update_substance(
             msg=msg,
         )
 
-    s: Final[Substance | None] = await _load_substance_with_streaks(db, substance_id)
+    s = await _load_substance_with_streaks(db, substance_id)
 
-    if s is None:
+    if s is None:  # pragma: no cover
+        log(
+            "Failed to reload substance after update",
+            f"substance_id={substance_id}, user={user.name}",
+        )
+
         http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     if env.DEBUG:
@@ -921,7 +915,7 @@ async def update_substance_streak(
     db: DBSession,
 ) -> SubstanceDTO:
     """Update streak date"""
-    substance_name: Final[str | None] = await db.scalar(
+    substance_name = await db.scalar(
         select(Substance.name).where(
             Substance.id == substance_id,
             Substance.user_id == user.user,
@@ -929,7 +923,7 @@ async def update_substance_streak(
     )
 
     if substance_name is None:
-        msg: str = "Substance not found"
+        msg = "Substance not found"
 
         log(msg, f"substance_id={substance_id}, user={user.name}")
 
@@ -938,7 +932,7 @@ async def update_substance_streak(
             msg=msg,
         )
 
-    last_ended: Final[Streak | None] = await db.scalar(
+    last_ended = await db.scalar(
         select(Streak)
         .where(
             Streak.substance_id == substance_id,
@@ -958,10 +952,10 @@ async def update_substance_streak(
             msg=msg,
         )
 
-    now: Final[datetime] = get_datetime_now()
+    now = get_datetime_now()
 
     try:
-        updated_streak_id: Final[int | None] = await db.scalar(
+        updated_streak_id = await db.scalar(
             update(Streak)
             .where(
                 Streak.substance_id == substance_id,
@@ -997,9 +991,14 @@ async def update_substance_streak(
             msg=msg,
         )
 
-    s: Final[Substance | None] = await _load_substance_with_streaks(db, substance_id)
+    s = await _load_substance_with_streaks(db, substance_id)
 
-    if s is None:
+    if s is None:  # pragma: no cover
+        log(
+            "Failed to reload substance after streak update",
+            f"substance_id={substance_id}, user={user.name}",
+        )
+
         http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     if env.DEBUG:
@@ -1010,7 +1009,7 @@ async def update_substance_streak(
     return _to_substance_dto(s)
 
 
-# endregion
+# endregion Substances
 
 ROUTER.include_router(AUTH)
 ROUTER.include_router(SUBSTANCES)
@@ -1029,7 +1028,7 @@ async def _bypass_jwt(
             msg="Email not specified",
         )
 
-    user: Final[User | None] = await db.scalar(
+    user = await db.scalar(
         select(User).where(User.email == lower_strip(x_email)),
     )
 
@@ -1042,7 +1041,7 @@ async def _bypass_jwt(
     return _to_user_dto(user)
 
 
-if env.DISABLE_AUTH:
+if env.DISABLE_AUTH:  # pragma: no cover
     if env.DEBUG:
         CONSOLE.print("🔑 Disable Auth is [bold green]ON[/]")
 
@@ -1060,35 +1059,8 @@ async def get_favicon() -> None:
     """Ignore favicon"""
 
 
-def _validate_port(port: int) -> bool:
-    """Validate port number"""
-    try:
-        TypeAdapter(Annotated[int, Field(ge=MIN_PORT, le=MAX_PORT, strict=True)]).validate_python(port)
-    except ValidationError:
-        CONSOLE.print("[red][bold]❌ Validation Error:[/] Port must be 1024-65535[/]")
-
-        return False
-
-    return True
-
-
-def _invalid_port(port: int) -> NoReturn:
-    """Invalid port"""
-    msg: Final[str] = f"Invalid port: {port}"
-
-    raise ValueError(msg)
-
-
-try:
-    if not _validate_port(env.API_PORT):
-        _invalid_port(env.API_PORT)
-
-    if env.DEBUG:
-        log("Got port", str(env.API_PORT))
-except Exception as e:
-    CONSOLE.print_exception()
-
-    raise SystemExit(1) from e
+if env.DEBUG:
+    log("Got port", str(env.API_PORT))
 
 get_version()  # precache
 

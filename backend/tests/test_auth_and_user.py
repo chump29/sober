@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING, Final
 from unittest.mock import patch
 from uuid import uuid4
 
-import pytest
 from argon2 import PasswordHasher
 from fastapi import status
 from sqlalchemy import delete, select, update
@@ -26,9 +25,9 @@ if TYPE_CHECKING:
     from httpx import AsyncClient
     from sqlalchemy.ext.asyncio import AsyncSession
 
-_BEARER: Final[str] = "Bearer"
-_DUMMY_OTP: Final[str] = "000000"
-_ALT_OTP: Final[str] = "999999"
+_BEARER: Final = "Bearer"
+_DUMMY_OTP: Final = "000000"
+_ALT_OTP: Final = "999999"
 
 
 async def _register_user(client: AsyncClient) -> tuple[str, str, str]:
@@ -55,7 +54,6 @@ def _extract_otp(smtp_mock: AsyncMock) -> str:
     return match.group(1)
 
 
-@pytest.mark.anyio
 async def test_reject_invalid_jwt_requests(client: AsyncClient) -> None:
     """Verify /api/user rejects missing, malformed, empty-sub, and unknown-user tokens"""
     assert (await client.get("/api/user")).status_code == status.HTTP_401_UNAUTHORIZED
@@ -70,7 +68,6 @@ async def test_reject_invalid_jwt_requests(client: AsyncClient) -> None:
     assert (await client.get("/api/user", headers=missing_user_headers)).status_code == status.HTTP_404_NOT_FOUND
 
 
-@pytest.mark.anyio
 async def test_register_and_login(client: AsyncClient) -> None:
     """Verify user registration, duplicate rejection, and login credentials"""
     email = fake.email()
@@ -94,7 +91,6 @@ async def test_register_and_login(client: AsyncClient) -> None:
     assert login.json()["access_token"]
 
 
-@pytest.mark.anyio
 async def test_user_fetch_cache_and_evict(client: AsyncClient, db_session: AsyncSession) -> None:
     """Verify /api/user advances seen_at, caches user, and supports cache eviction"""
     email, _, token = await _register_user(client)
@@ -128,7 +124,6 @@ async def test_user_fetch_cache_and_evict(client: AsyncClient, db_session: Async
     assert update_seen_at(dto.user, t2) is None
 
 
-@pytest.mark.anyio
 async def test_user_profile_updates(client: AsyncClient, db_session: AsyncSession) -> None:
     """Verify /api/user/update handles empty body, avatar updates, and deleted user 404"""
     email, _, token = await _register_user(client)
@@ -163,7 +158,6 @@ async def test_user_profile_updates(client: AsyncClient, db_session: AsyncSessio
     assert missing_upd.status_code == status.HTTP_404_NOT_FOUND
 
 
-@pytest.mark.anyio
 async def test_rehash_outdated_password_and_register_race(client: AsyncClient, db_session: AsyncSession) -> None:
     """Verify Argon2 rehash on login and IntegrityError handling on register"""
     weak_hasher = PasswordHasher(time_cost=1, memory_cost=8192, parallelism=1)
@@ -193,7 +187,6 @@ async def test_rehash_outdated_password_and_register_race(client: AsyncClient, d
     assert race_res.status_code == status.HTTP_409_CONFLICT
 
 
-@pytest.mark.anyio
 async def test_otp_validation_and_lockout(
     client: AsyncClient,
     db_session: AsyncSession,
@@ -246,7 +239,6 @@ async def test_otp_validation_and_lockout(
     assert await db_session.scalar(select(OTP).where(OTP.user_id == db_user.user_id)) is None
 
 
-@pytest.mark.anyio
 async def test_otp_reset_and_smtp_failure(
     client: AsyncClient,
     smtp_mock: AsyncMock,

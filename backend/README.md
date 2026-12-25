@@ -13,7 +13,7 @@
 ![Typer](https://img.shields.io/badge/Typer-0.29.5-informational?style=plastic&logo=typer) &nbsp;
 ![uv](https://img.shields.io/badge/uv-0.14.0-informational?style=plastic&logo=uv)
 
-![Coverage](https://img.shields.io/badge/Coverage-96.71%25-success?style=plastic&logo=v8)
+![Coverage](https://img.shields.io/badge/Coverage-100.00%25-success?style=plastic&logo=v8)
 
 ---
 

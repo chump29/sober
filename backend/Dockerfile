@@ -8,15 +8,12 @@ WORKDIR /backend
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
-    UV_NO_DEV=1 \
     UV_PYTHON_DOWNLOADS=0
 
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-    uv sync --frozen --no-install-project
-
-COPY . /backend/
+    uv sync --frozen --no-dev --no-install-project
 
 # -=-
 
@@ -34,7 +31,8 @@ RUN apk add --no-cache tzdata sqlite
 WORKDIR /backend
 
 COPY --from=build /backend/.venv /backend/.venv
-COPY --from=build /backend/*.py /backend/pyproject.toml /backend/email.mjml /backend/
+COPY *.py pyproject.toml email.mjml alembic.ini /backend/
+COPY alembic /backend/alembic
 
 COPY --chmod=755 healthcheck.sh /usr/local/bin/healthcheck.sh
 
@@ -48,4 +46,4 @@ HEALTHCHECK --interval=60s --timeout=5s --start-period=10s CMD ["/usr/local/bin/
 
 EXPOSE 5560
 
-CMD ["fastapi", "run", "api.py", "--app", "ROUTER", "--port", "5560", "--proxy-headers"]
+CMD ["fastapi", "run", "api.py", "--app", "ROUTER", "--port", "5560", "--proxy-headers", "--forwarded-allow-ips", "127.0.0.1,172.16.0.0/12"]

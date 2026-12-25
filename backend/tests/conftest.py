@@ -2,13 +2,13 @@
 
 from decimal import Decimal
 from logging import CRITICAL, getLogger
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import event
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from api import _SUBSTANCES_CACHE, _SUBSTANCES_LOCK, ROUTER
 from auth import _USER_CACHE, _USER_LOCK, verify_jwt
@@ -32,7 +32,7 @@ for _logger_name in ("guard_core", "guard"):
 
 def make_substance_dto() -> SubstanceDTO:
     """Return randomized SubstanceDTO"""
-    show_cost: Final[bool] = fake.boolean()
+    show_cost = fake.boolean()
 
     return SubstanceDTO(
         cost=(fake.decimal() if show_cost else Decimal()),
@@ -50,12 +50,6 @@ def make_substance_dto() -> SubstanceDTO:
 def auth_headers(token: str) -> dict[str, str]:
     """Return Bearer authorization headers"""
     return {"Authorization": f"Bearer {token}"}
-
-
-@pytest.fixture
-def anyio_backend() -> str:
-    """Use asyncio backend for anyio tests"""
-    return "asyncio"
 
 
 @pytest.fixture(autouse=True)
@@ -77,14 +71,15 @@ def smtp_mock() -> Generator[AsyncMock]:
 @pytest.fixture(name="db_session")
 async def _db_session() -> AsyncGenerator[AsyncSession]:
     """Create isolated in-memory async SQLite session per test"""
-    engine: Final[AsyncEngine] = create_async_engine(
+    engine = create_async_engine(
         "sqlite+aiosqlite:///:memory:",
         connect_args={"isolation_level": None},
     )
 
     @event.listens_for(engine.sync_engine, "connect")
     def _pragmas(dbapi_connection: DBAPIConnection, connection_record: ConnectionPoolEntry) -> None:
-        del connection_record
+        del connection_record  # unused
+
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys = ON")
         cursor.close()
@@ -94,7 +89,7 @@ async def _db_session() -> AsyncGenerator[AsyncSession]:
     async with engine.begin() as conn:
         await conn.run_sync(_DBModel.metadata.create_all)
 
-    session_factory: Final[async_sessionmaker[AsyncSession]] = async_sessionmaker(
+    session_factory = async_sessionmaker(
         bind=engine,
         class_=AsyncSession,
         expire_on_commit=False,

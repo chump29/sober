@@ -35,26 +35,26 @@ if TYPE_CHECKING:
 # region Constants
 
 
-_ALG: Final[str] = "HS256"
+_ALG: Final = "HS256"
 
-_BEARER: Final[HTTPBearer] = HTTPBearer()
+_BEARER: Final = HTTPBearer()
 
 # ^ OOO
-PH: Final[PasswordHasher] = PasswordHasher()
+PH: Final = PasswordHasher()
 
-DUMMY_HASH: Final[str] = PH.hash(urandom(16).hex())
+DUMMY_HASH: Final = PH.hash(urandom(16).hex())
 
-OTP_ATTEMPTS: Final[int] = 3
+OTP_ATTEMPTS: Final = 3
 
-OTP_TTL: Final[int] = 10
+OTP_TTL: Final = 10
 
-# endregion
+# endregion Constants
 
 # region Caching
 
 
 _USER_CACHE: Final[LRUCache[str, UserDTO]] = LRUCache(maxsize=CACHE_SIZE)
-_USER_LOCK: Final[RLock] = RLock()
+_USER_LOCK: Final = RLock()
 
 
 async def _get_cached_user(db: AsyncSession, user_id: str) -> UserDTO | None:
@@ -63,12 +63,12 @@ async def _get_cached_user(db: AsyncSession, user_id: str) -> UserDTO | None:
         if user_id in _USER_CACHE:
             return _USER_CACHE[user_id]
 
-    user: Final[User | None] = await db.scalar(
+    user = await db.scalar(
         select(User).where(User.user_id == user_id),
     )
 
     if user is not None:
-        dto: Final[UserDTO] = UserDTO.model_validate(user)
+        dto = UserDTO.model_validate(user)
 
         with _USER_LOCK:
             _USER_CACHE[user_id] = dto
@@ -82,7 +82,7 @@ def update_seen_at(user_id: str, seen_at: datetime) -> UserDTO | None:
     """Update seen_at"""
     with _USER_LOCK:
         if (cached_user := _USER_CACHE.get(user_id)) is not None:
-            dto: Final[UserDTO] = cached_user.model_copy(update={"seen": seen_at})
+            dto = cached_user.model_copy(update={"seen": seen_at})
 
             _USER_CACHE[user_id] = dto
 
@@ -100,7 +100,7 @@ def evict_cached_user(user_id: str) -> None:
         log("Evicted", shorten(user_id))
 
 
-# endregion
+# endregion Caching
 
 # region JWT
 
@@ -117,9 +117,9 @@ class JWTPayload(TypedDict):
 
 def create_jwt(user_id: str) -> str:
     """Create JWT"""
-    now: Final[Instant] = Instant.now()
+    now = Instant.now()
 
-    payload: Final[JWTPayload] = {
+    payload: JWTPayload = {
         "aud": env.NAME,
         "exp": now.add(hours=24).timestamp(),
         "iat": now.timestamp(),
@@ -129,7 +129,7 @@ def create_jwt(user_id: str) -> str:
 
     return encode(
         algorithm=_ALG,
-        key=env.JWT_KEY,
+        key=env.JWT_KEY.get_secret_value(),
         payload={**payload},
     )
 
@@ -140,9 +140,9 @@ async def verify_jwt(
 ) -> UserDTO:
     """Verify JWT"""
     try:
-        payload: Final[dict[str, object]] = decode(
+        payload = decode(
             jwt=token.credentials,
-            key=env.JWT_KEY,
+            key=env.JWT_KEY.get_secret_value(),
             algorithms=[_ALG],
             options={
                 "require": ["aud", "exp", "iat", "iss", "sub"],
@@ -166,7 +166,7 @@ async def verify_jwt(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    sub: Final[object] = payload.get("sub")
+    sub = payload.get("sub")
 
     if not isinstance(sub, str) or not sub.strip():
         msg = "Invalid sub"
@@ -179,7 +179,7 @@ async def verify_jwt(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    user: Final[UserDTO | None] = await _get_cached_user(db, sub)
+    user = await _get_cached_user(db, sub)
 
     if user is None:
         msg = "User not found"
@@ -194,7 +194,7 @@ async def verify_jwt(
     return user
 
 
-# endregion
+# endregion JWT
 
 # region OTP
 
@@ -208,19 +208,19 @@ def hash_otp(user_id: str, code: str) -> str:
     """Hash OTP"""
     return hmac_new(
         digestmod=sha256,
-        key=env.OTP_KEY.encode(),
+        key=env.OTP_KEY.get_secret_value().encode(),
         msg=f"{user_id}:{code}".encode(),
     ).hexdigest()
 
 
-_TEMPLATE: Final[Template] = Template(
+_TEMPLATE: Final = Template(
     mjml_to_html(Path(__file__).with_name("email.mjml").read_text()).html,
 )
 
 
 async def send_otp(to: str, name: str, code: str) -> None:
     """Send OTP via SMTP"""
-    message: Final[EmailMessage] = EmailMessage()
+    message = EmailMessage()
     message["From"] = Address(
         display_name=env.MAIL_NAME,
         addr_spec=env.MAIL_FROM,
@@ -248,11 +248,11 @@ async def send_otp(to: str, name: str, code: str) -> None:
         await send(
             message,  # must be first parameter
             hostname="mailjet.com",
-            password=env.MAILJET_PRIVATE,
+            password=env.MAILJET_PRIVATE.get_secret_value(),
             port=587,
             start_tls=True,
             timeout=10,
-            username=env.MAILJET_PUBLIC,
+            username=env.MAILJET_PUBLIC.get_secret_value(),
         )
     except Exception:
         CONSOLE.print_exception()
@@ -261,4 +261,4 @@ async def send_otp(to: str, name: str, code: str) -> None:
             log("Sent OTP", to)
 
 
-# endregion
+# endregion OTP

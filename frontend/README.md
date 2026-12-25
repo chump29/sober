@@ -8,7 +8,7 @@
 ![DiceBear](https://img.shields.io/badge/DiceBear-11.2.1-informational?style=plastic&logo=dicebear) &nbsp;
 ![Envalid](https://img.shields.io/badge/Envalid-9.0.0-informational?style=plastic&logo=) &nbsp;
 ![Faker](https://img.shields.io/badge/Faker-10.6.0-informational?style=plastic&logo=faker) &nbsp;
-![Mantine](https://img.shields.io/badge/Mantine-9.9.1-informational?style=plastic&logo=mantine) &nbsp;
+![Mantine](https://img.shields.io/badge/Mantine-9.9.2-informational?style=plastic&logo=mantine) &nbsp;
 ![React](https://img.shields.io/badge/React-19.3.1-informational?style=plastic&logo=react) &nbsp;
 ![SWR](https://img.shields.io/badge/SWR-2.5.1-informational?style=plastic&logo=swr) &nbsp;
 ![Testing Library](https://img.shields.io/badge/Testing%20Library-16.3.3-informational?style=plastic&logo=testinglibrary) &nbsp;

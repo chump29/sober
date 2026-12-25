@@ -1,9 +1,8 @@
 """Tests for substance CRUD, streak management, caching, and user isolation"""
 
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
-import pytest
 from fastapi import status
 from sqlalchemy import select, update
 from whenever import Instant
@@ -43,7 +42,6 @@ async def _add_substance(client: AsyncClient, headers: dict[str, str]) -> tuple[
     return payload, dto
 
 
-@pytest.mark.anyio
 async def test_substance_crud_and_caching(client: AsyncClient, db_session: AsyncSession) -> None:
     """Verify empty list, add, cache population, update, and cascade delete"""
     headers = await _register_user(client)
@@ -80,7 +78,6 @@ async def test_substance_crud_and_caching(client: AsyncClient, db_session: Async
     assert await db_session.scalar(select(Streak).where(Streak.substance_id == created.id)) is None
 
 
-@pytest.mark.anyio
 async def test_streak_backdate_and_reset(client: AsyncClient) -> None:
     """Verify updating streak startDate and resetting active streak"""
     headers = await _register_user(client)
@@ -101,13 +98,12 @@ async def test_streak_backdate_and_reset(client: AsyncClient) -> None:
     reset_res = await client.patch(f"/api/substances/reset/{created.id}", headers=headers)
     assert reset_res.status_code == status.HTTP_200_OK
     reset_dto = SubstanceDTO.model_validate(reset_res.json())
-    expected_streaks: Final[int] = 2
+    expected_streaks = 2
     assert len(reset_dto.streaks) == expected_streaks
     assert reset_dto.streaks[0].end_date is None
     assert reset_dto.streaks[1].end_date is not None
 
 
-@pytest.mark.anyio
 async def test_substance_uniqueness_and_user_isolation(client: AsyncClient) -> None:
     """Verify per-user unique substance names and cross-user 404 isolation"""
     primary_headers = await _register_user(client)
@@ -159,7 +155,6 @@ async def test_substance_uniqueness_and_user_isolation(client: AsyncClient) -> N
     ).status_code == status.HTTP_404_NOT_FOUND
 
 
-@pytest.mark.anyio
 async def test_streak_date_validation_and_missing_active(client: AsyncClient, db_session: AsyncSession) -> None:
     """Verify future streak rejection, previous streak overlap rejection, and missing active streak 404"""
     headers = await _register_user(client)

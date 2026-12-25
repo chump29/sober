@@ -4,7 +4,7 @@ import { type CSSProperties, type JSX } from "react"
 
 import {
   IconCalendarEvent,
-  IconChartLine,
+  IconChartLineDots,
   IconCircleOff,
   IconInfoCircleFilled,
   IconPigMoney,
@@ -466,7 +466,7 @@ const Stats = ({
           <Stack gap="xl">
             <Group align="flex-start" gap="sm" wrap="nowrap">
               <ThemeIcon bg="var(--bg-savings)" size={36}>
-                <IconChartLine size={24} />
+                <IconChartLineDots size={24} />
               </ThemeIcon>
               <Stack miw={0}>
                 <Title c="var(--text-secondary)">SAVINGS BREAKDOWN</Title>

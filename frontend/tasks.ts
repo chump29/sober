@@ -120,7 +120,9 @@ const docs = defineCommand({
       coverage = Number((await $`bun lcov-total ${COVERAGE_FILE}`.text()).trim()).toFixed(2)
     }
     const THRESHOLD = 50
-    const clr: Ansis = Number(coverage) > THRESHOLD ? green : red
+    const isAboveThreshold = Number(coverage) > THRESHOLD
+
+    const clr: Ansis = isAboveThreshold ? green : red
     const cov: string = clr`${coverage}%`
 
     console.info(yellow(`\n☂️  ${hasSkipTests ? "Previous " : ""}Coverage: ${cov}`))
@@ -130,6 +132,7 @@ const docs = defineCommand({
     const SPACES = " &nbsp;\n"
 
     const ColorType = {
+      Error: "critical",
       Informational: "informational",
       Success: "success"
     } as const
@@ -153,7 +156,12 @@ const docs = defineCommand({
       .map((p: Package): string => getBadge({ name: p.name, slug: p.slug, value: p.version }))
       .join(SPACES)
 
-    const coverageBadge = getBadge({ color: ColorType.Success, name: "Coverage", slug: "v8", value: `${coverage}%25` })
+    const coverageBadge = getBadge({
+      color: isAboveThreshold ? ColorType.Success : ColorType.Error,
+      name: "Coverage",
+      slug: "v8",
+      value: `${coverage}%25`
+    })
 
     const md = joinBlocks([
       heading(`${image("./public/sober.png", "Sᴏʙᴇᴙ Tᴙᴀᴄᴋᴇᴙ (Frontend)")}`),

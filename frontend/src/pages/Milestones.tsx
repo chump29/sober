@@ -1,12 +1,12 @@
 import { type JSX } from "react"
 
 import {
-  IconChartLine,
   IconCircleCheckFilled,
   IconDots,
   IconInfoCircleFilled,
   IconLock,
-  IconLockOpen2
+  IconLockOpen2,
+  IconTrophy
 } from "@tabler/icons-react"
 
 import { Box, Group, Paper, Progress, SimpleGrid, Stack, Text, ThemeIcon, Title } from "@mantine/core"
@@ -93,7 +93,7 @@ const Milestones = ({
         <Stack gap="xl">
           <Group align="flex-start" gap="sm" wrap="nowrap">
             <ThemeIcon bg="var(--bg-hours)" size={36}>
-              <IconChartLine size={24} />
+              <IconTrophy size={24} />
             </ThemeIcon>
             <Stack miw={0}>
               <Title c="var(--text-secondary)">YOUR JOURNEY</Title>

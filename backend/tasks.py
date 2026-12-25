@@ -4,32 +4,33 @@
 
 from enum import UNIQUE, StrEnum, verify
 from functools import cache
-from json import loads as json_loads
+from io import StringIO
 from os import environ
 from pathlib import Path
-from re import Pattern, compile as re_compile, search, split
+from re import compile as re_compile, search, split
 from shutil import which
 from sqlite3 import sqlite_version
-from subprocess import run  # nosec B404
+from subprocess import run
 from sys import argv, exit as sys_exit
-from typing import Annotated, Final
+from tomllib import loads as toml_loads
+from typing import Annotated, Final, NamedTuple, Self
 from urllib.parse import quote
 
-from box import Box, BoxList
-from loadfig import pyproject as load_pyproject
+from coverage import Coverage
+from pydantic import BaseModel, Field
 from rich.console import Console
-from typer import Exit, Option, Typer
+from typer import Argument, Exit, Option, Typer
 
-_APP: Final[Typer] = Typer(add_completion=False, help="Tasks", no_args_is_help=True)
+_APP: Final = Typer(add_completion=False, help="Tasks", no_args_is_help=True)
 
-_CONSOLE: Final[Console] = Console()
+_CONSOLE: Final = Console()
 
-_TEST_ENV = {
+_TEST_ENV: Final = {
     **environ,
     "JWT_KEY": environ.get("JWT_KEY", "test-jwt-secret-key-for-ci-only-32chars"),
     "OTP_KEY": environ.get("OTP_KEY", "test-otp-secret-key-for-ci-only-32chars"),
-    "MAILJET_PUBLIC": environ.get("MAILJET_PUBLIC", "test-mailjet-public-key"),
-    "MAILJET_PRIVATE": environ.get("MAILJET_PRIVATE", "test-mailjet-private-key"),
+    "MAILJET_PUBLIC": environ.get("MAILJET_PUBLIC", "test-mailjet-public-key-32-chars!!"),
+    "MAILJET_PRIVATE": environ.get("MAILJET_PRIVATE", "test-mailjet-private-key-32-chars!"),
 }
 
 # region Helpers
@@ -47,32 +48,22 @@ def _start(
     _CONSOLE.print(f"\n✨ [underline bold red]BACKEND {cmd.upper()}[/]\n")
 
 
-_SKIP_CLEAR: Final[str] = "--skip-clear"
-
-SkipClearOption = Annotated[
+SkipClearOption = Annotated[  # untyped
     bool,
-    Option(
-        _SKIP_CLEAR,
-        help="Don't clear console",
-    ),
+    Option(help="Don't clear console"),
 ]
 
-_SKIP_TESTS: Final[str] = "--skip-tests"
-
-SkipTestsOption = Annotated[
+SkipTestsOption = Annotated[  # untyped
     bool,
-    Option(
-        _SKIP_TESTS,
-        help="Skip tests",
-    ),
+    Option(help="Skip tests"),
 ]
 
-_HELP: Final[str] = "--help"
+_HELP: Final = "--help"
 
 
 def _call(cmd: str) -> None:
     """Call implementation"""
-    raw_args: Final[list[str]] = argv[1:]
+    raw_args = argv[1:]
 
     if _HELP in raw_args:
         _CONSOLE.clear()
@@ -90,7 +81,7 @@ def _run(
     env: dict[str, str] | None = None,
 ) -> str:
     """Subprocess runner"""
-    result = run(  # noqa: S603 # nosec B603
+    result = run(  # noqa: S603
         args=cmd,
         capture_output=capture_output,
         check=False,
@@ -104,7 +95,7 @@ def _run(
     return result.stdout or ""
 
 
-# endregion
+# endregion Helpers
 
 # region Lint
 
@@ -135,7 +126,7 @@ def cli_lint() -> None:
     _call("lint")
 
 
-# endregion
+# endregion Lint
 
 # region Test
 
@@ -156,11 +147,8 @@ def _test(
 
     if skip_coverage:
         cmd.append("--no-cov")
-    else:
-        cmd.append("--cov-report=json")
-
-        if not quiet:
-            cmd.append("--cov-report=term-missing")
+    elif not quiet:
+        cmd.append("--cov-report=term-missing")
 
     _run(cmd, env=_TEST_ENV)
 
@@ -170,17 +158,11 @@ def _cmd_test(
     *,
     quiet: Annotated[
         bool,
-        Option(
-            "--quiet",
-            help="Suppress coverage output",
-        ),
+        Option(help="Suppress coverage output"),
     ] = False,
     skip_coverage: Annotated[
         bool,
-        Option(
-            "--skip-coverage",
-            help="Skip coverage",
-        ),
+        Option(help="Skip coverage"),
     ] = False,
 ) -> None:
     """Test command"""
@@ -197,7 +179,7 @@ def cli_test() -> None:
     _call("test")
 
 
-# endregion
+# endregion Test
 
 # region Build
 
@@ -213,8 +195,6 @@ def _build(
             "uv",
             "sync",
             "--frozen",
-            "--extra",
-            "dev",
             "--quiet",
         ]
     )
@@ -252,48 +232,45 @@ def cli_build() -> None:
     _call("build")
 
 
-# endregion
+# endregion Build
 
 # region Docs
 
-_COVERAGE_FILE: Final[str] = "tests/coverage/coverage.json"
-
-_FASTAPI_PORT: Final[int] = 5560
+_FASTAPI_PORT: Final = 5560
 
 
-class _PyProjectOptionalDependenciesBox(Box):
-    """Typed box for [project.optional-dependencies]"""
+class _ProjectDependencies(BaseModel):
+    """[project.dependencies]"""
 
-    dev: list[str]
-
-
-class _PyProjectProjectBox(Box):
-    """Typed box for [project]"""
-
-    dependencies: list[str]
-    optional_dependencies: _PyProjectOptionalDependenciesBox
+    dependencies: list[str] = Field(default_factory=list)
 
 
-class _PyProjectBox(Box):
-    """Typed box for pyproject.toml"""
+class _PyProjectDependencies(BaseModel):
+    """pyproject.toml sections"""
 
-    project: _PyProjectProjectBox
+    project: _ProjectDependencies
+    dependency_groups: Annotated[
+        dict[str, list[str]],
+        Field(default_factory=dict, alias="dependency-groups"),
+    ]
+
+    @property
+    def dependencies(self: Self) -> list[str]:
+        """Combined dependencies"""
+        return [*self.project.dependencies, *(dep for group in self.dependency_groups.values() for dep in group)]
 
 
 @cache
 def _get_deps() -> list[str]:
-    """Get combined dependencies"""
-    pyproject: Final[_PyProjectBox] = _PyProjectBox(load_pyproject(), frozen_box=True)
+    """Get dependencies"""
+    pyproject = toml_loads(Path("pyproject.toml").read_text())
 
-    return [
-        *pyproject.project.dependencies,
-        *pyproject.project.optional_dependencies.dev,
-    ]
+    return _PyProjectDependencies.model_validate(pyproject).dependencies
 
 
-_RE_SEMVER: Final[Pattern[str]] = re_compile(r"(?:~=|>=)\s*(?P<version>\d+\.\d+\.\d+)")
+_RE_SEMVER: Final = re_compile(r"(?:~=|>=)\s*(?P<version>\d+\.\d+\.\d+)")
 
-_UNKNOWN: Final[str] = "❓"
+_UNKNOWN: Final = "❓"
 
 
 def _get_version(name: str) -> str:
@@ -309,10 +286,10 @@ def _get_version(name: str) -> str:
 @cache
 def _get_uv() -> str:
     """Get uv binary"""
-    uv: Final[str | None] = which("uv")
+    uv = which("uv")
 
     if uv is None:
-        msg: Final[str] = "uv not found"
+        msg = "uv not found"
 
         raise FileNotFoundError(msg)
 
@@ -321,7 +298,7 @@ def _get_uv() -> str:
 
 def _get_uv_version() -> str:
     """Get uv version"""
-    uv_raw: Final[str] = _run(
+    uv_raw = _run(
         [
             _get_uv(),
             "self",
@@ -333,29 +310,25 @@ def _get_uv_version() -> str:
     return m.group(0) if (m := search(r"\d+\.\d+\.\d+", uv_raw)) else _UNKNOWN
 
 
-class _PackageBox(Box):
-    """Typed box for packages"""
+class _Package(NamedTuple):
+    """Package data"""
 
     name: str
     slug: str
     version: str
 
 
-def _get_packages() -> list[_PackageBox]:
+def _get_packages() -> tuple[_Package, ...]:
     """Get packages"""
-    return BoxList(
-        [
-            {"name": "FastAPI", "slug": "fastapi", "version": _get_version("fastapi")},
-            {"name": "Pydantic", "slug": "pydantic", "version": _get_version("pydantic")},
-            {"name": "Pytest", "slug": "pytest", "version": _get_version("pytest")},
-            {"name": "SQLAlchemy", "slug": "sqlalchemy", "version": _get_version("sqlalchemy")},
-            {"name": "SQLite", "slug": "sqlite", "version": sqlite_version},
-            {"name": "ty", "slug": "ty", "version": _get_version("ty")},
-            {"name": "Typer", "slug": "typer", "version": _get_version("typer")},
-            {"name": "uv", "slug": "uv", "version": _get_uv_version()},
-        ],
-        box_class=_PackageBox,
-        frozen_box=True,
+    return (
+        _Package(name="FastAPI", slug="fastapi", version=_get_version("fastapi")),
+        _Package(name="Pydantic", slug="pydantic", version=_get_version("pydantic")),
+        _Package(name="Pytest", slug="pytest", version=_get_version("pytest")),
+        _Package(name="SQLAlchemy", slug="sqlalchemy", version=_get_version("sqlalchemy")),
+        _Package(name="SQLite", slug="sqlite", version=sqlite_version),
+        _Package(name="ty", slug="ty", version=_get_version("ty")),
+        _Package(name="Typer", slug="typer", version=_get_version("typer")),
+        _Package(name="uv", slug="uv", version=_get_uv_version()),
     )
 
 
@@ -363,6 +336,7 @@ def _get_packages() -> list[_PackageBox]:
 class _ColorType(StrEnum):
     """ColorType lookup"""
 
+    ERROR = "critical"
     INFORMATIONAL = "informational"
     SUCCESS = "success"
 
@@ -372,18 +346,6 @@ def _get_badge(name: str, value: str, slug: str | None = "", color: _ColorType =
     return f"![{name}](https://img.shields.io/badge/{quote(name, safe='')}-{value}-{color}?style=plastic&logo={slug})"
 
 
-class _CoverageTotalBox(Box):
-    """Typed box for totals"""
-
-    percent_covered: float
-
-
-class _CoverageBox(Box):
-    """Typed box for coverage.json"""
-
-    totals: _CoverageTotalBox
-
-
 def _docs(
     *,
     skip_tests: bool = False,
@@ -391,10 +353,10 @@ def _docs(
     """Build README.md"""
     _CONSOLE.print("📦 [yellow]Packages:[/]\n")
 
-    packages: list[_PackageBox] = _get_packages()
+    packages = _get_packages()
 
-    max_len: Final[int] = max(len(p.name) for p in packages)
-    padding: Final[int] = 2
+    max_len = max(len(p.name) for p in packages)
+    padding = 2
     for p in packages:
         _CONSOLE.print(f" [white]• {p.name.ljust(max_len + padding)}[/][cyan]{p.version}[/]")
 
@@ -405,24 +367,23 @@ def _docs(
 
         _test(quiet=True)
 
-    coverage: str = "0.00"
-    coverage_file: Final[Path] = Path(_COVERAGE_FILE)
-    if coverage_file.exists():
-        data: Final[_CoverageBox] = _CoverageBox(
-            json_loads(coverage_file.read_text()),
-            frozen_box=True,
-        )
-        coverage = f"{data.totals.percent_covered:.2f}"
+    coverage = "0.00"
+    cov = Coverage()
+    if Path(cov.config.data_file).exists():
+        cov.load()
+        coverage = f"{cov.report(file=StringIO()):.2f}"
 
-    threshold: Final[float] = 50
+    threshold = 50
+    is_above_threshold = float(coverage) > threshold
+
     _CONSOLE.print(
         f"\n☂️  [yellow]{'Previous ' if skip_tests else ''}Coverage:[/] "
-        f"[{'green' if float(coverage) > threshold else 'red'}]{coverage}%[/]"
+        f"[{'green' if is_above_threshold else 'red'}]{coverage}%[/]"
     )
 
     _CONSOLE.print("\n🛠️  [yellow]Creating README.md…[/]\n")
 
-    package_badges: Final[str] = " &nbsp;\n".join(
+    package_badges = " &nbsp;\n".join(
         _get_badge(
             name=p.name,
             value=p.version,
@@ -431,16 +392,16 @@ def _docs(
         for p in packages
     )
 
-    coverage_badge: Final[str] = _get_badge(
-        color=_ColorType.SUCCESS,
+    coverage_badge = _get_badge(
+        color=_ColorType.SUCCESS if is_above_threshold else _ColorType.ERROR,
         name="Coverage",
         slug="v8",
         value=f"{coverage}%25",
     )
 
-    name: Final[str] = "Sᴏʙᴇᴙ Tᴙᴀᴄᴋᴇᴙ"  # noqa: RUF001
+    name = "Sᴏʙᴇᴙ Tᴙᴀᴄᴋᴇᴙ"  # noqa: RUF001
 
-    md: Final[str] = f"""# ![{name} (Backend)](../frontend/public/sober.png)
+    md = f"""# ![{name} (Backend)](../frontend/public/sober.png)
 
 ### Sobriety tracker <sup>_(Backend)_</sup>
 
@@ -524,14 +485,52 @@ def cli_docs() -> None:
     _call("docs")
 
 
-# endregion
+# endregion Docs
+
+# region SQL
+
+
+def _sql(message: str) -> None:
+    """Generate SQL"""
+    _run(
+        [
+            "uv",
+            "run",
+            "alembic",
+            "revision",
+            "--autogenerate",
+            "-m",
+            message,
+        ]
+    )
+
+
+@_APP.command("sql")
+def _cmd_sql(
+    message: Annotated[
+        str,
+        Argument(help="Migration description"),
+    ] = "schema update",
+) -> None:
+    """SQL command"""
+    _start("sql")
+
+    _sql(message)
+
+
+def cli_sql() -> None:
+    """SQL entry"""
+    _call("sql")
+
+
+# endregion SQL
 
 # region Tasks
 
 
 def cli_tasks() -> None:
     """Tasks entry"""
-    raw_args: Final[list[str]] = argv[1:]
+    raw_args = argv[1:]
 
     if raw_args and raw_args != [_HELP]:
         _CONSOLE.print(
@@ -548,7 +547,7 @@ def cli_tasks() -> None:
     )
 
 
-# endregion
+# endregion Tasks
 
 if __name__ == "__main__":
     if len(argv) == 1 or _HELP in argv[1:]:

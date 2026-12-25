@@ -19,27 +19,27 @@ if TYPE_CHECKING:
 
 # region Constants
 
-CACHE_SIZE: Final[int] = 32
+CACHE_SIZE: Final = 32
 
-LEN_UUID: Final[int] = MIN_LEN_SECRET  # * NOTE: no dashes
+LEN_UUID: Final = MIN_LEN_SECRET  # * NOTE: no dashes
 
-MAX_LEN_EMAIL: Final[int] = 254
+MAX_LEN_EMAIL: Final = 254
 
-MAX_LEN_STR: Final[int] = 64
+MAX_LEN_STR: Final = 64
 
-MAX_LEN_PASSWORD: Final[int] = 97
+MAX_LEN_PASSWORD: Final = 97
 
-MIN_LEN_STR: Final[int] = 8
+MIN_LEN_STR: Final = 8
 
-OTP_LEN: Final[int] = 6
+OTP_LEN: Final = 6
 
-UUID_PATTERN: Final[str] = r"(?i)^[\da-f]{12}4[\da-f]{3}[89ab][\da-f]{15}$"
+UUID_PATTERN: Final = r"(?i)^[\da-f]{12}4[\da-f]{3}[89ab][\da-f]{15}$"
 
-# endregion
+# endregion Constants
 
 # region Logging
 
-CONSOLE: Final[Console] = Console()
+CONSOLE: Final = Console()
 
 catch_exceptions()
 
@@ -49,12 +49,12 @@ def log(msg: str, info: str | None = None) -> None:
     if not env.DEBUG:
         return
 
-    s: Final[str] = f"[bold green]{msg}[/]"
+    m = f"[bold green]{msg}[/]"
 
-    CONSOLE.log(s if not info else f"{s}: [cyan]{info}[/]")
+    CONSOLE.log(m if not info else f"{m}: [cyan]{info}[/]")
 
 
-# endregion
+# endregion Logging
 
 # region Enums
 
@@ -91,7 +91,7 @@ class AvatarType(IntEnum):
     WAVES = auto()
 
 
-# endregion
+# endregion Enums
 
 # region Helpers
 
@@ -103,7 +103,7 @@ def get_datetime_now() -> datetime:
 
 def format_datetime(date_time: datetime) -> str:
     """Format UTC datetime"""
-    dt: Final[OffsetDateTime] = OffsetDateTime(date_time)
+    dt = OffsetDateTime(date_time)
 
     return dt.format("MM/DD/YY '@' HH:mm:ss")
 
@@ -128,13 +128,13 @@ def lower_strip(s: str) -> str:
 
 def sanitize(name: str) -> str:
     """Sanitize name"""
-    unescaped: str = unescape(name)
+    unescaped = unescape(name)
 
-    cleaned: Final[str] = clean(unescaped, tags=set())  # * NOTE: will re-encode HTML entities
+    cleaned = clean(unescaped, tags=set())  # * NOTE: will re-encode HTML entities
 
     unescaped = unescape(cleaned)
 
-    normalized: Final[str] = normalize("NFC", unescaped)
+    normalized = normalize("NFC", unescaped)
 
     return " ".join(normalized.split())  # * NOTE: clean up whitespace
 
@@ -144,4 +144,4 @@ def shorten(s: str | None) -> str | None:
     return s[:7] if s else None
 
 
-# endregion
+# endregion Helpers

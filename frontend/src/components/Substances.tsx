@@ -1,6 +1,6 @@
 import { type CSSProperties, type JSX, useState } from "react"
 
-import { IconGlassFull, IconMinus, IconPlus } from "@tabler/icons-react"
+import { IconCategory2, IconMinus, IconPlus } from "@tabler/icons-react"
 
 import {
   Button,
@@ -117,7 +117,7 @@ const Substances = ({
           <Group justify="space-between" wrap="nowrap">
             <Group wrap="nowrap">
               <ThemeIcon bg="var(--bg-active)" size={36}>
-                <IconGlassFull size={24} />
+                <IconCategory2 size={24} />
               </ThemeIcon>
               <Text c="var(--text-primary)" fw="bold">
                 SUBSTANCES
