@@ -4,7 +4,6 @@
 
 from datetime import datetime
 from decimal import Decimal
-from logging import INFO, WARNING, getLogger
 from typing import TYPE_CHECKING, Final, Self, final
 from uuid import uuid4
 
@@ -92,8 +91,6 @@ async def get_db() -> AsyncGenerator[AsyncSession]:
 
 def _upgrade_head(connection: Connection) -> None:
     """Upgrade database to head revision"""
-    getLogger("alembic").setLevel(INFO if env.DEBUG else WARNING)
-
     alembic_cfg = AlembicConfig("alembic.ini")
     alembic_cfg.attributes["connection"] = connection
     command.upgrade(alembic_cfg, "head")

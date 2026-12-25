@@ -10,10 +10,10 @@ from pathlib import Path
 from re import compile as re_compile, search, split
 from shutil import which
 from sqlite3 import sqlite_version
-from subprocess import run
+from subprocess import CompletedProcess, run
 from sys import argv, exit as sys_exit
 from tomllib import loads as toml_loads
-from typing import Annotated, Final, NamedTuple, Self
+from typing import TYPE_CHECKING, Annotated, Final, NamedTuple, Self, TypeIs
 from urllib.parse import quote
 
 from coverage import Coverage
@@ -21,7 +21,14 @@ from pydantic import BaseModel, Field
 from rich.console import Console
 from typer import Argument, Exit, Option, Typer
 
-_APP: Final = Typer(add_completion=False, help="Tasks", no_args_is_help=True)
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+_APP: Final = Typer(
+    add_completion=False,
+    help="Tasks",
+    no_args_is_help=True,
+)
 
 _CONSOLE: Final = Console()
 
@@ -74,112 +81,58 @@ def _call(cmd: str) -> None:
     )
 
 
-def _run(
-    cmd: list[str],
+def _run_cmd(
+    command: Sequence[str],
     *,
     capture_output: bool = False,
     env: dict[str, str] | None = None,
-) -> str:
-    """Subprocess runner"""
-    result = run(  # noqa: S603
-        args=cmd,
+) -> CompletedProcess[str]:
+    """Run command"""
+    return run(  # noqa: S603
+        args=command,
         capture_output=capture_output,
         check=False,
         env=env,
         text=True,
     )
 
-    if result.returncode != 0:
-        raise Exit(code=result.returncode)
 
-    return result.stdout or ""
+def _is_single_command(command: Sequence[str] | Sequence[Sequence[str]]) -> TypeIs[Sequence[str]]:
+    """Is single command"""
+    return bool(command) and isinstance(command[0], str)
+
+
+def _run(
+    command: Sequence[str] | Sequence[Sequence[str]],
+    *,
+    capture_output: bool = False,
+    env: dict[str, str] | None = None,
+) -> str:
+    """Subprocess runner"""
+    if not command:
+        return ""
+
+    commands = [command] if _is_single_command(command) else command
+
+    results = []
+
+    for cmd in commands:
+        result = _run_cmd(
+            cmd,
+            capture_output=capture_output,
+            env=env,
+        )
+
+        if result.returncode != 0:
+            raise Exit(code=result.returncode)
+
+        if result.stdout:
+            results.append(result.stdout)
+
+    return "".join(results)
 
 
 # endregion Helpers
-
-# region Lint
-
-
-def _lint() -> None:
-    """Lint files"""
-    _run(
-        [
-            "uv",
-            "run",
-            "pre-commit",
-            "run",
-            "--all-files",
-        ]
-    )
-
-
-@_APP.command("lint")
-def _cmd_lint() -> None:
-    """Lint command"""
-    _start("lint")
-
-    _lint()
-
-
-def cli_lint() -> None:
-    """Lint entry"""
-    _call("lint")
-
-
-# endregion Lint
-
-# region Test
-
-
-def _test(
-    *,
-    quiet: bool = False,
-    skip_coverage: bool = False,
-) -> None:
-    """Run tests"""
-    cmd = [
-        "uv",
-        "run",
-        "pytest",
-        "--exitfirst",
-        "--quiet",
-    ]
-
-    if skip_coverage:
-        cmd.append("--no-cov")
-    elif not quiet:
-        cmd.append("--cov-report=term-missing")
-
-    _run(cmd, env=_TEST_ENV)
-
-
-@_APP.command("test")
-def _cmd_test(
-    *,
-    quiet: Annotated[
-        bool,
-        Option(help="Suppress coverage output"),
-    ] = False,
-    skip_coverage: Annotated[
-        bool,
-        Option(help="Skip coverage"),
-    ] = False,
-) -> None:
-    """Test command"""
-    _start("test")
-
-    _test(
-        quiet=quiet,
-        skip_coverage=skip_coverage,
-    )
-
-
-def cli_test() -> None:
-    """Test entry"""
-    _call("test")
-
-
-# endregion Test
 
 # region Build
 
@@ -215,7 +168,10 @@ def _build(
     _CONSOLE.print("\n✔️  [bold green]Done![/]")
 
 
-@_APP.command("build")
+@_APP.command(
+    "build",
+    help="Build Docker container",
+)
 def _cmd_build(
     *,
     skip_tests: SkipTestsOption = False,
@@ -468,7 +424,10 @@ user-->update_user
     _CONSOLE.print("✔️  [bold green]Done![/]")
 
 
-@_APP.command("docs")
+@_APP.command(
+    "docs",
+    help="Generate README.md",
+)
 def _cmd_docs(
     *,
     skip_tests: SkipTestsOption = False,
@@ -487,11 +446,46 @@ def cli_docs() -> None:
 
 # endregion Docs
 
+# region Lint
+
+
+def _lint() -> None:
+    """Lint files"""
+    _run(
+        [
+            "uv",
+            "run",
+            "pre-commit",
+            "run",
+            "--all-files",
+        ]
+    )
+
+
+@_APP.command(
+    "lint",
+    help="Run lint",
+)
+def _cmd_lint() -> None:
+    """Lint command"""
+    _start("lint")
+
+    _lint()
+
+
+def cli_lint() -> None:
+    """Lint entry"""
+    _call("lint")
+
+
+# endregion Lint
+
+
 # region SQL
 
 
-def _sql(message: str) -> None:
-    """Generate SQL"""
+def _sql(description: str) -> None:
+    """Generate schema"""
     _run(
         [
             "uv",
@@ -500,22 +494,25 @@ def _sql(message: str) -> None:
             "revision",
             "--autogenerate",
             "-m",
-            message,
+            description,
         ]
     )
 
 
-@_APP.command("sql")
+@_APP.command(
+    "sql",
+    help="Update DB schema",
+)
 def _cmd_sql(
-    message: Annotated[
+    description: Annotated[
         str,
-        Argument(help="Migration description"),
-    ] = "schema update",
+        Argument(help="Description"),
+    ] = "Update schema",
 ) -> None:
     """SQL command"""
     _start("sql")
 
-    _sql(message)
+    _sql(description)
 
 
 def cli_sql() -> None:
@@ -524,6 +521,105 @@ def cli_sql() -> None:
 
 
 # endregion SQL
+
+# region Test
+
+
+def _test(
+    *,
+    quiet: bool = False,
+    skip_coverage: bool = False,
+) -> None:
+    """Run tests"""
+    cmd = [
+        "uv",
+        "run",
+        "pytest",
+        "--exitfirst",
+        "--quiet",
+    ]
+
+    if skip_coverage:
+        cmd.append("--no-cov")
+    elif not quiet:
+        cmd.append("--cov-report=term-missing")
+
+    _run(cmd, env=_TEST_ENV)
+
+
+@_APP.command(
+    "test",
+    help="Run tests",
+)
+def _cmd_test(
+    *,
+    quiet: Annotated[
+        bool,
+        Option(help="Suppress coverage output"),
+    ] = False,
+    skip_coverage: Annotated[
+        bool,
+        Option(help="Skip coverage"),
+    ] = False,
+) -> None:
+    """Test command"""
+    _start("test")
+
+    _test(
+        quiet=quiet,
+        skip_coverage=skip_coverage,
+    )
+
+
+def cli_test() -> None:
+    """Test entry"""
+    _call("test")
+
+
+# endregion Test
+
+# region Update
+
+
+def _update() -> None:
+    """Run uv-bump"""
+    _run(
+        [
+            [
+                "uv",
+                "lock",
+                "--upgrade",
+            ],
+            [
+                "uv",
+                "sync",
+            ],
+            [
+                "uv",
+                "run",
+                "uv-bump",
+            ],
+        ]
+    )
+
+
+@_APP.command(
+    "update",
+    help="Update dependencies",
+)
+def _cmd_update() -> None:
+    """Update command"""
+    _start("update")
+
+    _update()
+
+
+def cli_update() -> None:
+    """Update entry"""
+    _call("update")
+
+
+# endregion Update
 
 # region Tasks
 
@@ -543,7 +639,7 @@ def cli_tasks() -> None:
 
     _APP(
         [_HELP],
-        prog_name="uv run tasks",
+        prog_name="uv run",
     )
 
 
