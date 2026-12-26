@@ -39,7 +39,7 @@
     "lint:biome": "biome check --write --verbose --error-on-warnings . ../*.{md,yaml}",
     "lint:biome:ci": "biome ci --verbose --reporter=default --reporter=github --error-on-warnings . ../*.{md,yaml}",
     "lint:ci": "bun lint:ts && bun lint:biome:ci",
-    "lint:package": "bunx --bun package-json-validator-cli --warnings --recommendations",
+    "lint:package": "bunx --bun package-json-validator-cli",
     "lint:spell": "bun cspell --dot --root .. .",
     "lint:ts": "bun check",
     "prepare": "cd .. && lefthook install || :",

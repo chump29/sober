@@ -65,7 +65,10 @@ ASYNC_SESSION_LOCAL: Final = async_sessionmaker(
 
 
 @event.listens_for(ENGINE.sync_engine, "connect")
-def _sqlite_pragmas(dbapi_connection: DBAPIConnection, connection_record: ConnectionPoolEntry) -> None:
+def _sqlite_pragmas(
+    dbapi_connection: DBAPIConnection,
+    connection_record: ConnectionPoolEntry,
+) -> None:
     """SQLite pragmas"""
     del connection_record  # unused
 
@@ -124,19 +127,31 @@ class _ISODateTime(TypeDecorator[datetime]):
     impl = Text
     cache_ok = True
 
-    def process_bind_param(self: Self, value: datetime | None, dialect: Dialect) -> str | None:
+    def process_bind_param(
+        self: Self,
+        value: datetime | None,
+        dialect: Dialect,
+    ) -> str | None:
         """Convert datetime to ISO"""
         del self, dialect  # unused
 
         return value.isoformat() if value is not None else None
 
-    def process_literal_param(self: Self, value: datetime | None, dialect: Dialect) -> str:  # pragma: no cover
+    def process_literal_param(
+        self: Self,
+        value: datetime | None,
+        dialect: Dialect,
+    ) -> str:  # pragma: no cover
         """Convert literal datetime to SQL string"""
         del self, dialect  # unused
 
         return f"'{value.isoformat()}'" if value is not None else "NULL"
 
-    def process_result_value(self: Self, value: str | None, dialect: Dialect) -> datetime | None:
+    def process_result_value(
+        self: Self,
+        value: str | None,
+        dialect: Dialect,
+    ) -> datetime | None:
         """Convert ISO to datetime"""
         del self, dialect  # unused
 
@@ -147,17 +162,27 @@ class _ISODateTime(TypeDecorator[datetime]):
 class _DecimalTwoPlaces(TypeDecorator[Decimal]):
     """Convert to Decimal instead of str"""
 
-    impl = Numeric(precision=10, scale=2, asdecimal=True)
+    impl = Numeric(
+        precision=10,
+        scale=2,
+        asdecimal=True,
+    )
     cache_ok = True
 
-    def process_bind_param(self: Self, value: Decimal | float | str | None, dialect: Dialect) -> Decimal | None:
+    def process_bind_param(
+        self: Self,
+        value: Decimal | float | str | None,
+        dialect: Dialect,
+    ) -> Decimal | None:
         """Quantize value during save"""
         del self, dialect  # unused
 
         return _quantize_decimal(value)
 
     def process_literal_param(
-        self: Self, value: Decimal | float | str | None, dialect: Dialect
+        self: Self,
+        value: Decimal | float | str | None,
+        dialect: Dialect,
     ) -> str:  # pragma: no cover
         """Convert literal decimal to SQL string"""
         del self, dialect  # unused
@@ -166,7 +191,11 @@ class _DecimalTwoPlaces(TypeDecorator[Decimal]):
 
         return str(quantized) if quantized is not None else "NULL"
 
-    def process_result_value(self: Self, value: Decimal | float | str | None, dialect: Dialect) -> Decimal | None:
+    def process_result_value(
+        self: Self,
+        value: Decimal | float | str | None,
+        dialect: Dialect,
+    ) -> Decimal | None:
         """Quantize value on get"""
         del self, dialect  # unused
 
@@ -268,8 +297,8 @@ class OTP(_DBModel):
     __tablename__ = "otp"
 
     attempts: Mapped[int] = mapped_column(default=0)
-    hash: Mapped[str] = mapped_column(String(MAX_LEN_STR))
     expires: Mapped[datetime] = mapped_column(_ISODateTime)
+    hash: Mapped[str] = mapped_column(String(MAX_LEN_STR))
     id: Mapped[int] = mapped_column(
         autoincrement=True,
         primary_key=True,

@@ -192,7 +192,7 @@ async def register_user(
         log(msg, str(data))
 
         http_exception(
-            code=status.HTTP_409_CONFLICT,
+            status.HTTP_409_CONFLICT,
             msg=msg,
         )
 
@@ -219,7 +219,7 @@ async def register_user(
         log(msg, str(data))
 
         http_exception(
-            code=status.HTTP_409_CONFLICT,
+            status.HTTP_409_CONFLICT,
             msg=msg,
         )
     except Exception:
@@ -265,7 +265,7 @@ async def login_user(
         log(msg, str(data))
 
         http_exception(
-            code=status.HTTP_401_UNAUTHORIZED,
+            status.HTTP_401_UNAUTHORIZED,
             msg=msg,
             headers={"WWW-Authenticate": AUTH_SCHEME},
         )
@@ -308,7 +308,10 @@ async def forgot(
         return
 
     code = generate_otp()
-    code_hash = hash_otp(user.user_id, code)
+    code_hash = hash_otp(
+        user_id=user.user_id,
+        code=code,
+    )
     expires = ZonedDateTime.now("UTC").add(minutes=OTP_TTL).to_stdlib()
 
     try:
@@ -365,7 +368,7 @@ async def reset(
         log("Password reset (unknown email)", str(data))
 
         http_exception(
-            code=status.HTTP_400_BAD_REQUEST,
+            status.HTTP_400_BAD_REQUEST,
             msg=_INVALID,
         )
 
@@ -377,7 +380,7 @@ async def reset(
         log("Password reset (no active OTP)", str(data))
 
         http_exception(
-            code=status.HTTP_400_BAD_REQUEST,
+            status.HTTP_400_BAD_REQUEST,
             msg=_INVALID,
         )
 
@@ -389,13 +392,16 @@ async def reset(
         log("Password reset (expired or locked OTP)", str(data))
 
         http_exception(
-            code=status.HTTP_400_BAD_REQUEST,
+            status.HTTP_400_BAD_REQUEST,
             msg=_INVALID,
         )
 
     user_id = user.user_id
 
-    expected_hash = hash_otp(user_id, data.code)
+    expected_hash = hash_otp(
+        user_id=user_id,
+        code=data.code,
+    )
 
     if not compare_digest(otp.hash, expected_hash):
         otp.attempts += 1
@@ -410,7 +416,7 @@ async def reset(
         log("Password reset (wrong OTP)", f"{data!s}, attempts={otp.attempts}")
 
         http_exception(
-            code=status.HTTP_400_BAD_REQUEST,
+            status.HTTP_400_BAD_REQUEST,
             msg=_INVALID,
         )
 
@@ -476,7 +482,12 @@ async def get_user(
 
         http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-    if (cached_user := update_seen_at(user.user, now)) is not None:
+    if (
+        cached_user := update_seen_at(
+            user_id=user.user,
+            seen_at=now,
+        )
+    ) is not None:
         return cached_user
 
     # should never happen
@@ -525,7 +536,7 @@ async def update_user(
         log(msg, str(data))
 
         http_exception(
-            code=status.HTTP_400_BAD_REQUEST,
+            status.HTTP_400_BAD_REQUEST,
             msg=msg,
         )
 
@@ -556,7 +567,7 @@ async def update_user(
         log(msg, shorten(user_id))
 
         http_exception(
-            code=status.HTTP_404_NOT_FOUND,
+            status.HTTP_404_NOT_FOUND,
             msg=msg,
         )
 
@@ -662,7 +673,7 @@ async def add_substance(
         log(msg, substance.name)
 
         http_exception(
-            code=status.HTTP_409_CONFLICT,
+            status.HTTP_409_CONFLICT,
             msg=msg,
         )
     except Exception:
@@ -712,7 +723,7 @@ async def delete_substance(
         log(msg, f"substance_id={substance_id}, user={user_name}")
 
         http_exception(
-            code=status.HTTP_404_NOT_FOUND,
+            status.HTTP_404_NOT_FOUND,
             msg=msg,
         )
 
@@ -743,7 +754,11 @@ def _sort_streaks(streaks: list[Streak]) -> list[Streak]:
     )
 
 
-async def _load_substance_with_streaks(db: AsyncSession, substance_id: int) -> Substance | None:
+async def _load_substance_with_streaks(
+    *,
+    db: AsyncSession,
+    substance_id: int,
+) -> Substance | None:
     """Get substance with streaks"""
     substance = await db.scalar(
         select(Substance)
@@ -781,7 +796,7 @@ async def reset_substance(
         log(msg, f"substance_id={substance_id}, user={user.name}")
 
         http_exception(
-            code=status.HTTP_404_NOT_FOUND,
+            status.HTTP_404_NOT_FOUND,
             msg=msg,
         )
 
@@ -811,7 +826,10 @@ async def reset_substance(
 
         http_exception(status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-    s = await _load_substance_with_streaks(db, substance_id)
+    s = await _load_substance_with_streaks(
+        db=db,
+        substance_id=substance_id,
+    )
 
     if s is None:  # pragma: no cover
         log(
@@ -866,7 +884,7 @@ async def update_substance(
         log(msg, f"substance_id={substance_id}, name={substance.name}")
 
         http_exception(
-            code=status.HTTP_409_CONFLICT,
+            status.HTTP_409_CONFLICT,
             msg=msg,
         )
     except Exception:
@@ -882,11 +900,14 @@ async def update_substance(
         log(msg, str(substance))
 
         http_exception(
-            code=status.HTTP_404_NOT_FOUND,
+            status.HTTP_404_NOT_FOUND,
             msg=msg,
         )
 
-    s = await _load_substance_with_streaks(db, substance_id)
+    s = await _load_substance_with_streaks(
+        db=db,
+        substance_id=substance_id,
+    )
 
     if s is None:  # pragma: no cover
         log(
@@ -928,7 +949,7 @@ async def update_substance_streak(
         log(msg, f"substance_id={substance_id}, user={user.name}")
 
         http_exception(
-            code=status.HTTP_404_NOT_FOUND,
+            status.HTTP_404_NOT_FOUND,
             msg=msg,
         )
 
@@ -948,7 +969,7 @@ async def update_substance_streak(
         log(msg, f"substance_id={substance_id}")
 
         http_exception(
-            code=status.HTTP_400_BAD_REQUEST,
+            status.HTTP_400_BAD_REQUEST,
             msg=msg,
         )
 
@@ -987,11 +1008,14 @@ async def update_substance_streak(
         log(msg, f"substance_id={substance_id}")
 
         http_exception(
-            code=status.HTTP_404_NOT_FOUND,
+            status.HTTP_404_NOT_FOUND,
             msg=msg,
         )
 
-    s = await _load_substance_with_streaks(db, substance_id)
+    s = await _load_substance_with_streaks(
+        db=db,
+        substance_id=substance_id,
+    )
 
     if s is None:  # pragma: no cover
         log(
@@ -1018,13 +1042,14 @@ ROUTER.include_router(USER)
 
 # * NOTE: uses X-Email header
 async def _bypass_jwt(
+    *,
     db: DBSession,
     x_email: Annotated[str | None, Header()] = None,
 ) -> UserDTO:
     """Bypass JWT"""
     if not x_email:
         http_exception(
-            code=status.HTTP_400_BAD_REQUEST,
+            status.HTTP_400_BAD_REQUEST,
             msg="Email not specified",
         )
 
@@ -1034,7 +1059,7 @@ async def _bypass_jwt(
 
     if user is None:
         http_exception(
-            code=status.HTTP_404_NOT_FOUND,
+            status.HTTP_404_NOT_FOUND,
             msg="DISABLE_AUTH is enabled, no user found",
         )
 

@@ -13,7 +13,7 @@ from sqlite3 import sqlite_version
 from subprocess import CompletedProcess, run
 from sys import argv, exit as sys_exit
 from tomllib import loads as toml_loads
-from typing import TYPE_CHECKING, Annotated, Final, NamedTuple, Self, TypeIs
+from typing import TYPE_CHECKING, Annotated, Final, NamedTuple, TypeIs
 from urllib.parse import quote
 
 from coverage import Coverage
@@ -178,7 +178,10 @@ def _cmd_build(
     skip_clear: SkipClearOption = False,
 ) -> None:
     """Build command"""
-    _start("build", skip_clear=skip_clear)
+    _start(
+        "build",
+        skip_clear=skip_clear,
+    )
 
     _build(skip_tests=skip_tests)
 
@@ -205,15 +208,6 @@ class _PyProjectDependencies(BaseModel):
     """pyproject.toml sections"""
 
     project: _ProjectDependencies
-    dependency_groups: Annotated[
-        dict[str, list[str]],
-        Field(default_factory=dict, alias="dependency-groups"),
-    ]
-
-    @property
-    def dependencies(self: Self) -> list[str]:
-        """Combined dependencies"""
-        return [*self.project.dependencies, *(dep for group in self.dependency_groups.values() for dep in group)]
 
 
 @cache
@@ -221,7 +215,7 @@ def _get_deps() -> list[str]:
     """Get dependencies"""
     pyproject = toml_loads(Path("pyproject.toml").read_text())
 
-    return _PyProjectDependencies.model_validate(pyproject).dependencies
+    return _PyProjectDependencies.model_validate(pyproject).project.dependencies
 
 
 _RE_SEMVER: Final = re_compile(r"(?:~=|>=)\s*(?P<version>\d+\.\d+\.\d+)")
@@ -236,6 +230,7 @@ def _get_version(name: str) -> str:
             if m := _RE_SEMVER.search(dep):
                 return m.group("version")
             break
+
     return _UNKNOWN
 
 
@@ -270,8 +265,8 @@ class _Package(NamedTuple):
     """Package data"""
 
     name: str
-    slug: str
     version: str
+    slug: str
 
 
 def _get_packages() -> tuple[_Package, ...]:
@@ -279,11 +274,8 @@ def _get_packages() -> tuple[_Package, ...]:
     return (
         _Package(name="FastAPI", slug="fastapi", version=_get_version("fastapi")),
         _Package(name="Pydantic", slug="pydantic", version=_get_version("pydantic")),
-        _Package(name="Pytest", slug="pytest", version=_get_version("pytest")),
         _Package(name="SQLAlchemy", slug="sqlalchemy", version=_get_version("sqlalchemy")),
         _Package(name="SQLite", slug="sqlite", version=sqlite_version),
-        _Package(name="ty", slug="ty", version=_get_version("ty")),
-        _Package(name="Typer", slug="typer", version=_get_version("typer")),
         _Package(name="uv", slug="uv", version=_get_uv_version()),
     )
 
@@ -297,7 +289,13 @@ class _ColorType(StrEnum):
     SUCCESS = "success"
 
 
-def _get_badge(name: str, value: str, slug: str | None = "", color: _ColorType = _ColorType.INFORMATIONAL) -> str:
+def _get_badge(
+    *,
+    color: _ColorType = _ColorType.INFORMATIONAL,
+    name: str,
+    slug: str,
+    value: str,
+) -> str:
     """Build badge"""
     return f"![{name}](https://img.shields.io/badge/{quote(name, safe='')}-{value}-{color}?style=plastic&logo={slug})"
 
@@ -342,8 +340,8 @@ def _docs(
     package_badges = " &nbsp;\n".join(
         _get_badge(
             name=p.name,
-            value=p.version,
             slug=p.slug,
+            value=p.version,
         )
         for p in packages
     )
@@ -434,7 +432,10 @@ def _cmd_docs(
     skip_clear: SkipClearOption = False,
 ) -> None:
     """Docs command"""
-    _start("docs", skip_clear=skip_clear)
+    _start(
+        "docs",
+        skip_clear=skip_clear,
+    )
 
     _docs(skip_tests=skip_tests)
 

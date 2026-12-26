@@ -6,11 +6,8 @@
 
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.168.5-informational?style=plastic&logo=fastapi) &nbsp;
 ![Pydantic](https://img.shields.io/badge/Pydantic-2.14.4-informational?style=plastic&logo=pydantic) &nbsp;
-![Pytest](https://img.shields.io/badge/Pytest-9.2.0-informational?style=plastic&logo=pytest) &nbsp;
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.1.10-informational?style=plastic&logo=sqlalchemy) &nbsp;
 ![SQLite](https://img.shields.io/badge/SQLite-3.55.0-informational?style=plastic&logo=sqlite) &nbsp;
-![ty](https://img.shields.io/badge/ty-1.5.0-informational?style=plastic&logo=ty) &nbsp;
-![Typer](https://img.shields.io/badge/Typer-0.29.5-informational?style=plastic&logo=typer) &nbsp;
 ![uv](https://img.shields.io/badge/uv-0.14.0-informational?style=plastic&logo=uv)
 
 ![Coverage](https://img.shields.io/badge/Coverage-100.00%25-success?style=plastic&logo=v8)

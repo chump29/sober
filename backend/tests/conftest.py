@@ -1,6 +1,5 @@
 """Pytest configuration and fixtures"""
 
-from decimal import Decimal
 from logging import CRITICAL, getLogger
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, patch
@@ -13,9 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from api import _SUBSTANCES_CACHE, _SUBSTANCES_LOCK, ROUTER
 from auth import _USER_CACHE, _USER_LOCK, verify_jwt
 from db import _DBModel, _sqlite_begin, get_db
-from dto import SubstanceDTO
-from tests.fake import fake
-from utils import AUTH_SCHEME, CostType, StatsType
+from tests.factories import OTPFactory, StreakFactory, SubstanceFactory, UserFactory
+from utils import AUTH_SCHEME
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Generator
@@ -28,23 +26,6 @@ for _logger_name in ("guard_core", "guard"):
     _logger.setLevel(CRITICAL)
     _logger.handlers.clear()
     _logger.propagate = False
-
-
-def make_substance_dto() -> SubstanceDTO:
-    """Return randomized SubstanceDTO"""
-    show_cost = fake.boolean()
-
-    return SubstanceDTO(
-        cost=(fake.decimal() if show_cost else Decimal()),
-        costType=fake.enum_value(CostType),
-        id=fake.integer(),
-        name=fake.word(),
-        showCoin=fake.boolean(),
-        showCost=show_cost,
-        showDecimals=fake.boolean(),
-        showTime=fake.boolean(),
-        statsType=fake.enum_value(StatsType),
-    )
 
 
 def auth_headers(token: str) -> dict[str, str]:
@@ -66,6 +47,13 @@ def smtp_mock() -> Generator[AsyncMock]:
     """Mock async SMTP send function"""
     with patch("auth.send", new_callable=AsyncMock) as mock:
         yield mock
+
+
+@pytest.fixture(autouse=True)
+def _bind_db_factories(db_session: AsyncSession) -> None:
+    """Bind SQLAlchemy factories to the active test session"""
+    for factory in (UserFactory, OTPFactory, SubstanceFactory, StreakFactory):
+        factory.__async_session__ = db_session
 
 
 @pytest.fixture(name="db_session")

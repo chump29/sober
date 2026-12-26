@@ -3,7 +3,6 @@
 from tomllib import loads as toml_loads
 from typing import TYPE_CHECKING, Final
 from unittest.mock import patch
-from uuid import uuid4
 
 import pytest
 from anyio import Path as AsyncPath
@@ -16,21 +15,26 @@ from whenever import Instant
 import api
 import db
 from api import ROUTER, _bypass_jwt, _lifespan, get_version
-from db import OTP, Streak, Substance, User, _quantize_decimal, _sqlite_begin, _sqlite_pragmas, get_db
-from dto import (
-    ForgotPasswordData,
-    JWTResponse,
-    LoginData,
-    RegisterData,
-    ResetPasswordData,
-    StreakDTO,
-    UpdateStreakData,
-    UpdateUserData,
-)
+from db import _quantize_decimal, _sqlite_begin, _sqlite_pragmas, get_db
+from dto import StreakDTO, UpdateStreakData
 from env import _Env, env
-from tests.conftest import make_substance_dto
+from tests.factories import (
+    ForgotPasswordDataFactory,
+    JWTResponseFactory,
+    LoginDataFactory,
+    OTPFactory,
+    RegisterDataFactory,
+    ResetPasswordDataFactory,
+    StreakDTOFactory,
+    StreakFactory,
+    SubstanceDTOFactory,
+    SubstanceFactory,
+    UpdateStreakDataFactory,
+    UpdateUserDataFactory,
+    UserDTOFactory,
+    UserFactory,
+)
 from tests.fake import fake
-from utils import AvatarType, CostType, StatsType, get_datetime_now
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -43,52 +47,21 @@ _WAL_MODE: Final = "wal"
 
 def test_stringify_dtos_and_models() -> None:
     """Verify all DTOs and DB models stringify cleanly and validate dates"""
-    now = get_datetime_now()
-    uid = uuid4().hex
-    email = fake.email()
-    pwd = SecretStr(fake.password())
-
     items: tuple[object, ...] = (
-        make_substance_dto(),
-        LoginData(email=email, password=pwd),
-        ForgotPasswordData(email=email),
-        JWTResponse(access_token=uid),
-        RegisterData(email=email, name=fake.first_name(), password=pwd),
-        ResetPasswordData(code="123456", email=email, password=pwd),
-        UpdateStreakData(startDate=now),
-        UpdateUserData(avatarSeed=uid, avatarType=AvatarType.WAVES),
-        User(
-            avatar_type=AvatarType.GLASS.value,
-            created_at=now,
-            email=email,
-            name=fake.first_name(),
-            password=pwd.get_secret_value(),
-            seen_at=now,
-            updated_at=now,
-            user_id=uid,
-        ),
-        Substance(
-            cost_type=CostType.DAY.value,
-            created_at=now,
-            name=fake.word(),
-            stats_type=StatsType.NONE.value,
-            updated_at=now,
-            user_id=uid,
-        ),
-        OTP(
-            attempts=0,
-            expires=now,
-            hash="deadbeef",
-            user_id=uid,
-        ),
-        Streak(
-            created_at=now,
-            end_date=None,
-            start_date=now,
-            substance_id=1,
-            updated_at=now,
-        ),
-        StreakDTO(startDate=now),
+        ForgotPasswordDataFactory.build(),
+        JWTResponseFactory.build(),
+        LoginDataFactory.build(),
+        OTPFactory.build(),
+        RegisterDataFactory.build(),
+        ResetPasswordDataFactory.build(),
+        StreakDTOFactory.build(),
+        StreakFactory.build(),
+        SubstanceDTOFactory.build(),
+        SubstanceFactory.build(),
+        UpdateStreakDataFactory.build(),
+        UpdateUserDataFactory.build(),
+        UserDTOFactory.build(),
+        UserFactory.build(),
     )
 
     for item in items:
@@ -178,9 +151,7 @@ async def test_bypass_jwt_dependency(db_session: AsyncSession) -> None:
     assert unknown_exc.value.status_code == status.HTTP_404_NOT_FOUND
 
     email = fake.email()
-    user = User(email=email.lower(), name=fake.first_name(), password=fake.password())
-    db_session.add(user)
-    await db_session.commit()
+    user = await UserFactory.create_async(email=email.lower())
 
     resolved = await _bypass_jwt(db=db_session, x_email=f"  {email.upper()}  ")
     assert resolved.user == user.user_id

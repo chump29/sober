@@ -57,7 +57,11 @@ _USER_CACHE: Final[LRUCache[str, UserDTO]] = LRUCache(maxsize=CACHE_SIZE)
 _USER_LOCK: Final = RLock()
 
 
-async def _get_cached_user(db: AsyncSession, user_id: str) -> UserDTO | None:
+async def _get_cached_user(
+    *,
+    db: AsyncSession,
+    user_id: str,
+) -> UserDTO | None:
     """Get user"""
     with _USER_LOCK:
         if user_id in _USER_CACHE:
@@ -78,7 +82,11 @@ async def _get_cached_user(db: AsyncSession, user_id: str) -> UserDTO | None:
     return None
 
 
-def update_seen_at(user_id: str, seen_at: datetime) -> UserDTO | None:
+def update_seen_at(
+    *,
+    user_id: str,
+    seen_at: datetime,
+) -> UserDTO | None:
     """Update seen_at"""
     with _USER_LOCK:
         if (cached_user := _USER_CACHE.get(user_id)) is not None:
@@ -135,6 +143,7 @@ def create_jwt(user_id: str) -> str:
 
 
 async def verify_jwt(
+    *,
     token: Annotated[HTTPAuthorizationCredentials, Depends(_BEARER)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> UserDTO:
@@ -161,7 +170,7 @@ async def verify_jwt(
             CONSOLE.print(f"[red][bold]❌ JWT Error:[/] {e}[/]")
 
         http_exception(
-            code=status.HTTP_401_UNAUTHORIZED,
+            status.HTTP_401_UNAUTHORIZED,
             msg=str(e),
             headers={"WWW-Authenticate": AUTH_SCHEME},
         )
@@ -174,12 +183,15 @@ async def verify_jwt(
         log(msg)
 
         http_exception(
-            code=status.HTTP_401_UNAUTHORIZED,
+            status.HTTP_401_UNAUTHORIZED,
             msg=msg,
             headers={"WWW-Authenticate": AUTH_SCHEME},
         )
 
-    user = await _get_cached_user(db, sub)
+    user = await _get_cached_user(
+        db=db,
+        user_id=sub,
+    )
 
     if user is None:
         msg = "User not found"
@@ -187,7 +199,7 @@ async def verify_jwt(
         log(msg, sub)
 
         http_exception(
-            code=status.HTTP_404_NOT_FOUND,
+            status.HTTP_404_NOT_FOUND,
             msg=msg,
         )
 
@@ -204,7 +216,11 @@ def generate_otp() -> str:
     return f"{randbelow(10**OTP_LEN):0{OTP_LEN}d}"
 
 
-def hash_otp(user_id: str, code: str) -> str:
+def hash_otp(
+    *,
+    user_id: str,
+    code: str,
+) -> str:
     """Hash OTP"""
     return hmac_new(
         digestmod=sha256,
@@ -218,7 +234,12 @@ _TEMPLATE: Final = Template(
 )
 
 
-async def send_otp(to: str, name: str, code: str) -> None:
+async def send_otp(
+    *,
+    to: str,
+    name: str,
+    code: str,
+) -> None:
     """Send OTP via SMTP"""
     message = EmailMessage()
     message["From"] = Address(

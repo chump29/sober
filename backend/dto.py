@@ -79,20 +79,6 @@ class _BaseValidation(DTOModel):
         return str(self)
 
 
-class LoginData(_BaseValidation):
-    """Login data"""
-
-    email: EmailStr
-    password: SecretStr = Field(
-        max_length=MAX_LEN_STR,
-        min_length=MIN_LEN_STR,
-    )
-
-    def __str__(self: Self) -> str:
-        """Show LoginData data as string"""
-        return f"email={self.email}"
-
-
 @final
 class ForgotPasswordData(_BaseValidation):
     """Forgot password data"""
@@ -116,6 +102,20 @@ class JWTResponse(_BaseValidation):
         return f"access_token={shorten(self.access_token)}, token_type={self.token_type}"
 
 
+class LoginData(_BaseValidation):
+    """Login data"""
+
+    email: EmailStr
+    password: SecretStr = Field(
+        max_length=MAX_LEN_STR,
+        min_length=MIN_LEN_STR,
+    )
+
+    def __str__(self: Self) -> str:
+        """Show LoginData data as string"""
+        return f"email={self.email}"
+
+
 @final
 class RegisterData(LoginData):
     """Registration data"""
@@ -127,7 +127,10 @@ class RegisterData(LoginData):
 
     @field_validator("name", mode="before")  # must be first decorator
     @classmethod
-    def _sanitize_name(cls: type[Self], name: object) -> object:
+    def _sanitize_name(
+        cls: type[Self],
+        name: object,
+    ) -> object:
         """Sanitize display name"""
         return sanitize(name) if isinstance(name, str) else name
 
@@ -210,7 +213,10 @@ class SubstanceDTO(_BaseValidation):
 
     @field_validator("name", mode="before")  # must be first decorator
     @classmethod
-    def _sanitize_name(cls: type[Self], name: str) -> str:
+    def _sanitize_name(
+        cls: type[Self],
+        name: str,
+    ) -> str:
         """Sanitize name"""
         return sanitize(name)
 

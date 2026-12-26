@@ -112,6 +112,7 @@ def format_datetime(date_time: datetime) -> str:
 
 def http_exception(
     code: int,
+    *,
     msg: str | None = None,
     headers: Mapping[str, str] | None = None,
 ) -> NoReturn:

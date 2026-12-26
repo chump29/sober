@@ -1,7 +1,6 @@
 """Tests for substance CRUD, streak management, caching, and user isolation"""
 
 from typing import TYPE_CHECKING
-from uuid import uuid4
 
 from fastapi import status
 from sqlalchemy import select, update
@@ -10,7 +9,8 @@ from whenever import Instant
 from api import _SUBSTANCES_CACHE, _SUBSTANCES_LOCK
 from db import Streak, Substance
 from dto import SubstanceDTO
-from tests.conftest import auth_headers, make_substance_dto
+from tests.conftest import auth_headers
+from tests.factories import SubstanceDTOFactory
 from tests.fake import fake
 
 if TYPE_CHECKING:
@@ -34,7 +34,7 @@ async def _register_user(client: AsyncClient) -> dict[str, str]:
 
 async def _add_substance(client: AsyncClient, headers: dict[str, str]) -> tuple[dict[str, object], SubstanceDTO]:
     """Create a randomized substance and return (payload, SubstanceDTO)"""
-    payload = make_substance_dto().model_dump(mode="json", by_alias=True)
+    payload = SubstanceDTOFactory.build().model_dump(mode="json", by_alias=True)
     res = await client.post("/api/substances/add", headers=headers, json=payload)
     assert res.status_code == status.HTTP_201_CREATED
     dto = SubstanceDTO.model_validate(res.json())
@@ -62,7 +62,7 @@ async def test_substance_crud_and_caching(client: AsyncClient, db_session: Async
         assert len(_SUBSTANCES_CACHE) == 1
 
     # Update substance
-    new_name = f"{fake.word()}_{uuid4().hex[:6]}"
+    new_name = f"{fake.substance_name()}_{fake.uuid()[:6]}"
     upd_res = await client.patch(
         f"/api/substances/update/{created.id}",
         headers=headers,
@@ -117,10 +117,10 @@ async def test_substance_uniqueness_and_user_isolation(client: AsyncClient) -> N
     assert dup_add.status_code == status.HTTP_409_CONFLICT
 
     # Second substance updated to collide with first -> 409
-    second_payload = {
-        **make_substance_dto().model_dump(mode="json", by_alias=True),
-        "name": f"{fake.word()}_{uuid4().hex[:6]}",
-    }
+    second_payload = SubstanceDTOFactory.build(
+        name=f"{fake.substance_name()}_{fake.uuid()[:6]}",
+    ).model_dump(mode="json", by_alias=True)
+
     second_res = await client.post("/api/substances/add", headers=primary_headers, json=second_payload)
     assert second_res.status_code == status.HTTP_201_CREATED
     second_id: int = second_res.json()["id"]

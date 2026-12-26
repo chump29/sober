@@ -3,7 +3,6 @@
 from re import search
 from typing import TYPE_CHECKING, Final
 from unittest.mock import patch
-from uuid import uuid4
 
 from argon2 import PasswordHasher
 from fastapi import status
@@ -15,6 +14,7 @@ from auth import _USER_CACHE, _USER_LOCK, create_jwt, update_seen_at
 from db import OTP, User
 from dto import UserDTO
 from tests.conftest import auth_headers
+from tests.factories import UserFactory
 from tests.fake import fake
 from utils import AUTH_SCHEME, AvatarType, lower_strip
 
@@ -63,7 +63,7 @@ async def test_reject_invalid_jwt_requests(client: AsyncClient) -> None:
     empty_sub_headers = auth_headers(create_jwt("   "))
     assert (await client.get("/api/user", headers=empty_sub_headers)).status_code == status.HTTP_401_UNAUTHORIZED
 
-    missing_user_headers = auth_headers(create_jwt(uuid4().hex))
+    missing_user_headers = auth_headers(fake.jwt())
     assert (await client.get("/api/user", headers=missing_user_headers)).status_code == status.HTTP_404_NOT_FOUND
 
 
@@ -120,7 +120,7 @@ async def test_user_fetch_cache_and_evict(client: AsyncClient, db_session: Async
     with _USER_LOCK:
         assert dto.user not in _USER_CACHE
 
-    assert update_seen_at(dto.user, t2) is None
+    assert update_seen_at(user_id=dto.user, seen_at=t2) is None
 
 
 async def test_user_profile_updates(client: AsyncClient, db_session: AsyncSession) -> None:
@@ -139,7 +139,7 @@ async def test_user_profile_updates(client: AsyncClient, db_session: AsyncSessio
     assert upd_type.status_code == status.HTTP_200_OK
     assert upd_type.json()["avatarType"] == new_type
 
-    new_seed = uuid4().hex
+    new_seed = fake.uuid()
     upd_seed = await client.patch("/api/user/update", headers=headers, json={"avatarSeed": new_seed})
     assert upd_seed.status_code == status.HTTP_200_OK
     assert upd_seed.json()["avatarSeed"] == new_seed
@@ -153,7 +153,7 @@ async def test_user_profile_updates(client: AsyncClient, db_session: AsyncSessio
     await db_session.execute(delete(User).where(User.email == lower_strip(email)))
     await db_session.commit()
 
-    missing_upd = await client.patch("/api/user/update", headers=headers, json={"avatarSeed": uuid4().hex})
+    missing_upd = await client.patch("/api/user/update", headers=headers, json={"avatarSeed": fake.uuid()})
     assert missing_upd.status_code == status.HTTP_404_NOT_FOUND
 
 
@@ -161,12 +161,13 @@ async def test_rehash_outdated_password_and_register_race(client: AsyncClient, d
     """Verify Argon2 rehash on login and IntegrityError handling on register"""
     weak_hasher = PasswordHasher(time_cost=1, memory_cost=8192, parallelism=1)
     pw = "ValidPass123!"
-    email = f"rehash_{uuid4().hex[:8]}@example.com"
+    email = f"rehash_{fake.uuid()[:8]}@example.com"
     old_hash = weak_hasher.hash(pw)
 
-    user = User(email=email, name="Rehash User", password=old_hash)
-    db_session.add(user)
-    await db_session.commit()
+    user = await UserFactory.create_async(
+        email=email,
+        password=old_hash,
+    )
 
     res = await client.post("/api/auth/login", json={"email": email, "password": pw})
     assert res.status_code == status.HTTP_200_OK
@@ -178,7 +179,7 @@ async def test_rehash_outdated_password_and_register_race(client: AsyncClient, d
         race_res = await client.post(
             "/api/auth/register",
             json={
-                "email": f"race_{uuid4().hex[:8]}@example.com",
+                "email": f"race_{fake.uuid()[:8]}@example.com",
                 "name": "Race User",
                 "password": "ValidPass123!",
             },
