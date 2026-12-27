@@ -8,7 +8,7 @@ import { FetchError, handleError } from "../utils/errors.ts"
 import { getHeaders } from "../utils/jwt.ts"
 import { type FetchClientSettings, FetchClientSettingsSchema, validate } from "../utils/schemas.ts"
 
-const slashRegex = /\/+$/v
+const RE_SLASH = /\/+$/v
 
 /**
  * Fetch data from URL
@@ -35,7 +35,7 @@ const fetchClient = async <S extends GenericSchema>(
     signal: AbortSignal.timeout(env.API_TIMEOUT)
   }
 
-  let endpoint = `${env.API_URL.replace(slashRegex, "")}/`
+  let endpoint = `${env.API_URL.replace(RE_SLASH, "")}/`
   if (s.endpoint !== Endpoint.Version) {
     endpoint += "api/"
   }

@@ -14,6 +14,7 @@ import { parse as ms } from "@lukeed/ms"
 import { default as dayjs } from "dayjs"
 
 import { ONE_SECOND_IN_MS } from "../constants/shared.ts"
+import { Pattern, vibrate } from "../constants/ui.ts"
 import { type ModalProps } from "../types/ui.ts"
 
 /*
@@ -210,6 +211,66 @@ const useAmbientAudio = ({ src, isOpened, isStarted, isMuted, volume }: AmbientA
   }, [isMuted, volume])
 }
 
+const useWakeLock = (isActive: boolean): void => {
+  useEffect((): Optional<() => void> => {
+    if (!(isActive && "wakeLock" in navigator)) {
+      return
+    }
+
+    let isCancelled = false
+
+    let sentinel: Nullable<WakeLockSentinel> = null
+
+    const setSentinel = (next: Nullable<WakeLockSentinel>): void => {
+      sentinel = next
+    }
+
+    const acquire = async (): Promise<void> => {
+      if (sentinel !== null) {
+        return
+      }
+
+      try {
+        const nextSentinel = await navigator.wakeLock.request("screen")
+
+        if (isCancelled) {
+          nextSentinel.release().catch(nop)
+
+          return
+        }
+
+        setSentinel(nextSentinel)
+      } catch {
+        // * NOTE: Ignore if battery saver or OS policy denies wake lock
+      }
+    }
+
+    const handleVisibilityChange = (): void => {
+      if (document.visibilityState === "visible") {
+        setSentinel(null)
+
+        acquire().catch(nop)
+      }
+    }
+
+    acquire().catch(nop)
+
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+
+    return (): void => {
+      isCancelled = true
+
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
+
+      if (sentinel !== null) {
+        sentinel.release().catch(nop)
+
+        setSentinel(null)
+      }
+    }
+  }, [isActive])
+}
+
 const MAX_VOLUME = 100
 
 interface AudioControlsProps {
@@ -262,6 +323,8 @@ const Craving = ({ close, isOpened }: ModalProps): JSX.Element => {
     volume
   })
 
+  useWakeLock(isOpened && !isFinished)
+
   const sessionSeconds = Math.min(seconds, TOTAL_SECONDS)
   const elapsed = TOTAL_SECONDS - sessionSeconds
   const phaseIndex = Math.floor(elapsed / PHASE_SECONDS) % PHASES.length
@@ -305,6 +368,8 @@ const Craving = ({ close, isOpened }: ModalProps): JSX.Element => {
 
   useEffect((): void => {
     if (isFinished) {
+      vibrate(Pattern.Short)
+
       stop()
     }
   }, [isFinished, stop])

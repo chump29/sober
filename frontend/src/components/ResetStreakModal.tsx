@@ -8,6 +8,7 @@ import { showNotification } from "@mantine/notifications"
 import { info } from "@postfmly/logger"
 import { type Nullable } from "@postfmly/types"
 
+import { Pattern, vibrate } from "../constants/ui.ts"
 import { env } from "../env.ts"
 import { useResetSubstance } from "../hooks/mutate.ts"
 import { handleError } from "../utils/errors.ts"
@@ -62,6 +63,8 @@ const ResetStreakModal = ({
 
       return
     }
+
+    vibrate([Pattern.Long, Pattern.Medium, Pattern.Long])
 
     setSelectedSubstance(data)
 

@@ -8,6 +8,7 @@ import { hideNotification, showNotification } from "@mantine/notifications"
 import { info } from "@postfmly/logger"
 import { type Nullable, type Optional } from "@postfmly/types"
 
+import { Pattern, vibrate } from "../constants/ui.ts"
 import { env } from "../env.ts"
 import { useDeleteSubstance } from "../hooks/mutate.ts"
 import { defaultSubstance } from "../types/substances.ts"
@@ -71,6 +72,8 @@ const RemoveSubstanceModal = ({
 
       return
     }
+
+    vibrate([Pattern.Long, Pattern.Medium, Pattern.Long])
 
     if (env.DEBUG) {
       info(`Deleted ID ${id}`)

@@ -1,12 +1,11 @@
 import { fakerEN_US as fake } from "@faker-js/faker"
 import { type Dayjs, default as dayjs } from "dayjs"
-import { titleCase } from "title-case"
 
 import { StatsType } from "../../../src/constants/metrics.ts"
 import { DATETIME_FORMAT } from "../../../src/constants/shared.ts"
 import { CostType } from "../../../src/constants/substances.ts"
 import { type SubstanceDisplay } from "../../../src/types/substances.ts"
-import { getObjectValues } from "../../../src/utils/helpers.ts"
+import { getObjectValues, titleCase } from "../../../src/utils/helpers.ts"
 import { type Streak, type Substance } from "../../../src/utils/schemas.ts"
 
 let nextId = 1

@@ -6,6 +6,7 @@ import { ActionIcon, AppShell, Avatar, Burger, Button, Group, Tooltip } from "@m
 
 import { type Nullable, type Optional } from "@postfmly/types"
 
+import { Pattern, vibrate } from "../constants/ui.ts"
 import { type User } from "../utils/schemas.ts"
 import { UserAvatar } from "./UserAvatar.tsx"
 
@@ -29,87 +30,111 @@ const AppHeader = ({
   onToggleNav,
   openedNav,
   user
-}: AppHeaderProps): JSX.Element => (
-  <AppShell.Header
-    bg="var(--bg-secondary)"
-    px="lg"
-    style={{
-      borderBottom: "1px solid var(--border-default)"
-    }}>
-    <Group h="100%" justify="space-between">
-      <Group>
-        <Burger color="var(--text-primary)" hiddenFrom="sm" onClick={onToggleNav} opened={openedNav} size="sm" />
-        {/* * NOTE: for desktop */}
-        <Tooltip label="Craving">
-          <Button
-            c="var(--accent-orange)"
-            leftSection={<IconExclamationCircle size={20} />}
-            onClick={onOpenCraving}
-            size="xs"
-            variant="light"
-            visibleFrom="sm">
-            Craving
-          </Button>
-        </Tooltip>
-        {/* * NOTE: for mobile */}
-        <Tooltip label="Craving">
-          <ActionIcon
-            aria-label="Craving"
-            c="var(--accent-orange)"
-            hiddenFrom="sm"
-            ml={10}
-            onClick={onOpenCraving}
-            size="lg"
-            variant="light">
-            <IconExclamationCircle size={20} />
-          </ActionIcon>
-        </Tooltip>
-      </Group>
-      <Group>
-        {/* * NOTE: for desktop */}
-        <Tooltip label="Get Support">
-          <Button
-            c="var(--accent-lime)"
-            leftSection={<IconLifebuoy size={20} />}
-            onClick={onOpenSupport}
-            size="xs"
-            variant="light"
-            visibleFrom="sm">
-            Get Support
-          </Button>
-        </Tooltip>
-        {/* * NOTE: for mobile */}
-        <Tooltip label="Get Support">
-          <ActionIcon
-            aria-label="Get Support"
-            c="var(--accent-lime)"
-            hiddenFrom="sm"
-            mr={10}
-            onClick={onOpenSupport}
-            size="lg"
-            variant="light">
-            <IconLifebuoy size={20} />
-          </ActionIcon>
-        </Tooltip>
-        {isLoggedIn ? (
-          <Tooltip label="Log Out">
-            <UserAvatar
-              name={user?.name ?? "User"}
-              onClick={onOpenLogout}
-              seed={user?.avatarSeed ?? undefined}
-              type={user?.avatarType}
-            />
+}: AppHeaderProps): JSX.Element => {
+  const handleCraving = (): void => {
+    vibrate([Pattern.Short, Pattern.Long, Pattern.Short])
+
+    onOpenCraving()
+  }
+
+  return (
+    <AppShell.Header
+      bg="var(--bg-secondary)"
+      px="lg"
+      style={{
+        borderBottom: "1px solid var(--border-default)"
+      }}>
+      <Group h="100%" justify="space-between">
+        <Group>
+          <Burger color="var(--text-primary)" hiddenFrom="sm" onClick={onToggleNav} opened={openedNav} size="sm" />
+          {/* * NOTE: for desktop */}
+          <Tooltip label="Craving">
+            <Button
+              c="var(--accent-orange)"
+              // biome-ignore lint/nursery/noUndeclaredClasses: https://github.com/biomejs/biome/issues/12753
+              className="btn-craving"
+              leftSection={<IconExclamationCircle size={20} />}
+              onClick={handleCraving}
+              size="xs"
+              variant="light"
+              visibleFrom="sm">
+              Craving
+            </Button>
           </Tooltip>
-        ) : (
-          <Tooltip label="Log In">
-            <Avatar color="var(--text-secondary)" data-testid="login" onClick={onOpenLogin} size={36}>
-              <IconUser size={24} />
-            </Avatar>
+          {/* * NOTE: for mobile */}
+          <Tooltip label="Craving">
+            <ActionIcon
+              aria-label="Craving"
+              c="var(--accent-orange)"
+              // biome-ignore lint/nursery/noUndeclaredClasses: https://github.com/biomejs/biome/issues/12753
+              className="btn-craving"
+              hiddenFrom="sm"
+              ml={10}
+              onClick={handleCraving}
+              size="lg"
+              variant="light">
+              <IconExclamationCircle size={20} />
+            </ActionIcon>
           </Tooltip>
-        )}
+        </Group>
+        <Group>
+          {/* * NOTE: for desktop */}
+          <Tooltip label="Get Support">
+            <Button
+              c="var(--accent-lime)"
+              // biome-ignore lint/nursery/noUndeclaredClasses: https://github.com/biomejs/biome/issues/12753
+              className="btn-tactile"
+              leftSection={<IconLifebuoy size={20} />}
+              onClick={onOpenSupport}
+              size="xs"
+              variant="light"
+              visibleFrom="sm">
+              Get Support
+            </Button>
+          </Tooltip>
+          {/* * NOTE: for mobile */}
+          <Tooltip label="Get Support">
+            <ActionIcon
+              aria-label="Get Support"
+              c="var(--accent-lime)"
+              // biome-ignore lint/nursery/noUndeclaredClasses: https://github.com/biomejs/biome/issues/12753
+              className="btn-tactile"
+              hiddenFrom="sm"
+              mr={10}
+              onClick={onOpenSupport}
+              size="lg"
+              variant="light">
+              <IconLifebuoy size={20} />
+            </ActionIcon>
+          </Tooltip>
+          {isLoggedIn ? (
+            <Tooltip label="Log Out">
+              <UserAvatar
+                // biome-ignore lint/nursery/noUndeclaredClasses: https://github.com/biomejs/biome/issues/12753
+                className="btn-tactile"
+                name={user?.name ?? "User"}
+                onClick={onOpenLogout}
+                seed={user?.avatarSeed ?? undefined}
+                type={user?.avatarType}
+              />
+            </Tooltip>
+          ) : (
+            <Tooltip label="Log In">
+              <Avatar
+                // biome-ignore lint/nursery/noUndeclaredClasses: https://github.com/biomejs/biome/issues/12753
+                className="btn-tactile"
+                color="var(--text-secondary)"
+                data-testid="login"
+                onClick={onOpenLogin}
+                size={36}>
+                <IconUser size={24} />
+              </Avatar>
+            </Tooltip>
+          )}
+        </Group>
       </Group>
-    </Group>
-  </AppShell.Header>
-)
+    </AppShell.Header>
+  )
+}
 
 export { AppHeader }

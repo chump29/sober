@@ -1,6 +1,6 @@
 // cSpell: ignore MMMDCCCLXXXVIII
 
-import { describe, expect, mock, test } from "bun:test"
+import { beforeEach, describe, expect, mock, test } from "bun:test"
 
 import { createTheme, MantineProvider, Modal } from "@mantine/core"
 
@@ -8,7 +8,10 @@ import { fakerEN_US as fake } from "@faker-js/faker"
 import { fireEvent, render, screen } from "@testing-library/react"
 
 import { Coin } from "../../../src/components/Coin.tsx"
+import { Pattern } from "../../../src/constants/ui.ts"
 import { type CoinProps } from "../../../src/types/shared.ts"
+
+const vibrateMock = mock((): boolean => true)
 
 const theme = createTheme({
   components: {
@@ -56,6 +59,14 @@ interface CoinCase {
   years: number
 }
 
+beforeEach((): void => {
+  Object.defineProperty(navigator, "vibrate", {
+    configurable: true,
+    value: vibrateMock,
+    writable: true
+  })
+})
+
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
 describe("Coin", (): void => {
   test("displays button and calls openCoin when clicked", (): void => {
@@ -70,6 +81,8 @@ describe("Coin", (): void => {
     fireEvent.click(button)
 
     expect(openCoin).toHaveBeenCalledTimes(1)
+    expect(vibrateMock).toHaveBeenCalledTimes(1)
+    expect(vibrateMock).toHaveBeenCalledWith(Pattern.Medium)
   })
 
   test.each<CoinCase>([

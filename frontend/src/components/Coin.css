@@ -1,0 +1,40 @@
+@keyframes coin-flip-in {
+  0% {
+    opacity: 0;
+    transform: perspective(1000px) rotateY(180deg) scale(0.85);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1000px) rotateY(0deg) scale(1);
+  }
+}
+
+@keyframes coin-text-in {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.coin-flip-enter {
+  animation: coin-flip-in 650ms cubic-bezier(0.22, 1, 0.36, 1) 350ms both;
+}
+
+.coin-text-enter {
+  animation: coin-text-in 350ms ease-out 350ms both;
+}
+
+.coin-tilt .glare {
+  mix-blend-mode: overlay;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coin-flip-enter,
+  .coin-text-enter {
+    animation: none;
+  }
+}

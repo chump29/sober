@@ -1,7 +1,9 @@
-import { type JSX, lazy, Suspense, useState } from "react"
+import { type CSSProperties, type JSX, lazy, Suspense, useCallback, useEffect, useState } from "react"
 
 import { AppShell, Center, Loader, Paper, Stack, Text } from "@mantine/core"
-import { useDisclosure } from "@mantine/hooks"
+import { useDisclosure, useDocumentVisibility } from "@mantine/hooks"
+
+import { match } from "ts-pattern"
 
 import { AppFooter } from "./components/AppFooter.tsx"
 import { AppHeader } from "./components/AppHeader.tsx"
@@ -22,6 +24,11 @@ const Stats = lazy(async () => import("./pages/Stats.tsx").then((m) => ({ defaul
 const Milestones = lazy(async () => import("./pages/Milestones.tsx").then((m) => ({ default: m.Milestones })))
 const Settings = lazy(async () => import("./pages/Settings.tsx").then((m) => ({ default: m.Settings })))
 const Craving = lazy(async () => import("./components/Craving.tsx").then((m) => ({ default: m.Craving })))
+
+const getPageFromHash = (): Page =>
+  match<string, Page>(globalThis.location.hash.slice(1).toLowerCase())
+    .with(Page.Home, Page.Stats, Page.Milestones, Page.Settings, (p: Page) => p)
+    .otherwise(() => Page.Home)
 
 const loading: JSX.Element = (
   <Paper>
@@ -49,8 +56,41 @@ const StatePanel = ({ title, description }: StatePanelProps): JSX.Element => (
   </Paper>
 )
 
+const appShellMainStyle: CSSProperties = {
+  flexDirection: "column",
+  transition: "filter 150ms ease"
+}
+
 const App = (): JSX.Element => {
-  const [page, setPage] = useState<Page>(Page.Home)
+  const [page, setPage] = useState<Page>(getPageFromHash)
+
+  const navigateToPage = useCallback((nextPage: Page): void => {
+    setPage(nextPage)
+
+    const nextHash = nextPage === Page.Home ? "" : `#${nextPage.toLowerCase()}`
+
+    const currentHash = globalThis.location.hash
+
+    if (currentHash !== nextHash) {
+      globalThis.history.pushState(
+        null,
+        "",
+        nextHash === "" ? `${globalThis.location.pathname}${globalThis.location.search}` : nextHash
+      )
+    }
+  }, [])
+
+  useEffect((): (() => void) => {
+    const handleHashChange = (): void => {
+      setPage(getPageFromHash())
+    }
+
+    globalThis.addEventListener("hashchange", handleHashChange)
+
+    return (): void => {
+      globalThis.removeEventListener("hashchange", handleHashChange)
+    }
+  }, [])
 
   const [openedNav, { close: closeNav, toggle: toggleNav }] = useDisclosure(false)
   const [openedLogin, { open: openLogin, close: closeLogin }] = useDisclosure(false)
@@ -74,8 +114,10 @@ const App = (): JSX.Element => {
     validToken
   } = useAuthSession({
     onLogoutSuccess: closeLogout,
-    setPage
+    setPage: navigateToPage
   })
+
+  const hasSubstances = allSubstances !== undefined && allSubstances.length > 0
 
   const renderPage = (): JSX.Element => {
     if (!isDefined(validToken)) {
@@ -90,7 +132,12 @@ const App = (): JSX.Element => {
       user: validToken
     } satisfies SharedProps
 
-    switch (page) {
+    const activePage =
+      (page === Page.Stats || page === Page.Milestones) && !hasSubstances && !(isLoading || isValidating)
+        ? Page.Home
+        : page
+
+    switch (activePage) {
       case Page.Home: {
         if (isLoading || isValidating) {
           return loading
@@ -136,6 +183,10 @@ const App = (): JSX.Element => {
     }
   }
 
+  const visibility = useDocumentVisibility()
+
+  const isPrivacyBlurred = isDefined(validToken) && visibility === "hidden"
+
   return (
     <>
       <AuthModal
@@ -144,8 +195,10 @@ const App = (): JSX.Element => {
         isOpened={openedLogin}
         onAuthenticated={(token: string): void => {
           setSoberUser(token)
+
           closeLogin()
-          setPage(Page.Home)
+
+          navigateToPage(Page.Home)
         }}
         onClose={closeLogin}
       />
@@ -170,7 +223,8 @@ const App = (): JSX.Element => {
           hasSubstances={allSubstances !== undefined && allSubstances.length > 0}
           isLoggedIn={isDefined(validToken)}
           onSelectPage={(nextPage: Page): void => {
-            setPage(nextPage)
+            navigateToPage(nextPage)
+
             closeNav()
           }}
           page={page}
@@ -189,7 +243,11 @@ const App = (): JSX.Element => {
           bg="var(--bg-primary)"
           c="var(--text-primary)"
           display="flex"
-          style={{ flexDirection: "column" }}>
+          style={{
+            ...appShellMainStyle,
+            filter: isPrivacyBlurred ? "blur(14px)" : undefined,
+            userSelect: isPrivacyBlurred ? "none" : undefined
+          }}>
           <Stack
             flex={1}
             maw={1800}

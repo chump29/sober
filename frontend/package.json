@@ -35,11 +35,10 @@
     "docs:skiptests": "bun tasks.ts docs --skip-tests",
     "env": "bun src/env.ts",
     "preinstall": "bunx --bun only-allow bun",
-    "lint": "bun lint:package && bun lint:spell && bun lint:ts && bun lint:biome",
+    "lint": "bun lint:spell && bun lint:ts && bun lint:biome",
     "lint:biome": "biome check --write --verbose --error-on-warnings . ../*.{md,yaml}",
     "lint:biome:ci": "biome ci --verbose --reporter=default --reporter=github --error-on-warnings . ../*.{md,yaml}",
     "lint:ci": "bun lint:ts && bun lint:biome:ci",
-    "lint:package": "bunx --bun package-json-validator-cli",
     "lint:spell": "bun cspell --dot --root .. .",
     "lint:ts": "bun check",
     "prepare": "cd .. && lefthook install || :",
@@ -60,7 +59,7 @@
   "dependencies": {
     "@dicebear/core": "^11.2.1",
     "@dicebear/styles": "^11.2.1",
-    "@jarrodek/pluralize": "1.0.2",
+    "@formkit/auto-animate": "^0.11.0",
     "@lukeed/ms": "2.0.2",
     "@mantine/charts": "^9.9.2",
     "@mantine/core": "^9.9.2",
@@ -72,16 +71,15 @@
     "@mesh-gradient/react": "^2.0.2",
     "@postfmly/logger": "^1.2.16",
     "@tabler/icons-react": "^3.62.0",
-    "balloons-js": "^0.0.3",
     "colord": "^2.14.1",
     "cr-numeral": "^2.1.0",
     "dayjs": "^1.11.23",
     "dequal": "^2.0.3",
-    "js-confetti": "^0.13.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-parallax-tilt": "^1.7.366",
+    "react-rewards": "^3.2.0",
     "swr": "^2.5.1",
-    "title-case": "^4.3.2",
     "ts-pattern": "^5.9.2",
     "valibot": "^1.6.0",
     "zustand": "^5.1.1"
@@ -90,7 +88,7 @@
     "@castlenine/vite-plugin-remove-attribute": "^2.1.0",
     "@faker-js/faker": "^10.6.0",
     "@happy-dom/global-registrator": "^21.0.4",
-    "@postfmly/config": "^1.6.86",
+    "@postfmly/config": "^1.6.89",
     "@postfmly/types": "^1.0.19",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
@@ -98,7 +96,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
-    "ansis": "^4.6.0",
+    "ansis": "^4.6.1",
     "citty": "^0.2.2",
     "lightningcss": "^1.33.0",
     "ts-markdown-builder": "^0.7.0",
@@ -118,7 +116,6 @@
     "arm64"
   ],
   "patchedDependencies": {
-    "@jarrodek/pluralize@1.0.2": "patches/@jarrodek%2Fpluralize@1.0.2.patch",
     "@lukeed/ms@2.0.2": "patches/@lukeed%2Fms@2.0.2.patch"
   }
 }

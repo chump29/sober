@@ -10,20 +10,17 @@ import { info } from "@postfmly/logger"
 import { type Nullable, type Optional } from "@postfmly/types"
 
 import { default as dayjs } from "dayjs"
-import { titleCase } from "title-case"
 
 import { DATETIME_FORMAT, MAX_LEN_STR } from "../constants/shared.ts"
-import { MAX_SUBSTANCES } from "../constants/ui.ts"
+import { MAX_SUBSTANCES, Pattern, vibrate } from "../constants/ui.ts"
 import { env } from "../env.ts"
 import { useAddSubstance, useUpdateSubstance } from "../hooks/mutate.ts"
 import { defaultSubstance } from "../types/substances.ts"
 import { handleError } from "../utils/errors.ts"
-import { isDefined } from "../utils/helpers.ts"
+import { isDefined, titleCase } from "../utils/helpers.ts"
 import { type Substance } from "../utils/schemas.ts"
 
-const spaceRegex = /\s+/gv
-
-const formatName = (s: string): string => titleCase(s.trim().replace(spaceRegex, " "))
+const formatName = (s: string): string => titleCase(s)
 
 const inputStyles: TextInputProps["styles"] = {
   input: {
@@ -120,6 +117,8 @@ const SubstanceFormModal = ({
 
     setSelectedSubstance(data)
 
+    vibrate(Pattern.Medium)
+
     showNotification({
       color: "var(--accent-green)",
       icon: <IconCheck color="var(--text-primary)" size={20} />,
@@ -202,6 +201,8 @@ const SubstanceFormModal = ({
     })
 
     setSelectedSubstance(data)
+
+    vibrate(Pattern.Medium)
 
     if (env.DEBUG) {
       info(`Renamed ID ${id} to ${name}`)

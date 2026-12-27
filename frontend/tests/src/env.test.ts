@@ -20,7 +20,7 @@ describe("env", (): void => {
   test("DEBUG", (): void => {
     expect(env.DEBUG).toBeBoolean()
 
-    expect(env.DEBUG).toBeFalse()
+    expect(env.DEBUG).toBeTrue() // * NOTE: set in .env.test
   })
 
   test("TEST_FULL", (): void => {
@@ -31,5 +31,19 @@ describe("env", (): void => {
     expect(env.TITLE).toBeString()
 
     expect(env.TITLE.length).toBeGreaterThan(0)
+  })
+
+  test("throws when required environment variables are missing", async (): Promise<void> => {
+    const originalTitle = import.meta.env["VITE_TITLE"]
+
+    const invalidEnvModule = "../../src/env.ts?invalid"
+
+    try {
+      Reflect.deleteProperty(import.meta.env, "VITE_TITLE")
+
+      await expect(import(invalidEnvModule)).rejects.toThrow("Could not parse environment variables")
+    } finally {
+      import.meta.env["VITE_TITLE"] = originalTitle
+    }
   })
 })

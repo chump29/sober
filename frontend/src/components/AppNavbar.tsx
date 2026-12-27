@@ -13,9 +13,8 @@ import { AppShell, Box, Divider, NavLink, type NavLinkProps, Stack, Text, Toolti
 
 import { type Nullable } from "@postfmly/types"
 
-import { titleCase } from "title-case"
-
 import { Page } from "../constants/ui.ts"
+import { titleCase } from "../utils/helpers.ts"
 import { Logo } from "./Logo.tsx"
 
 interface Nav<T> {

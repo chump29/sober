@@ -3,24 +3,22 @@ import { type JSX, useEffect, useEffectEvent, useMemo, useRef, useState } from "
 import { IconConfetti, IconLogout } from "@tabler/icons-react"
 
 import { Stack, Text, Tooltip } from "@mantine/core"
-import { useInterval, useLocalStorage } from "@mantine/hooks"
+import { useInterval, useLocalStorage, useViewportSize } from "@mantine/hooks"
 import { showNotification } from "@mantine/notifications"
 
 import { info } from "@postfmly/logger"
 import { type Nullable, type Optional } from "@postfmly/types"
 
-import { default as pluralize } from "@jarrodek/pluralize"
-import { balloons } from "balloons-js"
 import { default as dayjs } from "dayjs"
 import { dequal as equal } from "dequal/lite"
-import { default as JSConfetti } from "js-confetti"
+import { balloon, confetti, fire, firework } from "react-rewards"
 import { useSWRConfig } from "swr"
 import { default as useSWR } from "swr/immutable"
 import { array } from "valibot"
 
 import { Endpoint, HttpMethod } from "../constants/endpoints.ts"
 import { DATETIME_FORMAT_MILESTONE, ONE_SECOND_IN_MS } from "../constants/shared.ts"
-import { Page } from "../constants/ui.ts"
+import { Page, Pattern, vibrate } from "../constants/ui.ts"
 import { env } from "../env.ts"
 import { fetchClient } from "../services/fetchClient.ts"
 import { type Milestone, type MilestoneReached } from "../types/metrics.ts"
@@ -28,7 +26,7 @@ import { defaultSubstance, type SubstanceDisplay } from "../types/substances.ts"
 import { getMilestones } from "../utils/calc.ts"
 import { useDisplayStoreActions, useSelectedSubstance } from "../utils/displayStore.ts"
 import { handleError } from "../utils/errors.ts"
-import { isDefined } from "../utils/helpers.ts"
+import { isDefined, pluralize } from "../utils/helpers.ts"
 import { getAllColors } from "../utils/palette.ts"
 import {
   type FetchClientSettings,
@@ -42,8 +40,6 @@ import {
 import { getStartDate } from "../utils/substances.ts"
 
 const INVALID_USER = "__INVALID_USER__"
-
-const confetti = new JSConfetti()
 
 type TokenKey = Readonly<[string, string]>
 
@@ -152,7 +148,7 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionOptions): AuthS
     }
 
     if (env.DEBUG) {
-      info(`Got ${pluralize("substance", data.length, true)} from API`)
+      info(`Got ${pluralize("substance", data.length)} from API`)
     }
 
     return data
@@ -285,6 +281,60 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionOptions): AuthS
 
   const celebratedRef = useRef<boolean>(false)
 
+  const { height, width } = useViewportSize()
+
+  const triggerCelebration = useEffectEvent((): void => {
+    const viewportWidth = width > 0 ? width : window.innerWidth
+    const viewportHeight = height > 0 ? height : window.innerHeight
+
+    const THREE = 3
+    const LOWER_THIRD = 2 / THREE
+
+    const colors = getAllColors()
+
+    const origin = {
+      x: viewportWidth / 2,
+      y: viewportHeight * LOWER_THIRD
+    }
+
+    const confettiOptions = {
+      config: {
+        colors,
+        drag: 1.5,
+        spread: 120
+      },
+      origin
+    }
+
+    const balloonOptions = {
+      config: {
+        colors,
+        count: 20,
+        gravity: -500,
+        spread: 180,
+        velocity: 750
+      },
+      origin
+    }
+
+    const fireworkOptions = {
+      config: {
+        colors,
+        count: 5,
+        drag: 1.5,
+        radius: 250,
+        spread: 180
+      },
+      origin
+    }
+
+    fire(confetti, confettiOptions)
+    fire(balloon, balloonOptions)
+    fire(firework, fireworkOptions)
+
+    vibrate([Pattern.Short, Pattern.Long, Pattern.Medium])
+  })
+
   useEffect((): void => {
     if (!isDefined(validToken)) {
       celebratedRef.current = false
@@ -321,8 +371,7 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionOptions): AuthS
       return
     }
 
-    confetti.addConfetti({ confettiColors: getAllColors() }).catch(handleError)
-    balloons().catch(handleError)
+    triggerCelebration()
 
     const [first] = milestones
 

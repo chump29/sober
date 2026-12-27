@@ -4,6 +4,7 @@ import { IconLifebuoy, IconMessage, IconPhone, IconX } from "@tabler/icons-react
 
 import { Button, Group, Modal, Paper, Stack, Text, ThemeIcon, Title, Tooltip } from "@mantine/core"
 
+import { Pattern, vibrate } from "../constants/ui.ts"
 import { type ModalProps } from "../types/ui.ts"
 
 interface Support {
@@ -45,6 +46,10 @@ const numbers: Readonly<Support[]> = [
     smsText: "HOME"
   }
 ]
+
+const handleClick = (): void => {
+  vibrate(Pattern.Medium)
+}
 
 const Support = ({ close, isOpened }: ModalProps): JSX.Element => (
   <Modal onClose={close} opened={isOpened}>
@@ -104,6 +109,7 @@ const Support = ({ close, isOpened }: ModalProps): JSX.Element => (
                             <IconPhone size={12} />
                           </ThemeIcon>
                         }
+                        onClick={handleClick}
                         size="xs">
                         {`Call ${support.number}`}
                       </Button>
@@ -124,6 +130,7 @@ const Support = ({ close, isOpened }: ModalProps): JSX.Element => (
                             <IconMessage size={12} />
                           </ThemeIcon>
                         }
+                        onClick={handleClick}
                         size="xs">
                         {support.smsText === undefined
                           ? `Text ${smsTarget}`
@@ -139,7 +146,7 @@ const Support = ({ close, isOpened }: ModalProps): JSX.Element => (
       </Stack>
       <Text c="var(--text-muted)" size="xs" ta="center">
         If you are in immediate physical danger, please call{" "}
-        <Text c="var(--accent-red)" component="a" fw="bold" href="tel:911">
+        <Text c="var(--accent-red)" component="a" fw="bold" href="tel:911" onClick={handleClick}>
           911
         </Text>{" "}
         or go to your nearest emergency room.

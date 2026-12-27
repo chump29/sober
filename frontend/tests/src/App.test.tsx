@@ -9,7 +9,7 @@ import { Avatar, createTheme, MantineProvider, Modal } from "@mantine/core"
 import { type Nullable, type Optional } from "@postfmly/types"
 
 import { fakerEN_US as fake } from "@faker-js/faker"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { type UserEvent, userEvent } from "@testing-library/user-event"
 import { default as dayjs } from "dayjs"
 import { match, P } from "ts-pattern"
@@ -23,7 +23,7 @@ import {
   MIN_LEN_STR,
   OTP_LEN
 } from "../../src/constants/shared.ts"
-import { AvatarType, Page } from "../../src/constants/ui.ts"
+import { AvatarType, Page, Pattern } from "../../src/constants/ui.ts"
 import { type UserAvatarProps } from "../../src/types/shared.ts"
 import { type ModalProps } from "../../src/types/ui.ts"
 import { type DisplayActions } from "../../src/utils/displayStore.ts"
@@ -31,6 +31,8 @@ import { handleError } from "../../src/utils/errors.ts"
 import { type Substance, SubstanceSchema, type User, validate } from "../../src/utils/schemas.ts"
 import { getStartDate } from "../../src/utils/substances.ts"
 import { getSubstance, getSubstanceStartingAt } from "./utils/helpers.ts"
+
+const vibrateMock = mock((): boolean => true)
 
 const version = fake.system.semver()
 
@@ -73,21 +75,18 @@ globalThis.fetch = Object.assign(fetchMock, {
 
 type MockComponent = Record<string, unknown>
 
-const confettiMock = mock().mockResolvedValue(undefined)
-mock.module(
-  "js-confetti",
-  (): MockComponent => ({
-    default: class {
-      readonly addConfetti = confettiMock
-    }
-  })
-)
+const fireMock = mock((): void => undefined)
+const confettiPreset = { id: "confetti" }
+const balloonPreset = { id: "balloon" }
+const fireworkPreset = { id: "firework" }
 
-const balloonsMock = mock().mockResolvedValue(undefined)
 mock.module(
-  "balloons-js",
+  "react-rewards",
   (): MockComponent => ({
-    balloons: balloonsMock
+    balloon: balloonPreset,
+    confetti: confettiPreset,
+    fire: fireMock,
+    firework: fireworkPreset
   })
 )
 
@@ -336,6 +335,8 @@ const mountApp = async (): Promise<ReturnType<typeof render>> => {
 beforeEach(async (): Promise<void> => {
   localStorage.clear()
 
+  globalThis.history.replaceState(null, "", "/")
+
   token = fake.internet.jwt()
 
   userProfile = {
@@ -350,6 +351,12 @@ beforeEach(async (): Promise<void> => {
   hasFetchedVersion = false
   substances = [substance]
   versionData = `v${version}`
+
+  Object.defineProperty(navigator, "vibrate", {
+    configurable: true,
+    value: vibrateMock,
+    writable: true
+  })
 
   await mountApp()
 })
@@ -585,18 +592,19 @@ describe("App", (): void => {
 
     await logInAndClick("nav-stats", user)
 
-    expect(await screen.findByTestId(Page.Stats)).toBeInTheDocument()
+    expect(globalThis.location.hash).toBe(`#${Page.Stats}`)
 
     await user.click(screen.getByTestId("nav-milestones"))
 
-    expect(await screen.findByTestId(Page.Milestones)).toBeInTheDocument()
+    expect(globalThis.location.hash).toBe(`#${Page.Milestones}`)
 
     await user.click(screen.getByTestId("nav-settings"))
 
-    expect(await screen.findByTestId(Page.Settings)).toBeInTheDocument()
+    expect(globalThis.location.hash).toBe(`#${Page.Settings}`)
 
     await user.click(screen.getByTestId("nav-home"))
 
+    expect(globalThis.location.hash).toBe("")
     expect(screen.queryByTestId(Page.Settings)).toBeNull()
     expect(await screen.findByTestId(Page.Home)).toBeInTheDocument()
   })
@@ -856,7 +864,7 @@ describe("App", (): void => {
     })
   })
 
-  test("triggers confetti and notification when milestones are reached since last visit", async (): Promise<void> => {
+  test("triggers celebration and notification when milestones are reached since last visit", async (): Promise<void> => {
     const TWENTY_FIVE = 25
     const startDate = dayjs().subtract(TWENTY_FIVE, "hours").utc().format(DATETIME_FORMAT)
 
@@ -877,10 +885,17 @@ describe("App", (): void => {
 
     await doLogin()
 
+    const THREE = 3
+
     await waitFor((): void => {
-      expect(confettiMock).toHaveBeenCalledTimes(1)
+      expect(fireMock).toHaveBeenCalledTimes(THREE)
     })
 
+    expect(fireMock).toHaveBeenNthCalledWith(1, confettiPreset, expect.anything())
+    expect(fireMock).toHaveBeenNthCalledWith(2, balloonPreset, expect.anything())
+    expect(fireMock).toHaveBeenNthCalledWith(THREE, fireworkPreset, expect.anything())
+    expect(vibrateMock).toHaveBeenCalledTimes(1)
+    expect(vibrateMock).toHaveBeenCalledWith([Pattern.Short, Pattern.Long, Pattern.Medium])
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         title: "Milestone Reached"
@@ -938,6 +953,8 @@ describe("App", (): void => {
     await user.click(screen.getByRole("button", { name: "Close Craving" }))
 
     expect(screen.queryByTestId("craving")).toBeNull()
+    expect(vibrateMock).toHaveBeenCalledTimes(1)
+    expect(vibrateMock).toHaveBeenCalledWith([Pattern.Short, Pattern.Long, Pattern.Short])
   })
 
   test("validates max length rules on auth inputs", async (): Promise<void> => {
@@ -1071,5 +1088,77 @@ describe("App", (): void => {
     expect(screen.getByRole("button", { name: "Log In" })).toBeEnabled()
 
     pendingLoginSpy.mockRestore()
+  })
+
+  test("syncs active page with URL hash and responds to hashchange", async (): Promise<void> => {
+    const user = await doLogin()
+
+    await user.click(screen.getByTestId("nav-stats"))
+
+    expect(globalThis.location.hash).toBe(`#${Page.Stats}`)
+    expect(await screen.findByTestId(Page.Stats)).toBeInTheDocument()
+
+    await act(async (): Promise<void> => {
+      globalThis.location.hash = `#${Page.Settings}`
+
+      globalThis.dispatchEvent(new HashChangeEvent("hashchange"))
+
+      await Promise.resolve()
+    })
+
+    expect(await screen.findByTestId(Page.Settings)).toBeInTheDocument()
+
+    await user.click(screen.getByTestId("nav-home"))
+
+    expect(globalThis.location.hash).toBe("")
+    expect(await screen.findByTestId(Page.Home)).toBeInTheDocument()
+  })
+
+  test("falls back to Home when hash targets Stats with no substances", async (): Promise<void> => {
+    cleanup()
+
+    substances = []
+
+    localStorage.setItem("soberUser", token)
+
+    globalThis.location.hash = `#${Page.Stats}`
+
+    await mountApp()
+
+    expect(screen.getByText("No Substances Found")).toBeInTheDocument()
+  })
+
+  test("blurs main content when logged in and document becomes hidden", async (): Promise<void> => {
+    await doLogin()
+
+    const main = document.querySelector("main")
+
+    expect(main).not.toHaveStyle({ filter: "blur(14px)" })
+
+    await act(async (): Promise<void> => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: "hidden"
+      })
+
+      document.dispatchEvent(new Event("visibilitychange"))
+
+      await Promise.resolve()
+    })
+
+    expect(main).toHaveStyle({ filter: "blur(14px)" })
+
+    await act(async (): Promise<void> => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: "visible"
+      })
+
+      document.dispatchEvent(new Event("visibilitychange"))
+
+      await Promise.resolve()
+    })
+
+    expect(main).not.toHaveStyle({ filter: "blur(14px)" })
   })
 })

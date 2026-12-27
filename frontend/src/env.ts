@@ -12,7 +12,7 @@ const EnvSchema = object({
   API_TIMEOUT: optional(TimeoutSchema, ms("30s")),
   TEST_FULL: optional(BooleanSchema, false),
   VITE_API_URL: optional(EmptyOrUrlSchema, ""), // * NOTE: set in .env.local
-  VITE_DEBUG: optional(BooleanSchema, false), // * NOTE: set in .env.local
+  VITE_DEBUG: optional(BooleanSchema, false), // * NOTE: set in .env.local/.env.test
   VITE_TITLE: TitleSchema // * NOTE: set in .env
 })
 

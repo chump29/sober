@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from api import _SUBSTANCES_CACHE, _SUBSTANCES_LOCK, ROUTER
 from auth import _USER_CACHE, _USER_LOCK, verify_jwt
 from db import _DBModel, _sqlite_begin, get_db
-from tests.factories import OTPFactory, StreakFactory, SubstanceFactory, UserFactory
+from tests.factories import UserFactory
 from utils import AUTH_SCHEME
 
 if TYPE_CHECKING:
@@ -51,9 +51,8 @@ def smtp_mock() -> Generator[AsyncMock]:
 
 @pytest.fixture(autouse=True)
 def _bind_db_factories(db_session: AsyncSession) -> None:
-    """Bind SQLAlchemy factories to the active test session"""
-    for factory in (UserFactory, OTPFactory, SubstanceFactory, StreakFactory):
-        factory.__async_session__ = db_session
+    """Bind SQLAlchemy factory to the active test session"""
+    UserFactory.__async_session__ = db_session
 
 
 @pytest.fixture(name="db_session")

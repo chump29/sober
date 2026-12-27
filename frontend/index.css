@@ -115,3 +115,60 @@
   --ai-color: var(--text-dark) !important;
   color: var(--text-dark) !important;
 }
+
+@keyframes calm-pulse {
+  0% {
+    outline: 2px solid transparent;
+    outline-offset: 0;
+  }
+  7% {
+    outline: 2px solid color-mix(in oklch, var(--accent-orange) 40%, transparent);
+    outline-offset: 2px;
+  }
+  18%,
+  100% {
+    outline: 2px solid transparent;
+    outline-offset: 7px;
+  }
+}
+.btn-craving {
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 180ms ease;
+  animation: calm-pulse 10s ease-out 5s infinite;
+  will-change: transform;
+}
+@media (hover: hover) {
+  .btn-craving:hover:not(:disabled) {
+    filter: brightness(1.06);
+    transform: translateY(-2px) scale(1.02);
+  }
+}
+.btn-craving:active:not(:disabled) {
+  transform: translateY(1px) scale(0.97);
+  transition-duration: 80ms;
+}
+
+.btn-tactile {
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease;
+  will-change: transform;
+}
+@media (hover: hover) {
+  .btn-tactile:hover:not(:disabled) {
+    transform: translateY(-2px) scale(1.02);
+  }
+}
+.btn-tactile:active:not(:disabled) {
+  transform: translateY(1px) scale(0.97);
+  transition-duration: 80ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-tactile,
+  .btn-craving {
+    transition: none;
+    animation: none;
+  }
+}

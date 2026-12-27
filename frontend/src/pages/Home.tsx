@@ -37,6 +37,7 @@ import { hideNotification, showNotification } from "@mantine/notifications"
 import { info } from "@postfmly/logger"
 import { type Nullable } from "@postfmly/types"
 
+import { useAutoAnimate } from "@formkit/auto-animate/react"
 import { default as dayjs } from "dayjs"
 
 import { Coin } from "../components/Coin.tsx"
@@ -131,6 +132,8 @@ const Home = ({
   substances,
   user
 }: SharedProps): JSX.Element => {
+  const [parent] = useAutoAnimate()
+
   const [openedCoin, { open: openCoin, close: closeCoin }] = useDisclosure(false)
   const [openedReset, { open: openReset, close: closeReset }] = useDisclosure(false)
   const [isResettingSubstance, setIsResettingSubstance] = useState<boolean>(false)
@@ -250,7 +253,7 @@ const Home = ({
         setSelectedSubstance={setSelectedSubstance}
         user={user}
       />
-      <Stack>
+      <Stack ref={parent}>
         <Grid>
           <Grid.Col
             span={{

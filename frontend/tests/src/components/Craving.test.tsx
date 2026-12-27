@@ -8,11 +8,14 @@ import { createTheme, MantineProvider, Modal } from "@mantine/core"
 // biome-ignore lint/performance/noNamespaceImport: re-exporting real hooks
 import * as mantineHooks from "@mantine/hooks"
 
-import { type Nullable } from "@postfmly/types"
+import { type Nullable, type Optional } from "@postfmly/types"
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 
+import { Pattern } from "../../../src/constants/ui.ts"
 import { type ModalProps } from "../../../src/types/ui.ts"
+
+const vibrateMock = mock((): boolean => true)
 
 interface UseIntervalReturn {
   readonly active: boolean
@@ -125,6 +128,30 @@ const MockAudioContext = function MockAudioContext(): MockAudioContextInstance {
 
   return ctx
 }
+
+interface MockWakeLockSentinel {
+  release: ReturnType<typeof mock<() => Promise<void>>>
+  released: boolean
+  type: "screen"
+}
+
+let latestWakeLock: Nullable<MockWakeLockSentinel> = null
+
+const requestWakeLockMock = mock(async (): Promise<MockWakeLockSentinel> => {
+  const sentinel: MockWakeLockSentinel = {
+    release: mock(async (): Promise<void> => {
+      sentinel.released = true
+
+      await Promise.resolve()
+    }),
+    released: false,
+    type: "screen"
+  }
+
+  latestWakeLock = sentinel
+
+  return await Promise.resolve(sentinel)
+})
 
 Object.defineProperty(globalThis, "Audio", {
   configurable: true,
@@ -243,6 +270,20 @@ beforeEach((): void => {
   latestAudio = null
 
   latestAudioContext = null
+
+  latestWakeLock = null
+
+  Object.defineProperty(navigator, "wakeLock", {
+    configurable: true,
+    value: { request: requestWakeLockMock },
+    writable: true
+  })
+
+  Object.defineProperty(navigator, "vibrate", {
+    configurable: true,
+    value: vibrateMock,
+    writable: true
+  })
 })
 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
@@ -327,6 +368,8 @@ describe("Craving", (): void => {
       )
     ).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Mute" })).toBeNull()
+    expect(vibrateMock).toHaveBeenCalledTimes(1)
+    expect(vibrateMock).toHaveBeenCalledWith(Pattern.Short)
   })
 
   test("calls close and stops interval when Back button is clicked", async (): Promise<void> => {
@@ -498,5 +541,87 @@ describe("Craving", (): void => {
       },
       { timeout: 2000 }
     )
+  })
+
+  test("acquires screen wake lock while active, re-acquires on visibilitychange, and releases on completion", async (): Promise<void> => {
+    renderCraving({ isOpened: true })
+
+    await waitFor((): void => {
+      expect(requestWakeLockMock).toHaveBeenCalledTimes(1)
+      expect(requestWakeLockMock).toHaveBeenCalledWith("screen")
+    })
+
+    const firstSentinel = latestWakeLock
+
+    expect(firstSentinel?.released).toBe(false)
+
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "visible"
+    })
+
+    document.dispatchEvent(new Event("visibilitychange"))
+
+    await waitFor((): void => {
+      expect(requestWakeLockMock).toHaveBeenCalledTimes(2)
+    })
+
+    advanceSeconds(READY_SECONDS + TOTAL_SECONDS)
+
+    await waitFor((): void => {
+      expect(latestWakeLock?.release).toHaveBeenCalledTimes(1)
+      expect(latestWakeLock?.released).toBe(true)
+    })
+  })
+
+  test("handles wakeLock rejection, hidden visibility, and unmounting while wakeLock request is pending", async (): Promise<void> => {
+    requestWakeLockMock.mockRejectedValueOnce(new Error("Wake lock denied"))
+
+    const { rerenderCraving } = renderCraving({ isOpened: true })
+
+    await waitFor((): void => {
+      expect(requestWakeLockMock).toHaveBeenCalledTimes(1)
+    })
+
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "hidden"
+    })
+
+    document.dispatchEvent(new Event("visibilitychange"))
+
+    expect(requestWakeLockMock).toHaveBeenCalledTimes(1)
+
+    rerenderCraving({ isOpened: false })
+
+    let resolvePending: Optional<(s: MockWakeLockSentinel) => void>
+
+    requestWakeLockMock.mockImplementationOnce(
+      async (): Promise<MockWakeLockSentinel> =>
+        await new Promise<MockWakeLockSentinel>((resolve): void => {
+          resolvePending = resolve
+        })
+    )
+
+    rerenderCraving({ isOpened: true })
+
+    await waitFor((): void => {
+      expect(requestWakeLockMock).toHaveBeenCalledTimes(2)
+    })
+
+    rerenderCraving({ isOpened: false })
+
+    const lateSentinel: MockWakeLockSentinel = {
+      release: mock(async (): Promise<void> => Promise.resolve()),
+      released: false,
+      type: "screen"
+    }
+
+    await act(async (): Promise<void> => {
+      resolvePending?.(lateSentinel)
+      await Promise.resolve()
+    })
+
+    expect(lateSentinel.release).toHaveBeenCalledTimes(1)
   })
 })

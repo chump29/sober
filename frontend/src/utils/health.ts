@@ -2,14 +2,13 @@
 
 import { type Optional, type Prettify } from "@postfmly/types"
 
-import { default as pluralize } from "@jarrodek/pluralize"
 import { match } from "ts-pattern"
 
 import { StatsType } from "../constants/metrics.ts"
 import { FACTOR } from "../constants/shared.ts"
 import { type Chart, type Savings } from "../types/metrics.ts"
 import { TIME } from "./calc.ts"
-import { round } from "./helpers.ts"
+import { pluralize, round } from "./helpers.ts"
 
 /*
  * Recovery percentages are modeled using standard exponential saturation curves (1 − e⁻ᵏᵗ)
@@ -166,7 +165,7 @@ const buildSavingsChart = (savings: Savings, days: number, isMobile: boolean): C
 
   return [
     ...milestones,
-    { days, label: isMobile ? "Today" : `Today (${pluralize("Day", intDays, true)})`, savings: savings.today },
+    { days, label: isMobile ? "Today" : `Today (${pluralize("Day", intDays)})`, savings: savings.today },
     { days: intDays + TIME.DAYS_PER_YEAR, label: isMobile ? "+1 Year" : "1 Year From Now", savings: savings.next }
   ].sort((a: Chart, b: Chart): number => a.days - b.days)
 }

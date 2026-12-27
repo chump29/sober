@@ -76,6 +76,37 @@ const getRandomSeed = (): string => crypto.randomUUID().replaceAll("-", "")
 /** Clamp to non-negative value */
 const nonNegative = (n: number): number => Math.max(0, n)
 
+/**
+ * Pluralize word
+ * @param word Non-pluralized word
+ * @remarks Adds "s" if count is != 1
+ * @param count Number to evaluate
+ * @returns `count` and word
+ * @example const cats = ["mine"]; pluralize("Cat", cats.length) // 1 Cat
+ * @example const cats = ["mine", "yours"]; pluralize("Cat", cats.length) // 2 Cats
+ */
+const pluralize = (word: string, count: number): string => {
+  const newWord = count === 1 ? word : `${word}s`
+
+  return `${count.toLocaleString()} ${newWord}`
+}
+
+const RE_WHITESPACE = /\s+/v
+
+/**
+ * Convert value to title case
+ * @remarks Capitalizes first letter of each word
+ * @param value String
+ * @returns `value` in title case
+ */
+const titleCase = (value: string): string =>
+  value
+    .trim()
+    .toLowerCase()
+    .split(RE_WHITESPACE)
+    .map((word: string): string => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ")
+
 export {
   currencyFormatter,
   getKeyByValue,
@@ -84,6 +115,8 @@ export {
   getRandomSeed,
   isDefined,
   nonNegative,
+  pluralize,
   round,
-  roundDown
+  roundDown,
+  titleCase
 }

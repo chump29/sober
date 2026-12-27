@@ -14,10 +14,6 @@ pre-commit:
       group:
         parallel: true
         jobs:
-          - name: package.json
-            glob: "**/package.json"
-            run: bun lint:package
-
           - name: TS
             glob: "**/*.{ts,tsx}"
             run: bun check

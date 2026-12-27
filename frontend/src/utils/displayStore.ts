@@ -1,8 +1,8 @@
 import { type Nullable, type Nullish } from "@postfmly/types"
 
 import { type Dayjs, default as dayjs } from "dayjs"
-import { dequal as equal } from "dequal"
 import { create } from "zustand"
+import { shallow } from "zustand/shallow"
 
 import { CostType } from "../constants/substances.ts"
 import { type Cost } from "../types/metrics.ts"
@@ -92,7 +92,7 @@ const displayStore = create<Display>()(
 
         set({
           ...calculateStats(date, substance.showDecimals, now),
-          cost: equal(currentCost, updatedCost) ? currentCost : updatedCost
+          cost: shallow(currentCost, updatedCost) ? currentCost : updatedCost
         })
       },
       setSelectedSubstance: (data: Substance): void => {

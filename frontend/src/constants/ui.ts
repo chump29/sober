@@ -40,4 +40,22 @@ const BANNER_QUOTES: Readonly<Record<Page, Readonly<[string, string]>>> = {
   stats: ["Progress, by the Numbers", "See how far you've come and what you've accomplished."]
 }
 
-export { AvatarType, BANNER_QUOTES, MAX_SUBSTANCES, Mode, Page }
+/** Vibration pattern (in ms)*/
+const Pattern = {
+  Long: 100,
+  Medium: 40,
+  Short: 20
+} as const
+
+type VibrationStep = ValueOf<typeof Pattern>
+
+/**
+ * Vibrate device
+ * @param pattern Vibrate/pause, in alternation
+ * @see {@link https://developer.mozilla.org/en-US/docs/Web/API/Navigator/vibrate}
+ */
+const vibrate = (pattern: VibrationStep | VibrationStep[]): void => {
+  navigator.vibrate?.(pattern)
+}
+
+export { AvatarType, BANNER_QUOTES, MAX_SUBSTANCES, Mode, Page, Pattern, vibrate }

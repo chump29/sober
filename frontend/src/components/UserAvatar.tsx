@@ -1,4 +1,4 @@
-import { type CSSProperties, type JSX, useMemo, useState } from "react"
+import { type CSSProperties, type JSX, useEffect, useMemo, useState } from "react"
 
 import { Avatar, Box, Text } from "@mantine/core"
 
@@ -17,13 +17,24 @@ import { getAllColors } from "../utils/palette.ts"
 
 extend([a11yPlugin, mixPlugin])
 
-const styles: Record<AvatarType, () => Promise<{ default: ConstructorParameters<typeof Style>[0] }>> = {
+type StyleConfig = ConstructorParameters<typeof Style>[0]
+
+interface StyleModule {
+  default: StyleConfig
+}
+
+const styles: Record<AvatarType, () => Promise<StyleModule>> = {
   [AvatarType.Glass]: async () => import("@dicebear/styles/glass.json"),
   [AvatarType.Landscape]: async () => import("@dicebear/styles/landscape.json"),
   [AvatarType.Waves]: async () => import("@dicebear/styles/waves.json")
 }
 
 const cache = new Map<AvatarType, Style>()
+
+interface Cache {
+  style: Style
+  type: AvatarType
+}
 
 const pending = new Map<AvatarType, Promise<Style>>()
 
@@ -68,38 +79,76 @@ const getTextColor = (svg: string): string => {
   return tinted.isReadable(base, { level: "AAA", size: "normal" }) ? tinted.toHex() : darkOrLight
 }
 
+const loadStyle = (type: AvatarType): Promise<Style> => {
+  const existing = pending.get(type)
+
+  if (existing !== undefined) {
+    return existing
+  }
+
+  const promise = (async (): Promise<Style> => {
+    try {
+      const mod: StyleModule = await styles[type]()
+
+      const style = new Style(mod.default)
+
+      cache.set(type, style)
+
+      return style
+    } finally {
+      pending.delete(type)
+    }
+  })()
+
+  pending.set(type, promise)
+
+  return promise
+}
+
 const UserAvatar = ({ name, seed, type, ...others }: UserAvatarProps): JSX.Element => {
-  const [lastStyle, setLastStyle] = useState<Nullable<Style>>(null)
+  const [loadedStyle, setLoadedStyle] = useState<Nullable<Cache>>(null)
 
   const hasType = type !== undefined && type !== null
 
   const cachedStyle = hasType ? cache.get(type) : undefined
 
-  if (hasType && cachedStyle === undefined) {
-    const existing = pending.get(type)
-
-    if (existing === undefined) {
-      const promise = styles[type]()
-        .then((mod): Style => {
-          const style = new Style(mod.default)
-
-          cache.set(type, style)
-
-          return style
-        })
-        .finally((): void => {
-          pending.delete(type)
-        })
-
-      pending.set(type, promise)
-
-      promise.then(setLastStyle).catch(handleError)
-    } else {
-      existing.then(setLastStyle).catch(handleError)
+  useEffect((): (() => void) | undefined => {
+    if (!hasType || cachedStyle !== undefined) {
+      return undefined
     }
-  }
 
-  const activeStyle = cachedStyle ?? lastStyle
+    let isMounted = true
+
+    const fetchStyle = async (): Promise<void> => {
+      try {
+        const style = await loadStyle(type)
+
+        if (isMounted) {
+          setLoadedStyle({ type, style })
+        }
+      } catch (error: unknown) {
+        handleError(error)
+      }
+    }
+
+    fetchStyle().catch(handleError)
+
+    return (): void => {
+      isMounted = false
+    }
+  }, [cachedStyle, hasType, type])
+
+  const activeStyle = useMemo((): Nullable<Style> => {
+    if (!hasType) {
+      return null
+    }
+
+    if (cachedStyle !== undefined) {
+      return cachedStyle
+    }
+
+    return loadedStyle?.type === type ? loadedStyle.style : null
+  }, [cachedStyle, hasType, loadedStyle, type])
 
   const cleanName = name.trim()
 

@@ -1,11 +1,14 @@
-import { describe, expect, mock, test } from "bun:test"
+import { beforeEach, describe, expect, mock, test } from "bun:test"
 
 import { MantineProvider } from "@mantine/core"
 
 import { fireEvent, render, screen } from "@testing-library/react"
 
 import { Support } from "../../../src/components/Support.tsx"
+import { Pattern } from "../../../src/constants/ui.ts"
 import { type ModalProps } from "../../../src/types/ui.ts"
+
+const vibrateMock = mock((): boolean => true)
 
 const renderSupport = (overrides: Partial<ModalProps> = {}): { closeSupport: ReturnType<typeof mock> } => {
   const closeSupport = mock((): void => undefined)
@@ -16,6 +19,14 @@ const renderSupport = (overrides: Partial<ModalProps> = {}): { closeSupport: Ret
 
   return { closeSupport }
 }
+
+beforeEach((): void => {
+  Object.defineProperty(navigator, "vibrate", {
+    configurable: true,
+    value: vibrateMock,
+    writable: true
+  })
+})
 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
 describe("Support", (): void => {
@@ -42,6 +53,10 @@ describe("Support", (): void => {
     renderSupport()
 
     const call988Links = screen.getAllByRole("link", { name: "Call 988" })
+    const textVeteransLink = screen.getByRole("link", { name: "Text 838255" })
+    const callSamhsaLink = screen.getByRole("link", { name: "Call 1-800-662-4357" })
+    const textCrisisLink = screen.getByRole("link", { name: "Text HOME to 741741" })
+    const call911Link = screen.getByRole("link", { name: "911" })
 
     expect(call988Links).toHaveLength(2)
 
@@ -49,10 +64,19 @@ describe("Support", (): void => {
       expect(link).toHaveAttribute("href", "tel:988")
     }
 
-    expect(screen.getByRole("link", { name: "Text 838255" })).toHaveAttribute("href", "sms:838255")
-    expect(screen.getByRole("link", { name: "Call 1-800-662-4357" })).toHaveAttribute("href", "tel:1-800-662-4357")
-    expect(screen.getByRole("link", { name: "Text HOME to 741741" })).toHaveAttribute("href", "sms:741741?&body=HOME")
-    expect(screen.getByRole("link", { name: "911" })).toHaveAttribute("href", "tel:911")
+    expect(textVeteransLink).toHaveAttribute("href", "sms:838255")
+    expect(callSamhsaLink).toHaveAttribute("href", "tel:1-800-662-4357")
+    expect(textCrisisLink).toHaveAttribute("href", "sms:741741?&body=HOME")
+    expect(call911Link).toHaveAttribute("href", "tel:911")
+
+    const allLinks = [...call988Links, textVeteransLink, callSamhsaLink, textCrisisLink, call911Link]
+
+    for (const link of allLinks) {
+      fireEvent.click(link)
+    }
+
+    expect(navigator.vibrate).toHaveBeenCalledTimes(allLinks.length)
+    expect(navigator.vibrate).toHaveBeenLastCalledWith(Pattern.Medium)
   })
 
   test("calls closeSupport when close button is clicked", (): void => {

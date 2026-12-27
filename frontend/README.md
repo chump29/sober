@@ -12,4 +12,4 @@
 ![Vite](https://img.shields.io/badge/Vite-8.4.6-informational?style=plastic&logo=vite) &nbsp;
 ![Zustand](https://img.shields.io/badge/Zustand-5.1.1-informational?style=plastic&logo=)
 
-![Coverage](https://img.shields.io/badge/Coverage-99.11%25-success?style=plastic&logo=v8)
+![Coverage](https://img.shields.io/badge/Coverage-99.49%25-success?style=plastic&logo=v8)

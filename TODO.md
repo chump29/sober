@@ -39,14 +39,15 @@
   - [ ] Wire non-blocking notification dispatch into FastAPI `BackgroundTasks` for relevant events (e.g., login alerts or optional milestone notifications).
   - [ ] Add unit tests mocking `Apprise.async_notify` to verify payload formatting and graceful failure handling.
 
-### Test Data Generation (`polyfactory`)
+### Share Milestone (`navigator.share` + Backend Mailjet)
 
-- **Docs / Repo:** https://polyfactory.litestar.dev/latest/
-- **Goal:** Replace manual test payload/model construction with declarative factories backed by `mimesis` to reduce boilerplate and make tests resilient to future schema changes.
+- **Docs / Repo:** https://developer.mozilla.org/en-US/docs/Web/API/Navigator/share
+- **Goal:** Let users share achieved milestones or AA coin summaries with a sponsor, friend, or support contact via native mobile/desktop sharing, clipboard copy, or an optional backend-dispatched email using the existing Mailjet integration.
 - **Tasks:**
-  - [ ] Add `polyfactory` to the `dev` dependency group in `pyproject.toml` (`uv add --dev polyfactory`).
-  - [ ] Create `tests/factories.py` with `ModelFactory` (Pydantic request/response schemas) and `SQLAlchemyFactory` (DB models) subclasses.
-  - [ ] Refactor existing test fixtures to use `.build()` / `.batch()` instead of hardcoded dictionaries or model constructors.
+  - [ ] Add a `POST /share/milestone` endpoint on the backend (rate-limited and validated via Pydantic) that sends a formatted milestone summary email using the existing Mailjet client.
+  - [ ] Add a **"Share Milestone"** button in `Coin.tsx` and/or `Milestones.tsx` using `navigator.share?.()` with an automatic `navigator.clipboard.writeText()` + Mantine notification fallback when Web Share is unavailable.
+  - [ ] Add an optional **"Email to Sponsor / Friend"** modal flow wired to `POST /share/milestone` with `vibrate(Pattern.Medium)` feedback on success.
+  - [ ] Add backend unit tests (mocking Mailjet dispatch and rate limits) and frontend tests (mocking `navigator.share` / `navigator.clipboard` and the share API call).
 
 ---
 

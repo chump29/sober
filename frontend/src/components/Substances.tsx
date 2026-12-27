@@ -15,7 +15,7 @@ import {
 } from "@mantine/core"
 import { useDisclosure, useLongPress, useMediaQuery } from "@mantine/hooks"
 
-import { MAX_SUBSTANCES } from "../constants/ui.ts"
+import { MAX_SUBSTANCES, Pattern, vibrate } from "../constants/ui.ts"
 import { type SharedProps } from "../types/shared.ts"
 import { isDefined } from "../utils/helpers.ts"
 import { type Substance } from "../utils/schemas.ts"
@@ -71,11 +71,13 @@ const Substances = ({
 
   const handleCloseForm = (): void => {
     setIsRenaming(false)
+
     closeForm()
   }
 
   const handleOpenAdd = (): void => {
     setIsRenaming(false)
+
     openForm()
   }
 
@@ -85,10 +87,21 @@ const Substances = ({
     }
 
     setIsRenaming(true)
+
     openForm()
   }
 
-  const buttonHandler = useLongPress(handleOpenRename, { cancelOnMove: true })
+  const handleLongPressRename = (): void => {
+    if (!(isHome && isDefined(selectedSubstance.name))) {
+      return
+    }
+
+    vibrate(Pattern.Short)
+
+    handleOpenRename()
+  }
+
+  const buttonHandler = useLongPress(handleLongPressRename, { cancelOnMove: true })
 
   return (
     <>

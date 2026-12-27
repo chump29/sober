@@ -8,16 +8,18 @@ import { fakerEN_US as fake } from "@faker-js/faker"
 import { fireEvent, type RenderResult, render, screen, waitFor, within } from "@testing-library/react"
 import { type UserEvent, userEvent } from "@testing-library/user-event"
 import { type Cache, SWRConfig } from "swr"
-import { titleCase } from "title-case"
 import { match, P } from "ts-pattern"
 
 import { Substances } from "../../../src/components/Substances.tsx"
 import { Endpoint, HttpMethod } from "../../../src/constants/endpoints.ts"
-import { MAX_SUBSTANCES } from "../../../src/constants/ui.ts"
+import { MAX_SUBSTANCES, Pattern } from "../../../src/constants/ui.ts"
 import { type SharedProps } from "../../../src/types/shared.ts"
 import { defaultSubstance, type SubstanceDisplay } from "../../../src/types/substances.ts"
+import { titleCase } from "../../../src/utils/helpers.ts"
 import { type Substance, SubstanceSchema, validate } from "../../../src/utils/schemas.ts"
 import { getSubstance, HttpStatus, toDisplay } from "../utils/helpers.ts"
+
+const vibrateMock = mock((): boolean => true)
 
 let substance = getSubstance()
 
@@ -113,7 +115,9 @@ const RE_RENAME = /to rename/v
 
 beforeEach((): void => {
   user = userEvent.setup()
+
   isTouch = false
+
   setSelectedSubstance = mock((): void => undefined)
 
   substance1 = getSubstance()
@@ -124,6 +128,12 @@ beforeEach((): void => {
   }
 
   substance = substance1
+
+  Object.defineProperty(navigator, "vibrate", {
+    configurable: true,
+    value: vibrateMock,
+    writable: true
+  })
 })
 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
@@ -237,6 +247,8 @@ describe("Substances", (): void => {
       })
     )
     expect(screen.queryByPlaceholderText("Enter substance name…")).toBeNull()
+    expect(vibrateMock).toHaveBeenCalledTimes(1)
+    expect(vibrateMock).toHaveBeenCalledWith(Pattern.Medium)
   })
 
   test("adds new substance on Enter and normalizes extra spaces", async (): Promise<void> => {
@@ -318,6 +330,8 @@ describe("Substances", (): void => {
     )
     expect(setSelectedSubstance).toHaveBeenCalledWith(validate(substance, SubstanceSchema))
     expect(screen.queryByText("Rename Substance")).toBeNull()
+    expect(vibrateMock).toHaveBeenCalledTimes(1)
+    expect(vibrateMock).toHaveBeenCalledWith(Pattern.Medium)
   })
 
   test("no rename to existing substance name", async (): Promise<void> => {
@@ -367,6 +381,8 @@ describe("Substances", (): void => {
     })
     expect(setSelectedSubstance).toHaveBeenCalledWith(substance2)
     expect(screen.queryByRole("dialog")).toBeNull()
+    expect(vibrateMock).toHaveBeenCalledTimes(1)
+    expect(vibrateMock).toHaveBeenCalledWith([Pattern.Long, Pattern.Medium, Pattern.Long])
   })
 
   test("falls back to defaultSubstance when last substance removed", async (): Promise<void> => {
@@ -510,5 +526,22 @@ describe("Substances", (): void => {
     fireEvent.doubleClick(screen.getByRole("radio", { name: substance1.name }))
 
     expect(screen.queryByText("Rename Substance")).toBeNull()
+  })
+
+  test("renames selected substance on long press and vibrates", async (): Promise<void> => {
+    isTouch = true
+
+    renderSubstances()
+
+    const radio = screen.getByRole("radio", { name: substance1.name })
+
+    fireEvent.touchStart(radio)
+
+    await waitFor((): void => {
+      expect(screen.getByText("Rename Substance")).toBeInTheDocument()
+    })
+
+    expect(vibrateMock).toHaveBeenCalledTimes(1)
+    expect(vibrateMock).toHaveBeenCalledWith(Pattern.Short)
   })
 })

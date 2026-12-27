@@ -29,7 +29,7 @@ import {
 } from "@mantine/core"
 import { useMediaQuery } from "@mantine/hooks"
 
-import { default as pluralize } from "@jarrodek/pluralize"
+import { useAutoAnimate } from "@formkit/auto-animate/react"
 import { default as dayjs } from "dayjs"
 import { match, P } from "ts-pattern"
 
@@ -41,7 +41,7 @@ import { type SelectDisplay } from "../types/ui.ts"
 import { calculateSavings, calculateStats, getDiff, TIME } from "../utils/calc.ts"
 import { useMinutes } from "../utils/displayStore.ts"
 import { buildSavingsChart, type Health, health } from "../utils/health.ts"
-import { currencyFormatter, isDefined, round } from "../utils/helpers.ts"
+import { currencyFormatter, isDefined, pluralize, round } from "../utils/helpers.ts"
 import { getLongestStreak, getStartDate } from "../utils/substances.ts"
 
 import "@mantine/charts/styles.css"
@@ -336,6 +336,9 @@ const Stats = ({
 }: SharedProps): JSX.Element => {
   useMinutes() // trigger render every minute
 
+  const [pageParent] = useAutoAnimate()
+  const [cardsParent] = useAutoAnimate()
+
   const isMobile = useMediaQuery("(max-width: 48em)")
 
   const now = dayjs()
@@ -420,7 +423,7 @@ const Stats = ({
   }
 
   return (
-    <Stack>
+    <Stack ref={pageParent}>
       <Substances
         allSubstances={allSubstances}
         selectedSubstance={selectedSubstance}
@@ -428,14 +431,14 @@ const Stats = ({
         substances={substances}
         user={user}
       />
-      <SimpleGrid cols={{ base: 1, md: numCards }}>
+      <SimpleGrid cols={{ base: 1, md: numCards }} ref={cardsParent}>
         <Stat
           bg="var(--bg-days)"
           color="var(--text-days)"
           description={`Since ${dayjs(startDate).format(DATETIME_FORMAT_SHORT)}`}
           icon={IconCalendarEvent}
           label="Days Sober"
-          tooltip={`Longest Streak: ${pluralize("Day", longestStreak(), true)}`}
+          tooltip={`Longest Streak: ${pluralize("Day", longestStreak())}`}
           value={days}
         />
         {isCostShown && (

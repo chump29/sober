@@ -32,6 +32,7 @@ import { showNotification } from "@mantine/notifications"
 import { info } from "@postfmly/logger"
 import { type Nullable, type Optional } from "@postfmly/types"
 
+import { useAutoAnimate } from "@formkit/auto-animate/react"
 import { default as useSWR } from "swr/immutable"
 import { match, P } from "ts-pattern"
 
@@ -124,6 +125,8 @@ const Settings = ({
   substances,
   user
 }: SharedProps): JSX.Element => {
+  const [preferencesParent] = useAutoAnimate()
+
   const { isMutating: isUpdatingSubstance, trigger: updateSubstance } = useUpdateSubstance(user)
   const { isMutating: isUpdatingUser, trigger: updateUser } = useUpdateUser(user)
 
@@ -253,7 +256,7 @@ const Settings = ({
             {hasSubstances && (
               <>
                 <Grid.Col span={{ base: SPAN_MAX, md: SPAN_MIN }}>
-                  <Stack gap="md">
+                  <Stack gap="md" ref={preferencesParent}>
                     <Text c="var(--text-muted)" fw={700} size="xs" tt="uppercase">
                       {selectedSubstance.name} Preferences
                     </Text>

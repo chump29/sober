@@ -236,14 +236,14 @@ const confirmResetStreak = async (): Promise<void> => {
 
 const RE_BASED_ON = /Based on/v
 const RE_COST_TYPE = /per (?:day|week|month|year)/v
-let yearRegex: RegExp
+let RE_YEAR: RegExp
 
 beforeEach((): void => {
   user = userEvent.setup()
 
   const pastDate = dayjs(fake.date.past({ years: 1 }))
 
-  yearRegex = new RegExp(String(pastDate.year()), "v")
+  RE_YEAR = new RegExp(String(pastDate.year()), "v")
 
   substance = getSubstanceStartingAt(pastDate, {
     showCoin: true,
@@ -362,11 +362,11 @@ describe("Home", (): void => {
   test("disables date picker when selectedSubstance has no name", (): void => {
     renderHome({ selectedSubstance: getSubstance({ name: "", streaks: substance.streaks }) })
 
-    expect(screen.getByRole("button", { name: yearRegex })).toBeDisabled()
+    expect(screen.getByRole("button", { name: RE_YEAR })).toBeDisabled()
   })
 
   const openDatePicker = async (): Promise<void> => {
-    await user.click(screen.getByRole("button", { name: yearRegex }))
+    await user.click(screen.getByRole("button", { name: RE_YEAR }))
   }
 
   test("changes date", async (): Promise<void> => {

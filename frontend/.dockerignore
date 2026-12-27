@@ -1,5 +1,5 @@
 .dockerignore
-.env.local
+.env.*
 .npmrc
 biome.json
 bunfig.toml
