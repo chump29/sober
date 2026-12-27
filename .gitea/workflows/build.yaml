@@ -125,7 +125,6 @@ jobs:
     if: github.event_name != 'pull_request'
     needs: [check-frontend, check-backend]
     strategy:
-      fail-fast: false
       matrix:
         arch: [amd64, arm64]
     runs-on: ${{ matrix.arch }}
@@ -146,21 +145,23 @@ jobs:
 
       - name: Build and push frontend
         working-directory: frontend
-        run: docker buildx build \
-          --platform linux/${{ matrix.arch }} \
-          --cache-from type=registry,ref=git.postfmly.com/admin/sober-frontend:buildcache-${{ matrix.arch }} \
-          --cache-to type=registry,ref=git.postfmly.com/admin/sober-frontend:buildcache-${{ matrix.arch }},mode=max \
-          --tag git.postfmly.com/admin/sober-frontend:${{ matrix.arch }} \
-          --push .
+        run: |
+          docker buildx build \
+            --platform linux/${{ matrix.arch }} \
+            --cache-from type=registry,ref=git.postfmly.com/admin/sober-frontend:buildcache-${{ matrix.arch }} \
+            --cache-to type=registry,ref=git.postfmly.com/admin/sober-frontend:buildcache-${{ matrix.arch }},mode=max \
+            --tag git.postfmly.com/admin/sober-frontend:${{ matrix.arch }} \
+            --push .
 
       - name: Build and push backend
         working-directory: backend
-        run: docker buildx build \
-          --platform linux/${{ matrix.arch }} \
-          --cache-from type=registry,ref=git.postfmly.com/admin/sober-backend:buildcache-${{ matrix.arch }} \
-          --cache-to type=registry,ref=git.postfmly.com/admin/sober-backend:buildcache-${{ matrix.arch }},mode=max \
-          --tag git.postfmly.com/admin/sober-backend:${{ matrix.arch }} \
-          --push .
+        run: |
+          docker buildx build \
+            --platform linux/${{ matrix.arch }} \
+            --cache-from type=registry,ref=git.postfmly.com/admin/sober-backend:buildcache-${{ matrix.arch }} \
+            --cache-to type=registry,ref=git.postfmly.com/admin/sober-backend:buildcache-${{ matrix.arch }},mode=max \
+            --tag git.postfmly.com/admin/sober-backend:${{ matrix.arch }} \
+            --push .
 
   manifest:
     if: github.event_name != 'pull_request'
