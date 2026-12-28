@@ -260,7 +260,7 @@ const Settings = ({
                     <Text c="var(--text-muted)" fw={700} size="xs" tt="uppercase">
                       {selectedSubstance.name} Preferences
                     </Text>
-                    <Tooltip label={Label.StatsType}>
+                    <Tooltip disabled={isUpdating} label={Label.StatsType}>
                       <Select
                         allowDeselect={false}
                         data={statsTypeOptions}
@@ -279,7 +279,7 @@ const Settings = ({
                       />
                     </Tooltip>
                     {selectedSubstance.statsType === StatsType.Alcohol && (
-                      <Tooltip label={Label.ShowCoin} refProp="rootRef">
+                      <Tooltip disabled={isUpdating} label={Label.ShowCoin} refProp="rootRef">
                         <Switch
                           checked={selectedSubstance.showCoin}
                           description="Display AA Coin"
@@ -291,7 +291,7 @@ const Settings = ({
                         />
                       </Tooltip>
                     )}
-                    <Tooltip label={Label.ShowDecimals} refProp="rootRef">
+                    <Tooltip disabled={isUpdating} label={Label.ShowDecimals} refProp="rootRef">
                       <Switch
                         checked={selectedSubstance.showDecimals}
                         description="Show decimal places"
@@ -302,7 +302,7 @@ const Settings = ({
                         }
                       />
                     </Tooltip>
-                    <Tooltip label={Label.ShowCost} refProp="rootRef">
+                    <Tooltip disabled={isUpdating} label={Label.ShowCost} refProp="rootRef">
                       <Switch
                         checked={selectedSubstance.showCost}
                         description="Display cost savings"
@@ -315,7 +315,9 @@ const Settings = ({
                     </Tooltip>
                     {selectedSubstance.showCost === true && (
                       <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
-                        <Tooltip label={`Cost Per ${getKeyByValue(CostType, selectedSubstance.costType)}`}>
+                        <Tooltip
+                          disabled={isUpdating}
+                          label={`Cost Per ${getKeyByValue(CostType, selectedSubstance.costType)}`}>
                           <NumberInput
                             allowNegative={false}
                             data-autofocus={true}
@@ -348,7 +350,7 @@ const Settings = ({
                             withAsterisk={true}
                           />
                         </Tooltip>
-                        <Tooltip label={Label.CostFrequency}>
+                        <Tooltip disabled={isUpdating} label={Label.CostFrequency}>
                           <Select
                             allowDeselect={false}
                             data={costTypeOptions}
@@ -382,7 +384,7 @@ const Settings = ({
                   <Text c="var(--text-muted)" fw={700} size="xs" tt="uppercase">
                     Account Profile
                   </Text>
-                  <Tooltip label={Label.AvatarType}>
+                  <Tooltip disabled={isUpdating} label={Label.AvatarType}>
                     <Select
                       allowDeselect={false}
                       data={avatarTypeOptions}
@@ -400,7 +402,7 @@ const Settings = ({
                       withScrollArea={false}
                     />
                   </Tooltip>
-                  <Tooltip label={Label.Seed}>
+                  <Tooltip disabled={true} label={Label.Seed}>
                     <TextInput
                       description="Clear to use default seed"
                       disabled={true}
@@ -410,7 +412,7 @@ const Settings = ({
                     />
                   </Tooltip>
                   <Group grow={true}>
-                    <Tooltip label={Label.Randomize}>
+                    <Tooltip disabled={isUpdating} label={Label.Randomize}>
                       <Button
                         bg="var(--gradient-primary)"
                         c="var(--text-dark)"
@@ -425,7 +427,7 @@ const Settings = ({
                         {Label.Randomize}
                       </Button>
                     </Tooltip>
-                    <Tooltip label={Label.Clear}>
+                    <Tooltip disabled={isUpdating || !isDefined(currentUser?.avatarSeed)} label={Label.Clear}>
                       <Button
                         bg="var(--gradient-primary)"
                         c="var(--text-dark)"

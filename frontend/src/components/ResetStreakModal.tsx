@@ -98,7 +98,7 @@ const ResetStreakModal = ({
           This will reset your sober date and all related stats to the current date and time.
         </Text>
         <Group justify="flex-end" mt="sm">
-          <Tooltip label="Cancel">
+          <Tooltip disabled={isUpdating} label="Cancel">
             <Button
               c="var(--text-primary)"
               data-autofocus={true}
@@ -112,7 +112,7 @@ const ResetStreakModal = ({
               Cancel
             </Button>
           </Tooltip>
-          <Tooltip label="Reset">
+          <Tooltip disabled={isUpdating} label="Reset">
             <Button
               bg="var(--gradient-remove)"
               c="var(--text-primary)"

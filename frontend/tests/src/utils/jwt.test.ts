@@ -18,7 +18,7 @@ describe("jwt", (): void => {
     for (const token of [undefined, "", "   "]) {
       const headers = getHeaders(token)
 
-      expect(headers.has("Authorization")).toBe(false)
+      expect(headers.has("Authorization")).toBeFalse()
       expect(headers.get("Content-Type")).toBe("application/json")
     }
   })

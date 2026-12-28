@@ -1,7 +1,7 @@
-import { type CSSProperties, type JSX, lazy, Suspense, useCallback, useEffect, useState } from "react"
+import { type CSSProperties, type JSX, lazy, Suspense, useCallback, useState } from "react"
 
 import { AppShell, Center, Loader, Paper, Stack, Text } from "@mantine/core"
-import { useDisclosure, useDocumentVisibility } from "@mantine/hooks"
+import { useDisclosure, useDocumentVisibility, useWindowEvent } from "@mantine/hooks"
 
 import { match } from "ts-pattern"
 
@@ -61,6 +61,12 @@ const appShellMainStyle: CSSProperties = {
   transition: "filter 150ms ease"
 }
 
+const blurredAppShellMainStyle: CSSProperties = {
+  ...appShellMainStyle,
+  filter: "blur(14px)",
+  userSelect: "none"
+}
+
 const App = (): JSX.Element => {
   const [page, setPage] = useState<Page>(getPageFromHash)
 
@@ -80,17 +86,9 @@ const App = (): JSX.Element => {
     }
   }, [])
 
-  useEffect((): (() => void) => {
-    const handleHashChange = (): void => {
-      setPage(getPageFromHash())
-    }
-
-    globalThis.addEventListener("hashchange", handleHashChange)
-
-    return (): void => {
-      globalThis.removeEventListener("hashchange", handleHashChange)
-    }
-  }, [])
+  useWindowEvent("hashchange", (): void => {
+    setPage(getPageFromHash())
+  })
 
   const [openedNav, { close: closeNav, toggle: toggleNav }] = useDisclosure(false)
   const [openedLogin, { open: openLogin, close: closeLogin }] = useDisclosure(false)
@@ -243,11 +241,7 @@ const App = (): JSX.Element => {
           bg="var(--bg-primary)"
           c="var(--text-primary)"
           display="flex"
-          style={{
-            ...appShellMainStyle,
-            filter: isPrivacyBlurred ? "blur(14px)" : undefined,
-            userSelect: isPrivacyBlurred ? "none" : undefined
-          }}>
+          style={isPrivacyBlurred ? blurredAppShellMainStyle : appShellMainStyle}>
           <Stack
             flex={1}
             maw={1800}

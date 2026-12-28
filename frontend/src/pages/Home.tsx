@@ -285,7 +285,7 @@ const Home = ({
                       SOBER SINCE
                     </Text>
                   </Group>
-                  <Tooltip label="Reset Streak">
+                  <Tooltip disabled={!isDefined(selectedSubstance.name) || isUpdating} label="Reset Streak">
                     <Button
                       color="var(--accent-orange)"
                       disabled={!isDefined(selectedSubstance.name) || isUpdating}
@@ -297,7 +297,7 @@ const Home = ({
                     </Button>
                   </Tooltip>
                 </Group>
-                <Tooltip label="Set Sober Date">
+                <Tooltip disabled={!isDefined(selectedSubstance.name)} label="Set Sober Date">
                   <DateTimePicker
                     disabled={!isDefined(selectedSubstance.name)}
                     dropdownType="modal"
@@ -318,7 +318,7 @@ const Home = ({
                       disabled: !selectedSubstance.showTime || isUpdating,
                       format: "12h",
                       leftSection: (
-                        <Tooltip label="Set time?">
+                        <Tooltip disabled={isUpdating} label="Set time?">
                           <Checkbox
                             checked={selectedSubstance.showTime}
                             disabled={isUpdating}

@@ -19,7 +19,7 @@ const LogoutModal = ({ isOpened, loggingOut, onClose, onConfirm }: LogoutModalPr
       </Text>
       <Text c="var(--accent-red)">Are you sure you want to log out?</Text>
       <Group justify="flex-end">
-        <Tooltip label="Cancel">
+        <Tooltip disabled={loggingOut} label="Cancel">
           <Button
             c="var(--text-primary)"
             data-autofocus={true}
@@ -33,7 +33,7 @@ const LogoutModal = ({ isOpened, loggingOut, onClose, onConfirm }: LogoutModalPr
             Cancel
           </Button>
         </Tooltip>
-        <Tooltip label="Log Out">
+        <Tooltip disabled={loggingOut} label="Log Out">
           <Button
             bg="var(--gradient-remove)"
             c="var(--text-primary)"

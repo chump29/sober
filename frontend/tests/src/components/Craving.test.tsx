@@ -249,7 +249,7 @@ const TOTAL_SECONDS = 300
 
 const waitForIntervalStart = async (): Promise<void> => {
   await waitFor((): void => {
-    expect(isIntervalRunning).toBe(true)
+    expect(isIntervalRunning).toBeTrue()
   })
 }
 
@@ -280,6 +280,11 @@ beforeEach((): void => {
     writable: true
   })
 
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    value: "visible"
+  })
+
   Object.defineProperty(navigator, "vibrate", {
     configurable: true,
     value: vibrateMock,
@@ -294,7 +299,7 @@ describe("Craving", (): void => {
 
     expect(screen.queryByText("Get Ready… 3")).toBeNull()
     expect(screen.queryByText("5:00")).toBeNull()
-    expect(isIntervalRunning).toBe(false)
+    expect(isIntervalRunning).toBeFalse()
     expect(latestAudio?.play).not.toHaveBeenCalled()
   })
 
@@ -361,7 +366,7 @@ describe("Craving", (): void => {
 
     advanceSeconds(READY_SECONDS + TOTAL_SECONDS)
 
-    expect(isIntervalRunning).toBe(false)
+    expect(isIntervalRunning).toBeFalse()
     expect(await screen.findByText("Session Complete")).toBeInTheDocument()
     expect(
       screen.getByText(
@@ -384,7 +389,7 @@ describe("Craving", (): void => {
 
     fireEvent.click(narrowOrThrow(backButton, "Expected Back button"))
 
-    expect(isIntervalRunning).toBe(false)
+    expect(isIntervalRunning).toBeFalse()
     expect(closeModal).toHaveBeenCalledTimes(1)
   })
 
@@ -399,7 +404,7 @@ describe("Craving", (): void => {
 
     rerenderCraving({ isOpened: false })
 
-    expect(isIntervalRunning).toBe(false)
+    expect(isIntervalRunning).toBeFalse()
 
     rerenderCraving({ isOpened: true })
 
@@ -445,7 +450,7 @@ describe("Craving", (): void => {
     expect(screen.queryByRole("slider")).toBeNull()
     expect(latestAudioContext?.gainNode?.gain.setTargetAtTime).toHaveBeenLastCalledWith(0, 0, FIVE_PERCENT)
     expect(latestAudioContext?.gainNode?.gain.value).toBe(0)
-    expect(latestAudio?.paused).toBe(false)
+    expect(latestAudio?.paused).toBeFalse()
 
     fireEvent.click(screen.getByRole("button", { name: "Unmute" }))
 
@@ -481,7 +486,7 @@ describe("Craving", (): void => {
 
     rerenderCraving({ close: closeModal, isOpened: false })
 
-    expect(latestAudio?.paused).toBe(true)
+    expect(latestAudio?.paused).toBeTrue()
     expect(latestAudio?.currentTime).toBe(0)
     expect(latestAudioContext?.gainNode?.gain.value).toBe(0)
 
@@ -519,7 +524,7 @@ describe("Craving", (): void => {
 
     advanceSeconds(READY_SECONDS)
 
-    expect(latestAudio?.paused).toBe(false)
+    expect(latestAudio?.paused).toBeFalse()
 
     advanceSeconds(TOTAL_SECONDS)
 
@@ -530,7 +535,7 @@ describe("Craving", (): void => {
 
     await waitFor(
       (): void => {
-        expect(latestAudio?.paused).toBe(true)
+        expect(latestAudio?.paused).toBeTrue()
       },
       { timeout: 2000 }
     )
@@ -546,7 +551,18 @@ describe("Craving", (): void => {
 
     const firstSentinel = latestWakeLock
 
-    expect(firstSentinel?.released).toBe(false)
+    expect(firstSentinel?.released).toBeFalse()
+
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "hidden"
+    })
+
+    document.dispatchEvent(new Event("visibilitychange"))
+
+    await waitFor((): void => {
+      expect(firstSentinel?.released).toBeTrue()
+    })
 
     Object.defineProperty(document, "visibilityState", {
       configurable: true,
@@ -563,7 +579,7 @@ describe("Craving", (): void => {
 
     await waitFor((): void => {
       expect(latestWakeLock?.release).toHaveBeenCalledTimes(1)
-      expect(latestWakeLock?.released).toBe(true)
+      expect(latestWakeLock?.released).toBeTrue()
     })
   })
 
@@ -586,6 +602,13 @@ describe("Craving", (): void => {
     expect(requestWakeLockMock).toHaveBeenCalledTimes(1)
 
     rerenderCraving({ isOpened: false })
+
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "visible"
+    })
+
+    document.dispatchEvent(new Event("visibilitychange"))
 
     let resolvePending: Optional<(s: MockWakeLockSentinel) => void>
 

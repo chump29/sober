@@ -693,7 +693,7 @@ describe("Home", (): void => {
 
     const body = validate(await requests.at(-1)?.json(), UpdateStreakSchema)
 
-    expect(dayjs(body?.startDate).isAfter(dayjs())).toBe(false)
+    expect(dayjs(body?.startDate).isAfter(dayjs())).toBeFalse()
     expect(setSelectedSubstance).toHaveBeenCalledWith(validate(updated, SubstanceSchema))
   })
 })

@@ -420,7 +420,7 @@ const AuthModal = ({ fetchSubstances, fetchUser, isOpened, onAuthenticated, onCl
       <Stack align="center" gap="lg">
         <Logo />
         {isRegister && (
-          <Tooltip label="Name">
+          <Tooltip disabled={loggingIn} label="Name">
             <TextInput
               {...nameField.getInputProps()}
               autoFocus={isRegister}
@@ -436,7 +436,7 @@ const AuthModal = ({ fetchSubstances, fetchUser, isOpened, onAuthenticated, onCl
             />
           </Tooltip>
         )}
-        <Tooltip label="Email">
+        <Tooltip disabled={loggingIn || isReset} label="Email">
           <TextInput
             {...emailField.getInputProps()}
             autoComplete="email"
@@ -468,7 +468,7 @@ const AuthModal = ({ fetchSubstances, fetchUser, isOpened, onAuthenticated, onCl
           </Stack>
         )}
         {!isForgot && (
-          <Tooltip label={isReset ? "New Password" : "Password"}>
+          <Tooltip disabled={loggingIn} label={isReset ? "New Password" : "Password"}>
             <PasswordInput
               {...passField.getInputProps()}
               autoComplete={isLogin ? "current-password" : "new-password"}
@@ -486,7 +486,7 @@ const AuthModal = ({ fetchSubstances, fetchUser, isOpened, onAuthenticated, onCl
         <Group justify="space-between" w="90%">
           {isLogin ? (
             <>
-              <Tooltip label="Forgot Password">
+              <Tooltip disabled={loggingIn} label="Forgot Password">
                 <Anchor
                   c="var(--text-muted)"
                   component="button"
@@ -497,7 +497,7 @@ const AuthModal = ({ fetchSubstances, fetchUser, isOpened, onAuthenticated, onCl
                   Forgot Password?
                 </Anchor>
               </Tooltip>
-              <Tooltip label="Register">
+              <Tooltip disabled={loggingIn} label="Register">
                 <Anchor
                   c="var(--text-muted)"
                   component="button"
@@ -510,7 +510,7 @@ const AuthModal = ({ fetchSubstances, fetchUser, isOpened, onAuthenticated, onCl
               </Tooltip>
             </>
           ) : (
-            <Tooltip label="Back">
+            <Tooltip disabled={loggingIn} label="Back">
               <Anchor
                 c="var(--text-muted)"
                 component="button"
@@ -527,7 +527,7 @@ const AuthModal = ({ fetchSubstances, fetchUser, isOpened, onAuthenticated, onCl
           )}
         </Group>
         <Group justify="flex-end" w="100%">
-          <Tooltip label="Cancel">
+          <Tooltip disabled={loggingIn} label="Cancel">
             <Button
               c="var(--text-primary)"
               disabled={loggingIn}
@@ -540,7 +540,7 @@ const AuthModal = ({ fetchSubstances, fetchUser, isOpened, onAuthenticated, onCl
               Cancel
             </Button>
           </Tooltip>
-          <Tooltip label={label}>
+          <Tooltip disabled={isSubmitDisabled} label={label}>
             <Button
               bg="var(--gradient-primary)"
               c="var(--text-dark)"

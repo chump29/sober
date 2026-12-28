@@ -108,7 +108,7 @@ const RemoveSubstanceModal = ({
           ?
         </Text>
         <Group justify="flex-end" mt="sm">
-          <Tooltip label="Cancel">
+          <Tooltip disabled={isRemoving} label="Cancel">
             <Button
               c="var(--text-primary)"
               data-autofocus={true}
@@ -122,7 +122,7 @@ const RemoveSubstanceModal = ({
               Cancel
             </Button>
           </Tooltip>
-          <Tooltip label="Remove">
+          <Tooltip disabled={isRemoving} label="Remove">
             <Button
               bg="var(--gradient-remove)"
               c="var(--text-primary)"

@@ -1,0 +1,12 @@
+@keyframes reroll-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(-180deg);
+  }
+}
+
+.reroll-spin {
+  animation: reroll-spin 350ms cubic-bezier(0.22, 1, 0.36, 1);
+}

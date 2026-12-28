@@ -6,7 +6,7 @@ import { type CSSProperties, type JSX, useEffect, useRef, useState } from "react
 import { IconArrowBack, IconVolume, IconVolumeOff } from "@tabler/icons-react"
 
 import { ActionIcon, Box, Button, Center, Modal, Slider, Stack, Text, Tooltip, Transition } from "@mantine/core"
-import { useCounter, useInterval } from "@mantine/hooks"
+import { useCounter, useDocumentVisibility, useInterval, useTimeout } from "@mantine/hooks"
 
 import { type NonEmptyArray, type Nullable, type Optional } from "@postfmly/types"
 
@@ -110,6 +110,10 @@ const useAmbientAudio = ({ src, isOpened, isStarted, isMuted, volume }: AmbientA
   const targetGainRef = useRef<number>(isMuted ? 0 : clampVolume(volume))
   const isStartedRef = useRef<boolean>(isStarted)
 
+  const { clear: clearPauseTimer, start: startPauseTimer } = useTimeout((): void => {
+    engineRef.current?.audio.pause()
+  }, FADE_DURATION_MS)
+
   useEffect((): void => {
     targetGainRef.current = isMuted ? 0 : clampVolume(volume)
   }, [isMuted, volume])
@@ -158,14 +162,10 @@ const useAmbientAudio = ({ src, isOpened, isStarted, isMuted, volume }: AmbientA
     gain.gain.setValueAtTime(0, ctx.currentTime)
   }, [isOpened])
 
-  useEffect((): Optional<() => void> => {
-    const engine = engineRef.current
+  useEffect((): void => {
+    clearPauseTimer()
 
-    if (engine === null) {
-      return
-    }
-
-    const { audio, ctx, gain } = engine
+    const { audio, ctx, gain } = narrowOrThrow(engineRef.current)
 
     const now = ctx.currentTime
 
@@ -191,12 +191,8 @@ const useAmbientAudio = ({ src, isOpened, isStarted, isMuted, volume }: AmbientA
     gain.gain.setValueAtTime(gain.gain.value, now)
     gain.gain.linearRampToValueAtTime(0, now + FADE_DURATION_SECONDS)
 
-    const pauseTimer = globalThis.setTimeout((): void => {
-      audio.pause()
-    }, FADE_DURATION_MS)
-
-    return (): void => globalThis.clearTimeout(pauseTimer)
-  }, [isStarted])
+    startPauseTimer()
+  }, [clearPauseTimer, isStarted, startPauseTimer])
 
   useEffect((): void => {
     const engine = engineRef.current
@@ -213,8 +209,10 @@ const useAmbientAudio = ({ src, isOpened, isStarted, isMuted, volume }: AmbientA
 }
 
 const useWakeLock = (isActive: boolean): void => {
+  const visibility = useDocumentVisibility()
+
   useEffect((): Optional<() => void> => {
-    if (!(isActive && "wakeLock" in navigator)) {
+    if (!(isActive && visibility === "visible" && "wakeLock" in navigator)) {
       return
     }
 
@@ -222,15 +220,7 @@ const useWakeLock = (isActive: boolean): void => {
 
     let sentinel: Nullable<WakeLockSentinel> = null
 
-    const setSentinel = (next: Nullable<WakeLockSentinel>): void => {
-      sentinel = next
-    }
-
     const acquire = async (): Promise<void> => {
-      if (sentinel !== null) {
-        return
-      }
-
       try {
         const nextSentinel = await navigator.wakeLock.request("screen")
 
@@ -240,36 +230,23 @@ const useWakeLock = (isActive: boolean): void => {
           return
         }
 
-        setSentinel(nextSentinel)
+        sentinel = nextSentinel
       } catch {
         // * NOTE: Ignore if battery saver or OS policy denies wake lock
       }
     }
-
-    const handleVisibilityChange = (): void => {
-      if (document.visibilityState === "visible") {
-        setSentinel(null)
-
-        acquire().catch(nop)
-      }
-    }
-
     acquire().catch(nop)
-
-    document.addEventListener("visibilitychange", handleVisibilityChange)
 
     return (): void => {
       isCancelled = true
 
-      document.removeEventListener("visibilitychange", handleVisibilityChange)
-
       if (sentinel !== null) {
         sentinel.release().catch(nop)
 
-        setSentinel(null)
+        sentinel = null
       }
     }
-  }, [isActive])
+  }, [isActive, visibility])
 }
 
 const MAX_VOLUME = 100

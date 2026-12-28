@@ -266,7 +266,7 @@ const SubstanceFormModal = ({
         <Text c="var(--text-primary)" fw="bold" size="xl">
           {isRenaming ? "Rename" : "Add"} Substance
         </Text>
-        <Tooltip label="Substance Name">
+        <Tooltip disabled={isSubmitting} label="Substance Name">
           <TextInput
             {...substanceNameField.getInputProps()}
             data-autofocus={true}
@@ -279,7 +279,7 @@ const SubstanceFormModal = ({
           />
         </Tooltip>
         <Group justify="flex-end" mt="sm">
-          <Tooltip label="Cancel">
+          <Tooltip disabled={isSubmitting} label="Cancel">
             <Button
               c="var(--text-primary)"
               disabled={isSubmitting}
@@ -292,7 +292,9 @@ const SubstanceFormModal = ({
               Cancel
             </Button>
           </Tooltip>
-          <Tooltip label={isRenaming ? "Rename" : "Add"}>
+          <Tooltip
+            disabled={isSubmitting || !isDefined(substanceNameField.getValue().trim())}
+            label={isRenaming ? "Rename" : "Add"}>
             <Button
               bg="var(--gradient-add)"
               c="var(--text-dark)"

@@ -294,9 +294,9 @@ describe("Stats", (): void => {
 
     const chartProps = narrowOrThrow(getLastChartProps(), "Expected chartProps to be defined")
 
-    expect(chartProps.data.some((d: Chart): boolean => d.label === "30 Days")).toBe(false)
-    expect(chartProps.data.some((d: Chart): boolean => d.label === "Today (30 Days)")).toBe(true)
-    expect(chartProps.data.some((d: Chart): boolean => d.label === "1 Year From Now")).toBe(true)
+    expect(chartProps.data.some((d: Chart): boolean => d.label === "30 Days")).toBeFalse()
+    expect(chartProps.data.some((d: Chart): boolean => d.label === "Today (30 Days)")).toBeTrue()
+    expect(chartProps.data.some((d: Chart): boolean => d.label === "1 Year From Now")).toBeTrue()
 
     const daysOrder = chartProps.data.map((d: Chart): number => d.days)
 
@@ -320,8 +320,8 @@ describe("Stats", (): void => {
 
     const chartProps = getLastChartProps()
 
-    expect(chartProps?.data.some((d: Chart): boolean => d.label === "Today")).toBe(true)
-    expect(chartProps?.data.some((d: Chart): boolean => d.label === "+1 Year")).toBe(true)
+    expect(chartProps?.data.some((d: Chart): boolean => d.label === "Today")).toBeTrue()
+    expect(chartProps?.data.some((d: Chart): boolean => d.label === "+1 Year")).toBeTrue()
     expect(chartProps?.xAxisProps?.interval).toBe(1)
     expect(chartProps?.xAxisProps?.tick?.angle).toBe(0)
   })

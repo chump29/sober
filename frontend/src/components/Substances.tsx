@@ -138,7 +138,7 @@ const Substances = ({
             </Group>
             {isHome === true && (
               <Group justify="flex-end">
-                <Tooltip label="Add">
+                <Tooltip disabled={isBusy || !canAdd} label="Add">
                   <Button
                     color="var(--accent-green)"
                     disabled={isBusy || !canAdd}
@@ -149,7 +149,7 @@ const Substances = ({
                     Add
                   </Button>
                 </Tooltip>
-                <Tooltip label="Remove">
+                <Tooltip disabled={!isDefined(allSubstances) || isBusy} label="Remove">
                   <Button
                     color="var(--accent-red)"
                     disabled={!isDefined(allSubstances) || isBusy}

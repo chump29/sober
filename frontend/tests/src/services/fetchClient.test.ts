@@ -112,7 +112,7 @@ describe("fetchClient", (): void => {
       BooleanSchema
     )
 
-    expect(result).toBe(true)
+    expect(result).toBeTrue()
     expect(fetch).toHaveBeenCalledWith(
       expect.stringMatching(new RegExp(`/api/substances/delete/${id}$`, "v")),
       expect.anything()
@@ -133,7 +133,7 @@ describe("fetchClient", (): void => {
       BooleanSchema
     )
 
-    expect(result).toBe(true)
+    expect(result).toBeTrue()
     expect(fetch).toHaveBeenCalledWith(
       expect.stringMatching(new RegExp(`/api/${Endpoint.Forgot}$`, "v")),
       expect.objectContaining({
