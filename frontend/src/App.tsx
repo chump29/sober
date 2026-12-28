@@ -256,7 +256,7 @@ const App = (): JSX.Element => {
               md: "xl"
             }}
             w="100%">
-            <Banner page={page} />
+            {isDefined(validToken) && <Banner page={page} />}
             {renderPage()}
             {isDefined(validToken) && <Quote />}
           </Stack>

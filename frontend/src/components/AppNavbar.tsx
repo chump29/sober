@@ -2,8 +2,8 @@ import { type JSX } from "react"
 
 import {
   IconChartBar,
-  IconHeartHandshake,
   IconHome,
+  IconPersonMindBody,
   IconSettings,
   IconStar,
   type TablerIcon
@@ -89,6 +89,8 @@ const AppNavbar = ({ hasSubstances, isLoggedIn, onSelectPage, page }: AppNavbarP
                 bdrs={12}
                 bg={isActive ? "var(--bg-active)" : "transparent"}
                 c={isActive ? "var(--accent-red)" : "var(--text-secondary)"}
+                // biome-ignore lint/nursery/noUndeclaredClasses: https://github.com/biomejs/biome/issues/12753
+                className="btn-tactile nav-glow"
                 data-testid={`nav-${item.value}`}
                 label={item.label}
                 leftSection={<Icon size={20} />}
@@ -103,7 +105,11 @@ const AppNavbar = ({ hasSubstances, isLoggedIn, onSelectPage, page }: AppNavbarP
       <Box mt="auto">
         <Divider color="var(--border-default)" mb="md" />
         <Stack align="center" py="xs">
-          <IconHeartHandshake color="var(--accent-green)" size={24} />
+          <Box
+            // biome-ignore lint/nursery/noUndeclaredClasses: https://github.com/biomejs/biome/issues/12753
+            className="box-breathing">
+            <IconPersonMindBody color="var(--accent-green)" size={24} />
+          </Box>
           <Text c="var(--text-secondary)" size="sm" ta="center">
             This too shall pass.
           </Text>

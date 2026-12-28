@@ -5,8 +5,8 @@
 ### Progressive Web App (`vite-plugin-pwa`)
 
 - **Docs / Repos:**
-  - vite-plugin-pwa: https://netlify.app
-  - MDN PWA Docs: https://mozilla.org
+  - vite-plugin-pwa: https://vite-pwa-org.netlify.app/
+  - MDN PWA Docs: https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps
 - **Goal:** Ship an installable, standalone mobile and desktop app with fast offline shell loading while keeping `/api` and `/version` responses strictly live.
 - **Tasks:**
   - [ ] Configure `vite-plugin-pwa` in `vite.config.ts` (`registerType: "autoUpdate"` or `"prompt"` with a Mantine toast) and define the Web App Manifest (`name`, `short_name`, `theme_color`, `background_color`, `display: "standalone"`).
@@ -14,11 +14,12 @@
   - [ ] Exclude `/api/*` and `/version` from Workbox navigation fallbacks (`navigateFallbackDenylist`) and enforce `NetworkOnly` runtime caching so auth and sobriety data never serve stale responses.
   - [ ] Add `location = /sw.js { add_header Cache-Control "no-cache"; }` to your Nginx config so deployments update immediately without breaking immutable `/assets/*` caching.
   - [ ] Verify installability, service worker updates, and offline shell behavior via Lighthouse and iOS Safari "Add to Home Screen".
+  - [ ] Use changelog modal after update (first login?)
 
 ### Centralized Logging (`VictoriaLogs` + `Vector`)
 
 - **Docs / Repos:**
-  - VictoriaLogs: https://victoriametrics.com
+  - VictoriaLogs: https://victoriametrics.com/products/victorialogs/
   - Vector: https://vector.dev
 - **Goal:** Self-host persistent, searchable centralized logging across all Docker containers (similar to AWS CloudWatch / Azure Log Analytics) without high RAM overhead, complementing live tailing in Dozzle.
 - **Tasks:**
@@ -30,7 +31,7 @@
 
 ### Notifications (`apprise`)
 
-- **Docs / Repo:** https://github.com
+- **Docs / Repo:** https://github.com/caronc/apprise
 - **Goal:** Add unified self-hosted notification support (email, Discord, Telegram, ntfy, Gotify, etc.) so users or admins can optionally receive alerts on milestones, security events, or account actions without maintaining per-provider integrations.
 - **Tasks:**
   - [ ] Add `apprise` to `dependencies` in `pyproject.toml` (`uv add apprise`).

@@ -52,7 +52,7 @@ const AppHeader = ({
             <Button
               c="var(--accent-orange)"
               // biome-ignore lint/nursery/noUndeclaredClasses: https://github.com/biomejs/biome/issues/12753
-              className="btn-craving"
+              className="btn-pulse btn-tactile"
               leftSection={<IconExclamationCircle size={20} />}
               onClick={handleCraving}
               size="xs"
@@ -67,7 +67,7 @@ const AppHeader = ({
               aria-label="Craving"
               c="var(--accent-orange)"
               // biome-ignore lint/nursery/noUndeclaredClasses: https://github.com/biomejs/biome/issues/12753
-              className="btn-craving"
+              className="btn-pulse btn-tactile"
               hiddenFrom="sm"
               ml={10}
               onClick={handleCraving}
@@ -83,10 +83,11 @@ const AppHeader = ({
             <Button
               c="var(--accent-lime)"
               // biome-ignore lint/nursery/noUndeclaredClasses: https://github.com/biomejs/biome/issues/12753
-              className="btn-tactile"
+              className="btn-pulse btn-tactile"
               leftSection={<IconLifebuoy size={20} />}
               onClick={onOpenSupport}
               size="xs"
+              style={{ animationDelay: "10s" }}
               variant="light"
               visibleFrom="sm">
               Get Support
@@ -98,11 +99,12 @@ const AppHeader = ({
               aria-label="Get Support"
               c="var(--accent-lime)"
               // biome-ignore lint/nursery/noUndeclaredClasses: https://github.com/biomejs/biome/issues/12753
-              className="btn-tactile"
+              className="btn-pulse btn-tactile"
               hiddenFrom="sm"
               mr={10}
               onClick={onOpenSupport}
               size="lg"
+              style={{ animationDelay: "8s" }}
               variant="light">
               <IconLifebuoy size={20} />
             </ActionIcon>

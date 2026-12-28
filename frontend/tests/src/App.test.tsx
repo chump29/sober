@@ -371,12 +371,12 @@ describe("App", (): void => {
     expect(v).toBeInTheDocument()
   })
 
-  test("displays logo and banner", (): void => {
+  test("displays logo", (): void => {
     expect(screen.getByTestId("logo")).toBeInTheDocument()
-    expect(screen.getByTestId("banner")).toBeInTheDocument()
   })
 
   test("substances not displayed and shows Not Logged In", (): void => {
+    expect(screen.queryByTestId("banner")).toBeNull()
     expect(screen.queryByTestId("substances")).toBeNull()
     expect(screen.getByText("Not Logged In")).toBeInTheDocument()
     expect(screen.queryByTestId("quote")).toBeNull()
@@ -576,6 +576,7 @@ describe("App", (): void => {
     expect(screen.getByTestId("nav-stats")).toBeVisible()
     expect(screen.getByTestId("nav-milestones")).toBeVisible()
     expect(screen.getByTestId("nav-settings")).toBeVisible()
+    expect(screen.getByTestId("banner")).toBeInTheDocument()
     expect(screen.queryByTestId("substances")).toBeNull()
     expect(await screen.findByTestId(Page.Home)).toBeInTheDocument()
     expect(screen.getByTestId("quote")).toBeInTheDocument()
@@ -646,6 +647,7 @@ describe("App", (): void => {
       })
     )
     expect(screen.getByText("Not Logged In")).toBeInTheDocument()
+    expect(screen.queryByTestId("banner")).toBeNull()
   })
 
   test("closes login on escape and resets fields on reopen", async (): Promise<void> => {

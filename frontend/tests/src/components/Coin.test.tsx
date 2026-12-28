@@ -1,4 +1,4 @@
-// cSpell: ignore MMMDCCCLXXXVIII
+// cSpell:ignore MMMDCCCLXXXVIII,reflipped,reflips
 
 import { beforeEach, describe, expect, mock, test } from "bun:test"
 
@@ -125,5 +125,24 @@ describe("Coin", (): void => {
     fireEvent.click(screen.getByTestId("close"))
 
     expect(closeCoin).toHaveBeenCalledTimes(1)
+  })
+
+  test("reflips coin and vibrates when clicked", (): void => {
+    vibrateMock.mockClear()
+
+    renderCoin({ isOpened: true, months: ONE_MONTH, years: 0 })
+
+    const coin = screen.getByRole("button", { name: "Flip Coin" })
+
+    expect(coin).toHaveClass("coin-flip")
+    expect(coin).not.toHaveClass("coin-reflip")
+
+    fireEvent.click(coin)
+
+    const reflippedCoin = screen.getByRole("button", { name: "Flip Coin" })
+
+    expect(reflippedCoin).toHaveClass("coin-flip", "coin-reflip")
+    expect(vibrateMock).toHaveBeenCalledTimes(1)
+    expect(vibrateMock).toHaveBeenCalledWith(Pattern.Short)
   })
 })

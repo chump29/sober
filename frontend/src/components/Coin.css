@@ -1,19 +1,51 @@
-@keyframes coin-flip-in {
+@keyframes coin-spin {
   0% {
-    opacity: 0;
-    transform: perspective(1000px) rotateY(180deg) scale(0.85);
+    opacity: var(--coin-start-opacity, 0);
+    rotate: y 720deg;
+    scale: var(--coin-start-scale, 0.75);
   }
+  80%,
   100% {
     opacity: 1;
-    transform: perspective(1000px) rotateY(0deg) scale(1);
+    rotate: y 0deg;
+    scale: 1;
   }
 }
-
-.coin-flip-enter {
-  animation: coin-flip-in 650ms cubic-bezier(0.22, 1, 0.36, 1) 350ms both;
+@keyframes coin-toss {
+  0% {
+    translate: 0 24px;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  42% {
+    translate: 0 -22px;
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+  }
+  80% {
+    translate: 0 0;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  90% {
+    translate: 0 -7px;
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+  }
+  100% {
+    translate: 0 0;
+  }
+}
+.coin-flip {
+  transform: perspective(1000px);
+  transform-style: preserve-3d;
+  animation:
+    coin-spin 780ms cubic-bezier(0.25, 0.46, 0.45, 0.94) var(--coin-delay, 250ms) both,
+    coin-toss 780ms var(--coin-delay, 250ms) both;
+}
+.coin-reflip {
+  --coin-delay: 0ms;
+  --coin-start-opacity: 1;
+  --coin-start-scale: 1;
 }
 
-@keyframes coin-text-in {
+@keyframes coin-text {
   0% {
     opacity: 0;
     transform: translateY(12px);
@@ -23,18 +55,10 @@
     transform: translateY(0);
   }
 }
-
-.coin-text-enter {
-  animation: coin-text-in 350ms ease-out 350ms both;
+.coin-text {
+  animation: coin-text 300ms ease-out 880ms both;
 }
 
 .coin-tilt .glare {
   mix-blend-mode: overlay;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .coin-flip-enter,
-  .coin-text-enter {
-    animation: none;
-  }
 }
