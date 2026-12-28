@@ -1,0 +1,620 @@
+[
+  {
+    "cost": 0.01,
+    "name": "wish in a fountain",
+    "plural": "wishes in a fountain",
+    "verb": "make"
+  },
+  {
+    "cost": 1.5,
+    "name": "Costco hot dog"
+  },
+  {
+    "cost": 0.35,
+    "name": "ramen noodle package"
+  },
+  {
+    "cost": 5.79,
+    "name": "McDonald's Big Mac"
+  },
+  {
+    "cost": 1.99,
+    "name": "Taco Bell crunchy taco"
+  },
+  {
+    "cost": 8,
+    "name": "spicy tuna roll"
+  },
+  {
+    "cost": 2.5,
+    "name": "jar of peanut butter",
+    "plural": "jars of peanut butter"
+  },
+  {
+    "cost": 0.5,
+    "name": "banana"
+  },
+  {
+    "comment": "NASA's Universal Waste Management System titanium zero-gravity toilet",
+    "cost": 23000000,
+    "includeFraction": true,
+    "name": "space toilet"
+  },
+  {
+    "cost": 3.65,
+    "name": "Starbucks grande coffee"
+  },
+  {
+    "cost": 14,
+    "name": "large cheese pizza"
+  },
+  {
+    "cost": 0.25,
+    "name": "gumball"
+  },
+  {
+    "cost": 4,
+    "name": "pint of ice cream",
+    "plural": "pints of ice cream"
+  },
+  {
+    "cost": 1.5,
+    "name": "microwave burrito"
+  },
+  {
+    "cost": 20,
+    "name": "gallon of maple syrup",
+    "plural": "gallons of maple syrup"
+  },
+  {
+    "cost": 0.99,
+    "name": "can of Arizona tea",
+    "plural": "cans of Arizona tea"
+  },
+  {
+    "cost": 1,
+    "name": "roll of single-ply toilet paper",
+    "plural": "rolls of single-ply toilet paper"
+  },
+  {
+    "cost": 35,
+    "name": "gallon of eggshell interior paint",
+    "plural": "gallons of eggshell interior paint"
+  },
+  {
+    "cost": 5,
+    "name": "pair of socks",
+    "plural": "pairs of socks"
+  },
+  {
+    "cost": 10,
+    "name": "laundry basket"
+  },
+  {
+    "cost": 0.04,
+    "name": "dog treat"
+  },
+  {
+    "cost": 18,
+    "name": "package of underwear",
+    "plural": "packages of underwear"
+  },
+  {
+    "cost": 1,
+    "name": "kitchen sponge"
+  },
+  {
+    "cost": 12,
+    "name": "rotisserie chicken-scented candle"
+  },
+  {
+    "cost": 4,
+    "name": "bag of potting soil",
+    "plural": "bags of potting soil"
+  },
+  {
+    "cost": 1,
+    "name": "pool noodle"
+  },
+  {
+    "cost": 8,
+    "name": "pack of AA batteries",
+    "plural": "packs of AA batteries"
+  },
+  {
+    "cost": 15,
+    "name": "pink lawn flamingo"
+  },
+  {
+    "cost": 5,
+    "name": "roll of duct tape",
+    "plural": "rolls of duct tape"
+  },
+  {
+    "comment": "an $8,000,000 30-second commercial spot",
+    "cost": 266667,
+    "includeFraction": true,
+    "name": "second of a Super Bowl commercial",
+    "plural": "seconds of a Super Bowl commercial"
+  },
+  {
+    "cost": 450,
+    "name": "round-trip ticket to Cancun",
+    "plural": "round-trip tickets to Cancun"
+  },
+  {
+    "cost": 20,
+    "name": "monthly gym membership"
+  },
+  {
+    "cost": 15,
+    "name": "movie theater ticket"
+  },
+  {
+    "cost": 5,
+    "name": "rubber chicken"
+  },
+  {
+    "cost": 8,
+    "name": "can of tennis balls",
+    "plural": "cans of tennis balls"
+  },
+  {
+    "cost": 20,
+    "name": "T-Rex costume"
+  },
+  {
+    "cost": 1.75,
+    "name": "candy bar"
+  },
+  {
+    "cost": 45,
+    "name": "used cowboy hat"
+  },
+  {
+    "cost": 20,
+    "name": "hamster"
+  },
+  {
+    "cost": 2.5,
+    "name": "kazoo"
+  },
+  {
+    "cost": 5,
+    "name": "fake mustache"
+  },
+  {
+    "cost": 1,
+    "name": "plastic spork"
+  },
+  {
+    "cost": 30,
+    "name": "giant stuffed teddy bear"
+  },
+  {
+    "cost": 1.5,
+    "name": "pack of bubble gum",
+    "plural": "packs of bubble gum"
+  },
+  {
+    "cost": 30,
+    "name": "printer ink cartridge"
+  },
+  {
+    "cost": 7,
+    "name": "food delivery fee",
+    "verb": "cover"
+  },
+  {
+    "cost": 19.99,
+    "name": "month of Netflix",
+    "plural": "months of Netflix"
+  },
+  {
+    "cost": 90,
+    "name": "college textbook"
+  },
+  {
+    "cost": 6.5,
+    "name": "bottle of water at the airport",
+    "plural": "bottles of water at the airport"
+  },
+  {
+    "cost": 11,
+    "name": "tub of movie theater popcorn",
+    "plural": "tubs of movie theater popcorn"
+  },
+  {
+    "comment": "a $135 50 mL bottle (~1,000 drops at 0.05 mL each)",
+    "cost": 0.135,
+    "name": "drop of Chanel No. 5",
+    "plural": "drops of Chanel No. 5"
+  },
+  {
+    "comment": "the retail spice market average (~$10-$15/g)",
+    "cost": 12,
+    "name": "gram of saffron",
+    "plural": "grams of saffron"
+  },
+  {
+    "cost": 0.15,
+    "name": "LEGO brick"
+  },
+  {
+    "cost": 0.012,
+    "name": "paperclip"
+  },
+  {
+    "cost": 12,
+    "name": "box of gourmet coffee K-Cups",
+    "plural": "boxes of gourmet coffee K-Cups"
+  },
+  {
+    "cost": 8,
+    "name": "styrofoam cooler"
+  },
+  {
+    "cost": 3.75,
+    "name": "jar of pickles",
+    "plural": "jars of pickles"
+  },
+  {
+    "cost": 0.63,
+    "name": "#2 pencil"
+  },
+  {
+    "cost": 4.5,
+    "name": "Pokémon booster pack"
+  },
+  {
+    "comment": "a $1 minimum purchase yielding an ~50-inch receipt",
+    "cost": 0.02,
+    "name": "inch of a CVS receipt",
+    "plural": "inches of a CVS receipt"
+  },
+  {
+    "cost": 4.5,
+    "name": "tray of gas station nachos",
+    "plural": "trays of gas station nachos"
+  },
+  {
+    "cost": 45,
+    "name": "hour with a rented bounce house",
+    "plural": "hours with a rented bounce house",
+    "verb": "spend"
+  },
+  {
+    "cost": 45,
+    "name": "hour parking in Manhattan",
+    "plural": "hours parking in Manhattan",
+    "verb": "spend"
+  },
+  {
+    "cost": 5,
+    "name": "scratch-off lottery ticket"
+  },
+  {
+    "cost": 1,
+    "name": "VHS tape"
+  },
+  {
+    "cost": 0.15,
+    "name": "foot of bubble wrap",
+    "plural": "feet of bubble wrap"
+  },
+  {
+    "cost": 4,
+    "name": "fidget spinner"
+  },
+  {
+    "cost": 18,
+    "name": "lawn chair"
+  },
+  {
+    "cost": 50,
+    "name": "pair of Crocs",
+    "plural": "pairs of Crocs"
+  },
+  {
+    "cost": 35,
+    "name": "Yeti tumbler"
+  },
+  {
+    "cost": 6,
+    "name": "box of Girl Scout cookies",
+    "plural": "boxes of Girl Scout cookies"
+  },
+  {
+    "comment": "US national average per gallon",
+    "cost": 3.1,
+    "name": "gallon of gasoline",
+    "plural": "gallons of gasoline"
+  },
+  {
+    "cost": 3.5,
+    "name": "minute with a psychic",
+    "plural": "minutes with a psychic",
+    "verb": "spend"
+  },
+  {
+    "comment": "a $450,000 suborbital spaceflight lasting ~90 seconds in weightlessness",
+    "cost": 5000,
+    "name": "second in space",
+    "plural": "seconds in space",
+    "verb": "spend"
+  },
+  {
+    "cost": 250,
+    "name": "hour with a live mariachi band",
+    "plural": "hours with a live mariachi band",
+    "verb": "spend"
+  },
+  {
+    "comment": "a $3,600/month mid-market billboard rate over 30 days",
+    "cost": 120,
+    "name": "day of billboard advertising",
+    "plural": "days of billboard advertising"
+  },
+  {
+    "comment": "a 1 troy ounce gold bar spot price (~$4,400/oz)",
+    "cost": 4400,
+    "includeFraction": true,
+    "name": "gold bar"
+  },
+  {
+    "cost": 7.5,
+    "name": "caramel apple"
+  },
+  {
+    "cost": 7,
+    "name": "slice of cake",
+    "plural": "slices of cake"
+  },
+  {
+    "cost": 15,
+    "name": "pair of sunglasses",
+    "plural": "pairs of sunglasses"
+  },
+  {
+    "cost": 30,
+    "name": "lava lamp"
+  },
+  {
+    "cost": 20,
+    "name": "Shake Weight"
+  },
+  {
+    "cost": 0.5,
+    "name": "square foot of sod",
+    "plural": "square feet of sod"
+  },
+  {
+    "cost": 4,
+    "name": "bag of mulch",
+    "plural": "bags of mulch"
+  },
+  {
+    "cost": 18,
+    "name": "garden gnome"
+  },
+  {
+    "cost": 15,
+    "name": "beach towel"
+  },
+  {
+    "cost": 25,
+    "name": "bucket of KFC",
+    "plural": "buckets of KFC"
+  },
+  {
+    "cost": 17,
+    "name": "box of donuts",
+    "plural": "boxes of donuts"
+  },
+  {
+    "comment": "a 20-coin roll of pre-1921 90% silver Morgan dollars (~$1,500-$2,000)",
+    "cost": 1530,
+    "name": "roll of silver dollars",
+    "plural": "rolls of silver dollars"
+  },
+  {
+    "cost": 1.25,
+    "name": "stick of butter",
+    "plural": "sticks of butter"
+  },
+  {
+    "cost": 4.25,
+    "name": "dozen eggs",
+    "plural": "dozens of eggs"
+  },
+  {
+    "cost": 3,
+    "name": "bag of ice",
+    "plural": "bags of ice"
+  },
+  {
+    "cost": 9,
+    "name": "pair of fuzzy dice",
+    "plural": "pairs of fuzzy dice"
+  },
+  {
+    "cost": 4,
+    "name": "can of Spam",
+    "plural": "cans of Spam"
+  },
+  {
+    "cost": 1.5,
+    "name": "box of Kraft Mac & Cheese",
+    "plural": "boxes of Kraft Mac & Cheese"
+  },
+  {
+    "comment": "a $270 ticket for a 60-minute flight",
+    "cost": 4.5,
+    "name": "minute of a hot air balloon ride",
+    "plural": "minutes of a hot air balloon ride",
+    "verb": "take"
+  },
+  {
+    "cost": 2.5,
+    "name": "bag of Flamin' Hot Cheetos",
+    "plural": "bags of Flamin' Hot Cheetos"
+  },
+  {
+    "cost": 11,
+    "name": "footlong Subway sandwich",
+    "plural": "footlong Subway sandwiches"
+  },
+  {
+    "cost": 4.15,
+    "name": "gallon of milk",
+    "plural": "gallons of milk"
+  },
+  {
+    "cost": 5,
+    "name": "box of Lucky Charms",
+    "plural": "boxes of Lucky Charms"
+  },
+  {
+    "cost": 55,
+    "name": "bean bag chair"
+  },
+  {
+    "cost": 4.99,
+    "name": "comic book"
+  },
+  {
+    "cost": 4,
+    "name": "Slinky",
+    "plural": "Slinkies"
+  },
+  {
+    "comment": "a $225 scenic flight lasting 15 minutes",
+    "cost": 15,
+    "name": "minute of a helicopter tour",
+    "plural": "minutes of a helicopter tour",
+    "verb": "take"
+  },
+  {
+    "cost": 130,
+    "name": "hour in a rented limo",
+    "plural": "hours in a rented limo",
+    "verb": "spend"
+  },
+  {
+    "cost": 450,
+    "name": "Taylor Swift concert ticket"
+  },
+  {
+    "comment": "a $35,000/day charter rate over 24 hours",
+    "cost": 1458.33,
+    "name": "hour on a luxury yacht",
+    "plural": "hours on a luxury yacht",
+    "verb": "spend"
+  },
+  {
+    "cost": 28,
+    "name": "Ticketmaster \"convenience\" fee",
+    "verb": "cover"
+  },
+  {
+    "cost": 35,
+    "name": "checked bag fee",
+    "verb": "cover"
+  },
+  {
+    "cost": 0.05,
+    "name": "pixel on a Times Square billboard",
+    "plural": "pixels on a Times Square billboard"
+  },
+  {
+    "cost": 45,
+    "name": "velvet painting of Elvis",
+    "plural": "velvet paintings of Elvis"
+  },
+  {
+    "cost": 15,
+    "name": "admission to a cat cafe",
+    "plural": "admissions to a cat cafe"
+  },
+  {
+    "cost": 14,
+    "name": "game of mini golf",
+    "plural": "games of mini golf",
+    "verb": "play"
+  },
+  {
+    "cost": 60,
+    "name": "admission to a water park",
+    "plural": "admissions to a water park"
+  },
+  {
+    "cost": 6,
+    "name": "game of bowling",
+    "plural": "games of bowling",
+    "verb": "play"
+  },
+  {
+    "cost": 450,
+    "name": "pass to a music festival",
+    "plural": "passes to a music festival"
+  },
+  {
+    "comment": "an $8,400 average resale ticket across 60 game minutes",
+    "cost": 140,
+    "name": "minute at the Super Bowl",
+    "plural": "minutes at the Super Bowl",
+    "verb": "spend"
+  },
+  {
+    "cost": 800,
+    "name": "night at a five-star hotel",
+    "plural": "nights at a five-star hotel",
+    "verb": "spend"
+  },
+  {
+    "cost": 65,
+    "name": "day with a rented minivan",
+    "plural": "days with a rented minivan",
+    "verb": "spend"
+  },
+  {
+    "cost": 75,
+    "name": "wacky wild inflatable arm-flailing tube man",
+    "plural": "wacky wild inflatable arm-flailing tube men"
+  },
+  {
+    "cost": 600,
+    "name": "life-size cardboard cutout of Danny DeVito",
+    "plural": "life-size cardboard cutouts of Danny DeVito"
+  },
+  {
+    "comment": "a used mid-2000s Honda Civic on the private market",
+    "cost": 4500,
+    "name": "used Honda Civic"
+  },
+  {
+    "cost": 150,
+    "name": "animal from a shelter",
+    "plural": "animals from a shelter",
+    "verb": "rescue"
+  },
+  {
+    "comment": "Bugatti's one-off hypercar, one of the world's most expensive new cars",
+    "cost": 18700000,
+    "includeFraction": true,
+    "name": "Bugatti La Voiture Noire"
+  },
+  {
+    "comment": "U.S. national debt of roughly $41 trillion",
+    "cost": 41000000000000,
+    "includeFraction": true,
+    "name": "country's national debt",
+    "verb": "pay off"
+  },
+  {
+    "comment": "Eddie Murphy's 32-room North Beverly Park estate in Beverly Hills",
+    "cost": 50000000,
+    "includeFraction": true,
+    "name": "celebrity Beverly Hills mansion"
+  }
+]

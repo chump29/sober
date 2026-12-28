@@ -105,7 +105,7 @@ const Milestones = ({
           <Group align="center" justify="space-between">
             <Stack gap="xl">
               <Box>
-                <Group gap={8} pl={{ base: "md", md: "xl" }} wrap="nowrap">
+                <Group gap="xs" pl={{ base: "md", md: "xl" }} wrap="nowrap">
                   <IconInfoCircleFilled color="var(--text-secondary)" size={16} />
                   <Text c="var(--text-muted)" size="xxs">
                     Started on {dayjs(startDate).format(DATETIME_FORMAT_SHORT)}

@@ -14,6 +14,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 import { Pattern } from "../../../src/constants/ui.ts"
 import { type ModalProps } from "../../../src/types/ui.ts"
+import { narrowOrThrow } from "../../../src/utils/helpers.ts"
 
 const vibrateMock = mock((): boolean => true)
 
@@ -381,11 +382,7 @@ describe("Craving", (): void => {
 
     const [backButton] = screen.getAllByRole("button", { name: "Back" })
 
-    if (!backButton) {
-      throw new Error("Expected Back button")
-    }
-
-    fireEvent.click(backButton)
+    fireEvent.click(narrowOrThrow(backButton, "Expected Back button"))
 
     expect(isIntervalRunning).toBe(false)
     expect(closeModal).toHaveBeenCalledTimes(1)
@@ -480,11 +477,7 @@ describe("Craving", (): void => {
 
     const [backButton] = screen.getAllByRole("button", { name: "Back" })
 
-    if (!backButton) {
-      throw new Error("Expected Back button")
-    }
-
-    fireEvent.click(backButton)
+    fireEvent.click(narrowOrThrow(backButton, "Expected Back button"))
 
     rerenderCraving({ close: closeModal, isOpened: false })
 

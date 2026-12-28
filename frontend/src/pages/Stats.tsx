@@ -45,6 +45,7 @@ import { currencyFormatter, isDefined, pluralize, round } from "../utils/helpers
 import { getLongestStreak, getStartDate } from "../utils/substances.ts"
 
 import "@mantine/charts/styles.css"
+import { Equivalent } from "../components/Equivalent.tsx"
 
 const X_ANGLE = -45
 const X_HEIGHT_MOBILE = 45
@@ -293,7 +294,7 @@ const Stat = (stat: Stat): JSX.Element => {
       </Group>
       {stat.value === undefined ? null : (
         <Box pt={16}>
-          <Group gap={8} pl={{ base: "md", md: "xl" }} wrap="nowrap">
+          <Group gap="xs" pl={{ base: "md", md: "xl" }} wrap="nowrap">
             <Tooltip disabled={stat.tooltip === undefined} label={stat.tooltip}>
               <IconInfoCircleFilled
                 color="var(--text-secondary)"
@@ -464,78 +465,81 @@ const Stats = ({
           />
         )}
       </SimpleGrid>
-      {isCostShown && selectedSubstance.cost > 0 && (
-        <Paper>
-          <Stack gap="xl">
-            <Group align="flex-start" gap="sm" wrap="nowrap">
-              <ThemeIcon bg="var(--bg-savings)" size={36}>
-                <IconChartLineDots size={24} />
-              </ThemeIcon>
-              <Stack miw={0}>
-                <Title c="var(--text-secondary)">SAVINGS BREAKDOWN</Title>
-                <Text c="var(--text-muted)" size="xs">
-                  Estimated savings based on your selected frequency and amount
-                </Text>
-              </Stack>
-            </Group>
-            <SimpleGrid cols={{ base: 1, sm: 2 }} p={16} spacing="xl">
-              <LineChart
-                curveType="monotone"
-                data={buildSavingsChart(savings, days, isMobile)}
-                dataKey="label"
-                h={300}
-                series={[{ color: "var(--text-savings)", label: "Savings", name: "savings" }]}
-                styles={lineChartStyles}
-                tickLine="x"
-                valueFormatter={(value: number): string => currencyFormatter.format(value)}
-                withPointLabels={true}
-                xAxisProps={{
-                  height: isMobile ? X_HEIGHT_MOBILE : X_HEIGHT,
-                  interval: isMobile ? 1 : 0,
-                  tickMargin: 8,
-                  tick: {
-                    angle: isMobile ? 0 : X_ANGLE,
-                    fill: "var(--text-muted)",
-                    fontSize: 12,
-                    textAnchor: isMobile ? "middle" : "end"
-                  }
-                }}
-                yAxisProps={{
-                  tickFormatter: (value: number): string => (value === 0 ? "" : currencyFormatter.format(value))
-                }}
-              />
-              <Box pl={{ base: 0, sm: "xl" }}>
-                <Paper>
-                  <SimpleGrid cols={1} spacing={0}>
-                    {costs.map(
-                      (interval: SelectDisplay, index: number): JSX.Element => (
-                        <Group
-                          bg={index % 2 === 1 ? "var(--bg-secondary)" : undefined}
-                          justify="space-between"
-                          key={interval.label}
-                          px="sm"
-                          py="xs"
-                          w="100%"
-                          wrap="nowrap">
-                          <Text c="var(--text-secondary)" size="sm" style={{ whiteSpace: "nowrap" }}>
-                            {interval.label}
-                          </Text>
-                          <NumberFormatter
-                            decimalScale={getDecimalScale(interval.value)}
-                            fixedDecimalScale={true}
-                            prefix="$"
-                            thousandSeparator={true}
-                            value={interval.value}
-                          />
-                        </Group>
-                      )
-                    )}
-                  </SimpleGrid>
-                </Paper>
-              </Box>
-            </SimpleGrid>
-          </Stack>
-        </Paper>
+      {isCostShown && selectedSubstance.cost > 0 && total > 0 && (
+        <Stack>
+          <Equivalent key={selectedSubstance.id} substanceId={selectedSubstance.id} total={total} />
+          <Paper>
+            <Stack gap="xl">
+              <Group align="flex-start" gap="sm" wrap="nowrap">
+                <ThemeIcon bg="var(--bg-savings)" size={36}>
+                  <IconChartLineDots size={24} />
+                </ThemeIcon>
+                <Stack miw={0}>
+                  <Title c="var(--text-secondary)">SAVINGS BREAKDOWN</Title>
+                  <Text c="var(--text-muted)" size="xs">
+                    Estimated savings based on your selected frequency and amount
+                  </Text>
+                </Stack>
+              </Group>
+              <SimpleGrid cols={{ base: 1, sm: 2 }} p={16} spacing="xl">
+                <LineChart
+                  curveType="monotone"
+                  data={buildSavingsChart(savings, days, isMobile)}
+                  dataKey="label"
+                  h={300}
+                  series={[{ color: "var(--text-savings)", label: "Savings", name: "savings" }]}
+                  styles={lineChartStyles}
+                  tickLine="x"
+                  valueFormatter={(value: number): string => currencyFormatter.format(value)}
+                  withPointLabels={true}
+                  xAxisProps={{
+                    height: isMobile ? X_HEIGHT_MOBILE : X_HEIGHT,
+                    interval: isMobile ? 1 : 0,
+                    tickMargin: 8,
+                    tick: {
+                      angle: isMobile ? 0 : X_ANGLE,
+                      fill: "var(--text-muted)",
+                      fontSize: 12,
+                      textAnchor: isMobile ? "middle" : "end"
+                    }
+                  }}
+                  yAxisProps={{
+                    tickFormatter: (value: number): string => (value === 0 ? "" : currencyFormatter.format(value))
+                  }}
+                />
+                <Box pl={{ base: 0, sm: "xl" }}>
+                  <Paper>
+                    <SimpleGrid cols={1} spacing={0}>
+                      {costs.map(
+                        (interval: SelectDisplay, index: number): JSX.Element => (
+                          <Group
+                            bg={index % 2 === 1 ? "var(--bg-secondary)" : undefined}
+                            justify="space-between"
+                            key={interval.label}
+                            px="sm"
+                            py="xs"
+                            w="100%"
+                            wrap="nowrap">
+                            <Text c="var(--text-secondary)" size="sm" style={{ whiteSpace: "nowrap" }}>
+                              {interval.label}
+                            </Text>
+                            <NumberFormatter
+                              decimalScale={getDecimalScale(interval.value)}
+                              fixedDecimalScale={true}
+                              prefix="$"
+                              thousandSeparator={true}
+                              value={interval.value}
+                            />
+                          </Group>
+                        )
+                      )}
+                    </SimpleGrid>
+                  </Paper>
+                </Box>
+              </SimpleGrid>
+            </Stack>
+          </Paper>
+        </Stack>
       )}
     </Stack>
   )

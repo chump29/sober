@@ -1,7 +1,7 @@
 import { colord, extend } from "colord"
 import { default as oklch } from "colord/plugins/oklch"
 
-import { getRandomElement, isDefined } from "./helpers.ts"
+import { getRandomElement, isDefined, narrowOrThrow } from "./helpers.ts"
 
 extend([oklch])
 
@@ -31,6 +31,6 @@ const resolveHex = (cssVar: AccentVar): string => {
 const getAllColors = (): string[] => ACCENT_COLORS.map(resolveHex)
 
 /** Get random theme color (as hex) */
-const getRandomColor = (): string => resolveHex(getRandomElement(ACCENT_COLORS) ?? "--accent-blue")
+const getRandomColor = (): string => resolveHex(narrowOrThrow(getRandomElement(ACCENT_COLORS)))
 
 export { getAllColors, getRandomColor }

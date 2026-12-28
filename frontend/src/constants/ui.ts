@@ -52,7 +52,7 @@ type VibrationStep = ValueOf<typeof Pattern>
 /**
  * Vibrate device
  * @param pattern Vibrate/pause, in alternation
- * @see {@link https://developer.mozilla.org/en-US/docs/Web/API/Navigator/vibrate}
+ * @see {@link https://developer.mozilla.org/en-US/docs/Web/API/Navigator/vibrate vibrate()}
  */
 const vibrate = (pattern: VibrationStep | VibrationStep[]): void => {
   navigator.vibrate?.(pattern)

@@ -16,6 +16,7 @@ import { default as dayjs } from "dayjs"
 import { ONE_SECOND_IN_MS } from "../constants/shared.ts"
 import { Pattern, vibrate } from "../constants/ui.ts"
 import { type ModalProps } from "../types/ui.ts"
+import { narrowOrThrow } from "../utils/helpers.ts"
 
 /*
  * McAllister, M. J., Martaindale, M. H., Sutton, N., & Andersen, J. P. (2026).
@@ -286,7 +287,7 @@ const AudioControls = ({ isMuted, onToggleMute, onVolumeChange, volume }: AudioC
   return (
     <Stack align="center" gap="xs" left={-10} pos="absolute" style={{ zIndex: 2 }} top={-10}>
       <Tooltip label={label} position="right">
-        <ActionIcon aria-label={label} c="var(--accent-cyan)" onClick={onToggleMute} size="md" variant="subtle">
+        <ActionIcon aria-label={label} c="var(--accent-cyan)" onClick={onToggleMute} variant="subtle">
           {isMuted ? <IconVolumeOff size={20} /> : <IconVolume size={20} />}
         </ActionIcon>
       </Tooltip>
@@ -328,7 +329,7 @@ const Craving = ({ close, isOpened }: ModalProps): JSX.Element => {
   const sessionSeconds = Math.min(seconds, TOTAL_SECONDS)
   const elapsed = TOTAL_SECONDS - sessionSeconds
   const phaseIndex = Math.floor(elapsed / PHASE_SECONDS) % PHASES.length
-  const currentPhase = PHASES[phaseIndex] ?? PHASES[0]
+  const currentPhase = narrowOrThrow(PHASES[phaseIndex])
 
   const currentScale = isReady ? 1 : currentPhase.scale
 

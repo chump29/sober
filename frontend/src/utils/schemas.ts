@@ -346,6 +346,18 @@ const UrlSchema = pipe(StringSchema, url())
 /** Validate title */
 const TitleSchema = pipe(StringSchema, words("en-US", 2))
 
+/** Validate {@link Equivalent} */
+const EquivalentSchema = strictObject({
+  comment: optional(StringSchema),
+  cost: pipe(number(), gtValue(0)),
+  includeFraction: BooleanSchema,
+  name: StringSchema,
+  plural: optional(StringSchema),
+  verb: optional(StringSchema)
+})
+
+type Equivalent = InferOutput<typeof EquivalentSchema>
+
 export {
   AvatarTypeSchema,
   BooleanSchema,
@@ -353,6 +365,8 @@ export {
   DateTimeSchema,
   EmailSchema,
   EndpointSchema,
+  type Equivalent,
+  EquivalentSchema,
   type FetchClientSettings,
   FetchClientSettingsSchema,
   type Forgot,

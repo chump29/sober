@@ -4,7 +4,7 @@
 
 ---
 
-![FastAPI](https://img.shields.io/badge/FastAPI-0.168.5-informational?style=plastic&logo=fastapi) &nbsp;
+![FastAPI](https://img.shields.io/badge/FastAPI-0.169.1-informational?style=plastic&logo=fastapi) &nbsp;
 ![Pydantic](https://img.shields.io/badge/Pydantic-2.14.4-informational?style=plastic&logo=pydantic) &nbsp;
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.1.10-informational?style=plastic&logo=sqlalchemy) &nbsp;
 ![SQLite](https://img.shields.io/badge/SQLite-3.55.0-informational?style=plastic&logo=sqlite) &nbsp;

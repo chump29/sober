@@ -44,13 +44,15 @@ const currencyFormatter = new Intl.NumberFormat("en-US", { currency: "USD", styl
  * Get random element from array
  * @param arr Array
  * @returns Random element, or undefined if empty
+ * @see {@link https://developer.mozilla.org/en-US/docs/Web/API/Crypto/getRandomValues getRandomValues()}
  */
 const getRandomElement = <T>(arr: Readonly<T[]>): Optional<T> => {
   if (arr.length === 0) {
     return
   }
 
-  return arr[Math.floor(Math.random() * arr.length)]
+  const [randomValue = 0] = crypto.getRandomValues(new Uint32Array(1))
+  return arr[randomValue % arr.length]
 }
 
 /** Determine if object is defined */
@@ -107,6 +109,21 @@ const titleCase = (value: string): string =>
     .map((word: string): string => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ")
 
+/**
+ * Narrows object or throws error
+ * @param obj Object
+ * @param msg Optional message to throw
+ * @returns Narrowed object
+ * @throws Error If `obj` is nullish
+ */
+const narrowOrThrow = <T>(obj: T, msg = "Invalid object"): NonNullable<T> => {
+  if (obj === null || obj === undefined) {
+    throw new Error(msg)
+  }
+
+  return obj
+}
+
 export {
   currencyFormatter,
   getKeyByValue,
@@ -114,6 +131,7 @@ export {
   getRandomElement,
   getRandomSeed,
   isDefined,
+  narrowOrThrow,
   nonNegative,
   pluralize,
   round,

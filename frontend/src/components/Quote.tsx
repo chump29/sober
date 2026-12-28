@@ -9,15 +9,15 @@ import { type Nullable } from "@postfmly/types"
 
 import { array, nonEmpty, pipe } from "valibot"
 
-import { getRandomElement } from "../utils/helpers.ts"
+import { getRandomElement, narrowOrThrow } from "../utils/helpers.ts"
 import { QuoteSchema, type Quote as QuoteType, validate } from "../utils/schemas.ts"
 import { default as quotesFile } from "./quotes.json" with { type: "json" }
 
-const FALLBACK: QuoteType = ["One day at a time.", "Unknown"] as const
+const rawQuotes = validate(quotesFile, pipe(array(QuoteSchema), nonEmpty()))
 
-const quotes: Readonly<QuoteType[]> = validate(quotesFile, pipe(array(QuoteSchema), nonEmpty())) ?? [FALLBACK]
+const quotes: Readonly<QuoteType[]> = narrowOrThrow(rawQuotes, "Invalid quotes.json")
 
-const selectedQuote: QuoteType = getRandomElement(quotes) ?? FALLBACK
+const selectedQuote: QuoteType = narrowOrThrow(getRandomElement(quotes))
 
 const expandedStyle: CSSProperties = {
   zIndex: 1

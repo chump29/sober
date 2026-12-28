@@ -24,7 +24,7 @@ import {
   useUpdateUser
 } from "../../../src/hooks/mutate.ts"
 import { fetchClient } from "../../../src/services/fetchClient.ts"
-import { getRandomSeed } from "../../../src/utils/helpers.ts"
+import { getRandomSeed, narrowOrThrow } from "../../../src/utils/helpers.ts"
 import {
   type FetchClientSettings,
   type Substance,
@@ -119,34 +119,26 @@ const userFetcher = async ([, jwt]: Readonly<[typeof Endpoint.User, string]>): P
     UserSchema
   )
 
-const toValidated = (s: Substance): Substance => {
-  const validated = validate(s, SubstanceSchema)
-  if (!validated) {
-    throw new Error("Invalid test substance")
-  }
-
-  return validated
-}
+const toValidated = (s: Substance): Substance => narrowOrThrow(validate(s, SubstanceSchema), "Invalid test substance")
 
 let token: string
 
 const createTestUser = (avatarSeed: Nullable<string> = null): User => {
-  const validated = validate(
-    {
-      avatarSeed,
-      email: fake.internet.email(),
-      name: fake.person.firstName(),
-      seen: dayjs(fake.date.recent()).utc().toISOString(),
-      user: token
-    },
-    UserSchema
+  const seen = dayjs(fake.date.recent()).utc().toISOString()
+
+  return narrowOrThrow(
+    validate(
+      {
+        avatarSeed,
+        email: fake.internet.email(),
+        name: fake.person.firstName(),
+        seen,
+        user: token
+      },
+      UserSchema
+    ),
+    "Invalid test user"
   )
-
-  if (!validated) {
-    throw new Error("Invalid test user")
-  }
-
-  return validated
 }
 
 const randomId = (): number => fake.number.int({ max: MAX_TEST_ID, min: 1 })

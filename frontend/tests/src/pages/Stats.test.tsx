@@ -21,7 +21,7 @@ import { type Chart, type Savings } from "../../../src/types/metrics.ts"
 import { type SharedProps } from "../../../src/types/shared.ts"
 import { TIME } from "../../../src/utils/calc.ts"
 import { type DisplayStats, defaultValues } from "../../../src/utils/displayStore.ts"
-import { currencyFormatter, getObjectValues } from "../../../src/utils/helpers.ts"
+import { currencyFormatter, getObjectValues, narrowOrThrow } from "../../../src/utils/helpers.ts"
 import { type Substance } from "../../../src/utils/schemas.ts"
 import { getStartDate } from "../../../src/utils/substances.ts"
 import { getSubstance, getSubstanceStartingAt, toDisplay } from "../utils/helpers.ts"
@@ -292,12 +292,7 @@ describe("Stats", (): void => {
 
     expect(screen.getByTestId("line-chart")).toBeInTheDocument()
 
-    const chartProps = getLastChartProps()
-
-    expect(chartProps).toBeDefined()
-    if (chartProps === undefined) {
-      throw new Error("Expected chartProps to be defined")
-    }
+    const chartProps = narrowOrThrow(getLastChartProps(), "Expected chartProps to be defined")
 
     expect(chartProps.data.some((d: Chart): boolean => d.label === "30 Days")).toBe(false)
     expect(chartProps.data.some((d: Chart): boolean => d.label === "Today (30 Days)")).toBe(true)
