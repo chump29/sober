@@ -50,6 +50,7 @@ jobs:
       - name: Scanning
         env:
           NPM_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
         run: bun scan
 
       - name: Linting
