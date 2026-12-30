@@ -1,7 +1,3 @@
-// cSpell: ignore sssz
-
-import { parse as ms } from "@lukeed/ms"
-
 /**
  * Custom datetime format
  * @remarks YYYY-MM-DDTHH:mm:ss.SSSZ
@@ -43,9 +39,6 @@ const DATETIME_FORMAT_MILESTONE = "MMM D, YYYY"
  * @example 2026-09-22 04:20:00
  */
 const DATETIME_MANTINE = "YYYY-MM-DD HH:mm:ss"
-
-/** Maximum timeout */
-const MAX_TIMEOUT = ms("2m")
 
 /** One second, in milliseconds */
 const ONE_SECOND_IN_MS = 1000
@@ -94,7 +87,6 @@ export {
   FACTOR,
   MAX_LEN_EMAIL,
   MAX_LEN_STR,
-  MAX_TIMEOUT,
   MIN_LEN_STR,
   ONE_SECOND_IN_MS,
   OTP_LEN

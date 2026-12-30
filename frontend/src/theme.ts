@@ -20,7 +20,7 @@ import {
 } from "@mantine/core"
 import { Notifications } from "@mantine/notifications"
 
-import { parse as ms } from "@lukeed/ms"
+const SECONDS_SEVEN_AND_HALF_IN_MS = 7500
 
 const theme: MantineThemeOverride = createTheme({
   cursorType: "pointer",
@@ -93,7 +93,7 @@ const theme: MantineThemeOverride = createTheme({
     }),
     Notifications: Notifications.extend({
       defaultProps: {
-        autoClose: ms("7.5s")
+        autoClose: SECONDS_SEVEN_AND_HALF_IN_MS
       }
     }),
     Paper: Paper.extend({

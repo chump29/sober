@@ -248,8 +248,7 @@ beforeEach((): void => {
   substance = getSubstanceStartingAt(pastDate, {
     showCoin: true,
     showCost: true,
-    showTime: true,
-    statsType: StatsType.Alcohol
+    showTime: true
   })
 
   fetchResponse = substance
@@ -331,22 +330,22 @@ describe("Home", (): void => {
     expect(screen.queryByText("ESTIMATED SAVINGS")).toBeNull()
   })
 
-  test("displays coin button when alcohol, showCoin is true, and months > 0", (): void => {
+  test("displays coin button when showCoin is true and months > 0", (): void => {
     renderHome()
 
     expect(screen.getByTestId("coin")).toBeInTheDocument()
   })
 
-  test("hides coin button when statsType is not alcohol", (): void => {
+  test("displays coin button for non-alcohol substances when showCoin is true", (): void => {
     renderHome({
       selectedSubstance: getSubstance({ showCoin: true, statsType: StatsType.Smoking })
     })
 
-    expect(screen.queryByTestId("coin")).toBeNull()
+    expect(screen.getByTestId("coin")).toBeInTheDocument()
   })
 
   test("hides coin button when showCoin is false", (): void => {
-    renderHome({ selectedSubstance: getSubstance({ showCoin: false, statsType: StatsType.Alcohol }) })
+    renderHome({ selectedSubstance: getSubstance({ showCoin: false }) })
 
     expect(screen.queryByTestId("coin")).toBeNull()
   })

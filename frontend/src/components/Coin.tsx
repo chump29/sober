@@ -1,18 +1,19 @@
-import { type CSSProperties, type JSX, memo, useState } from "react"
+import { type CSSProperties, type JSX, memo } from "react"
 
 import { IconCoins, IconX } from "@tabler/icons-react"
 
 import { Box, Button, Group, Modal, Stack, Text, ThemeIcon, Tooltip } from "@mantine/core"
+import { useCounter } from "@mantine/hooks"
 
+import { default as clsx } from "clsx"
 import { convertNumberToRoman, numeralValidation } from "cr-numeral"
 import { default as Tilt } from "react-parallax-tilt"
 
+import { Pattern, vibrate } from "../constants/ui.ts"
 import { type CoinProps } from "../types/shared.ts"
+import { pluralize } from "../utils/helpers.ts"
 
 import "./Coin.css"
-
-import { Pattern, vibrate } from "../constants/ui.ts"
-import { pluralize } from "../utils/helpers.ts"
 
 const coinBranchesStyle: CSSProperties = {
   textShadow: "var(--shadow-coin-branches)",
@@ -34,19 +35,19 @@ const coinWrapperStyle: CSSProperties = {
   userSelect: "none"
 }
 
-const AACoin = ({ numeral }: { numeral: string }): JSX.Element => {
-  const [flipCount, setFlipCount] = useState<number>(0)
+const MilestoneCoin = ({ numeral }: { numeral: string }): JSX.Element => {
+  const [flipCount, flipCountHandler] = useCounter(0)
 
   const handleReFlip = (): void => {
     vibrate(Pattern.Short)
 
-    setFlipCount((prev: number): number => prev + 1)
+    flipCountHandler.increment()
   }
 
   return (
     <Box
       aria-label="Flip Coin"
-      className={flipCount === 0 ? "coin-flip" : "coin-flip coin-reflip"}
+      className={clsx("coin-flip", flipCount > 0 && "coin-reflip")}
       key={flipCount}
       onClick={handleReFlip}
       role="button"
@@ -187,9 +188,9 @@ const Coin = memo(({ close, months, open, isOpened, years }: CoinProps): JSX.Ele
             </Tooltip>
           </Group>
           <Text c="var(--text-primary)" fw="bolder" size="xxl" ta="center">
-            AA Milestone Coin
+            Milestone Coin
           </Text>
-          <AACoin numeral={numeral} />
+          <MilestoneCoin numeral={numeral} />
           <Stack align="center" className="coin-text">
             <Text c="var(--accent-orange)" fw="bolder" size="xxl" ta="center">
               {label}
@@ -200,35 +201,23 @@ const Coin = memo(({ close, months, open, isOpened, years }: CoinProps): JSX.Ele
                 Keep moving forward, <b>one day at a time</b>.
               </Text>
             </Stack>
-            <Box
-              bg="var(--border-default)"
-              h={1}
-              style={{
-                opacity: 0.7
-              }}
-              w="100%"
-            />
-            <Text c="var(--text-muted)" maw={320} size="xxs" ta="center">
-              This is a personal recovery-tracking feature created by Sober Tracker. It is not affiliated with or
-              endorsed by Alcoholics Anonymous and is not an official AA medallion or award.
-            </Text>
           </Stack>
         </Stack>
       </Modal>
       <Group justify="center">
-        <Tooltip label="Show AA Coin">
+        <Tooltip label="Show Milestone Coin">
           <Button
             bg="var(--gradient-primary)"
             c="var(--text-dark)"
             // biome-ignore lint/nursery/noUndeclaredClasses: https://github.com/biomejs/biome/issues/12753
             className="btn-tactile"
             leftSection={
-              <ThemeIcon bg="var(--bg-aa)" size={24}>
+              <ThemeIcon bg="var(--bg-coin)" size={24}>
                 <IconCoins size={12} />
               </ThemeIcon>
             }
             onClick={handleOpen}>
-            Show AA Coin
+            Show Milestone Coin
           </Button>
         </Tooltip>
       </Group>

@@ -1,5 +1,3 @@
-<!-- cSpell: ignore porkbun,mysobertracker,tracksobriety,sobertrac,godaddy,iamsober,sobertrack,timberio,jsonline,structlog,polyfactory,gotify -->
-
 # TODO
 
 ### Progressive Web App (`vite-plugin-pwa`)

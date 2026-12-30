@@ -1,5 +1,7 @@
 """Tests for substance CRUD, streak management, caching, and user isolation"""
 
+# ruff: file-ignore[import-private-name]
+
 from typing import TYPE_CHECKING
 
 from fastapi import status

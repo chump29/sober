@@ -1,5 +1,3 @@
-// cSpell: ignore mehta,niaaa,nida,neuroadaptation,neurochemical,hyperexcitability
-
 import { type Optional, type Prettify } from "@postfmly/types"
 
 import { match } from "ts-pattern"

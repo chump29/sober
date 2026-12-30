@@ -8,17 +8,17 @@
         "@dicebear/core": "^11.2.1",
         "@dicebear/styles": "^11.2.1",
         "@formkit/auto-animate": "^0.11.0",
-        "@lukeed/ms": "2.0.2",
-        "@mantine/charts": "^9.9.2",
-        "@mantine/core": "^9.9.2",
-        "@mantine/dates": "^9.9.2",
-        "@mantine/form": "^9.9.2",
-        "@mantine/hooks": "^9.9.2",
-        "@mantine/modals": "^9.9.2",
-        "@mantine/notifications": "^9.9.2",
+        "@mantine/charts": "^9.9.3",
+        "@mantine/core": "^9.9.3",
+        "@mantine/dates": "^9.9.3",
+        "@mantine/form": "^9.9.3",
+        "@mantine/hooks": "^9.9.3",
+        "@mantine/modals": "^9.9.3",
+        "@mantine/notifications": "^9.9.3",
         "@mesh-gradient/react": "^2.0.2",
         "@postfmly/logger": "^1.2.16",
-        "@tabler/icons-react": "^3.63.0",
+        "@tabler/icons-react": "^3.64.0",
+        "clsx": "^2.1.1",
         "colord": "^2.14.1",
         "cr-numeral": "^2.1.0",
         "dayjs": "^1.11.23",
@@ -36,7 +36,7 @@
         "@castlenine/vite-plugin-remove-attribute": "^2.1.0",
         "@faker-js/faker": "^10.6.0",
         "@happy-dom/global-registrator": "^21.0.4",
-        "@postfmly/config": "^1.6.91",
+        "@postfmly/config": "^1.6.93",
         "@postfmly/types": "^1.0.19",
         "@testing-library/jest-dom": "^8.0.0",
         "@testing-library/react": "^16.3.3",
@@ -44,7 +44,7 @@
         "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.4.0",
-        "ansis": "^4.6.1",
+        "ansis": "^4.6.2",
         "citty": "^0.2.2",
         "lightningcss": "^1.33.0",
         "ts-markdown-builder": "^0.7.0",
@@ -52,9 +52,6 @@
         "vite-plugin-minify": "^4.0.0",
       },
     },
-  },
-  "patchedDependencies": {
-    "@lukeed/ms@2.0.2": "patches/@lukeed%2Fms@2.0.2.patch",
   },
   "packages": {
     "@adobe/css-tools": ["@adobe/css-tools@4.5.0", "https://npm.postfmly.com/@adobe/css-tools/-/css-tools-4.5.0.tgz", {}, "sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q=="],
@@ -267,23 +264,21 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "https://npm.postfmly.com/@jridgewell/trace-mapping/-/trace-mapping-0.3.31.tgz", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
-    "@lukeed/ms": ["@lukeed/ms@2.0.2", "https://npm.postfmly.com/@lukeed/ms/-/ms-2.0.2.tgz", {}, "sha512-9I2Zn6+NJLfaGoz9jN3lpwDgAYvfGeNYdbAIjJOqzs4Tpc+VU3Jqq4IofSUBKajiDS8k9fZIg18/z13mpk1bsA=="],
+    "@mantine/charts": ["@mantine/charts@9.9.3", "https://npm.postfmly.com/@mantine/charts/-/charts-9.9.3.tgz", { "dependencies": { "es-toolkit": "^1.53.2" }, "peerDependencies": { "@mantine/core": "9.9.3", "@mantine/hooks": "9.9.3", "react": "^19.2.0", "react-dom": "^19.2.0", "recharts": ">=3.2.1" } }, "sha512-AlVMFv8x3DfRKx8vRbHnjMTBqONm1KUxHbUcNRTBJb6KxGDJGJ2sq3WsDwle3tPiJif4vR7eq7Zxq1c3i/gQFg=="],
 
-    "@mantine/charts": ["@mantine/charts@9.9.2", "https://npm.postfmly.com/@mantine/charts/-/charts-9.9.2.tgz", { "dependencies": { "es-toolkit": "^1.53.2" }, "peerDependencies": { "@mantine/core": "9.9.2", "@mantine/hooks": "9.9.2", "react": "^19.2.0", "react-dom": "^19.2.0", "recharts": ">=3.2.1" } }, "sha512-apMgnHvXQmour44ncCrrx1rIpYEPwL13/ZBTMEb2Jxbci3pePl/MxJpIhq48zcD4PaSY6EIsFpyxO+kzoQKzhA=="],
+    "@mantine/core": ["@mantine/core@9.9.3", "https://npm.postfmly.com/@mantine/core/-/core-9.9.3.tgz", { "dependencies": { "@floating-ui/react": "^0.27.20", "clsx": "^2.1.1", "react-number-format": "^5.4.5", "react-remove-scroll": "^2.7.2", "type-fest": "^5.10.0" }, "peerDependencies": { "@mantine/hooks": "9.9.3", "react": "^19.2.0", "react-dom": "^19.2.0" } }, "sha512-W5AWfJ1jaHEBEi667RRV59VsxVvuQeJQUoQgVwP9DWKDoOFy7IVx+RXCiee+BtItR1TWGU+2uHLVMSNTb75Yjg=="],
 
-    "@mantine/core": ["@mantine/core@9.9.2", "https://npm.postfmly.com/@mantine/core/-/core-9.9.2.tgz", { "dependencies": { "@floating-ui/react": "^0.27.20", "clsx": "^2.1.1", "react-number-format": "^5.4.5", "react-remove-scroll": "^2.7.2", "type-fest": "^5.10.0" }, "peerDependencies": { "@mantine/hooks": "9.9.2", "react": "^19.2.0", "react-dom": "^19.2.0" } }, "sha512-DhzRQO9TJDHTAyfhWcMKufWrjl9hfGUibD7rVKSAezHzz65UZn/m0ZniFogYhMtRarQiGYK+WU1xTvBYM9XrWA=="],
+    "@mantine/dates": ["@mantine/dates@9.9.3", "https://npm.postfmly.com/@mantine/dates/-/dates-9.9.3.tgz", { "dependencies": { "clsx": "^2.1.1" }, "peerDependencies": { "@mantine/core": "9.9.3", "@mantine/hooks": "9.9.3", "dayjs": ">=1.0.0", "react": "^19.2.0", "react-dom": "^19.2.0" } }, "sha512-YHF6h7jPLor4aIQ23ViQMVddb1WsmqvPL67GesP9qAQdVfG8JXCUCc57AfPk5yXXGdzqgPeegp0ZMZdI5n+mKw=="],
 
-    "@mantine/dates": ["@mantine/dates@9.9.2", "https://npm.postfmly.com/@mantine/dates/-/dates-9.9.2.tgz", { "dependencies": { "clsx": "^2.1.1" }, "peerDependencies": { "@mantine/core": "9.9.2", "@mantine/hooks": "9.9.2", "dayjs": ">=1.0.0", "react": "^19.2.0", "react-dom": "^19.2.0" } }, "sha512-pwAz3yF/oWSogNjjhq9wLf48M59StslqqGQxyY7A5OfiIyiqUTOirT1M0mYlZKWm88/VZGCkmDd9pn3i0uOSGA=="],
+    "@mantine/form": ["@mantine/form@9.9.3", "https://npm.postfmly.com/@mantine/form/-/form-9.9.3.tgz", { "dependencies": { "@standard-schema/spec": "^1.1.0", "fast-deep-equal": "^3.1.3", "klona": "^2.0.6" }, "peerDependencies": { "react": "^19.2.0" } }, "sha512-j7DJ1n1Jsg5vqxIV1JkxPtIBIwMR/nBpYEmDUSqcAXT2tfE8f+RuIJcmobWUCnf0oBjcEuQ8ClusW/9Edj7V/g=="],
 
-    "@mantine/form": ["@mantine/form@9.9.2", "https://npm.postfmly.com/@mantine/form/-/form-9.9.2.tgz", { "dependencies": { "@standard-schema/spec": "^1.1.0", "fast-deep-equal": "^3.1.3", "klona": "^2.0.6" }, "peerDependencies": { "react": "^19.2.0" } }, "sha512-Oe+8Wz6HrVVLMi7d3Jm+QKxFqcrfw6TbzloJf6fagaKzZ5NSwqz2bhxc/4WYnebesJvElVTtbXgz5wxApksW4Q=="],
+    "@mantine/hooks": ["@mantine/hooks@9.9.3", "https://npm.postfmly.com/@mantine/hooks/-/hooks-9.9.3.tgz", { "peerDependencies": { "react": "^19.2.0", "react-dom": "^19.2.0" } }, "sha512-qhrxRWgd7AcJara7VGzWXkLcruUJEwuwe/X0hOFGghHdihm0LC5VRDm6hn+cKP21Q1/+xRXiRcdXBozTnOBK5Q=="],
 
-    "@mantine/hooks": ["@mantine/hooks@9.9.2", "https://npm.postfmly.com/@mantine/hooks/-/hooks-9.9.2.tgz", { "peerDependencies": { "react": "^19.2.0", "react-dom": "^19.2.0" } }, "sha512-1CC1enLKlQ8n9x5lAV/ejhL+Wq8ie6Jtu8oSRiHuVJ0wjKRo+5I5y5ApRbuFVDImCkZBRsmKAMmcHw1d2Itg2w=="],
+    "@mantine/modals": ["@mantine/modals@9.9.3", "https://npm.postfmly.com/@mantine/modals/-/modals-9.9.3.tgz", { "peerDependencies": { "@mantine/core": "9.9.3", "@mantine/hooks": "9.9.3", "react": "^19.2.0", "react-dom": "^19.2.0" } }, "sha512-OAlIlkAqEJOPf8jZdnIY9I+5AgFAGpcMijIJXfrCxEAZZgk3uTLpf6FZJMio3dB8v8MOwiW+5A7usndHhxpqNw=="],
 
-    "@mantine/modals": ["@mantine/modals@9.9.2", "https://npm.postfmly.com/@mantine/modals/-/modals-9.9.2.tgz", { "peerDependencies": { "@mantine/core": "9.9.2", "@mantine/hooks": "9.9.2", "react": "^19.2.0", "react-dom": "^19.2.0" } }, "sha512-fGDUeajeF6kk3+otXVc8hGWDHzzdqSi6W73/xVKSAtX7Fw67gFrrj2CKY9c+xuisyF3sWLGS/yKbuBJbhOcOuA=="],
+    "@mantine/notifications": ["@mantine/notifications@9.9.3", "https://npm.postfmly.com/@mantine/notifications/-/notifications-9.9.3.tgz", { "dependencies": { "@mantine/store": "9.9.3", "react-transition-group": "4.4.5" }, "peerDependencies": { "@mantine/core": "9.9.3", "@mantine/hooks": "9.9.3", "react": "^19.2.0", "react-dom": "^19.2.0" } }, "sha512-srqxglOyu6o9chSRK2Ey5dEvNJGmWLOK3W0FKhMtot97pbB7N7k0laFPnzgRQ4pvSeo50Yq/CnjWZ21guiJXdg=="],
 
-    "@mantine/notifications": ["@mantine/notifications@9.9.2", "https://npm.postfmly.com/@mantine/notifications/-/notifications-9.9.2.tgz", { "dependencies": { "@mantine/store": "9.9.2", "react-transition-group": "4.4.5" }, "peerDependencies": { "@mantine/core": "9.9.2", "@mantine/hooks": "9.9.2", "react": "^19.2.0", "react-dom": "^19.2.0" } }, "sha512-qe7UZxSLrL9+dUAy+hK5NNBNfRdayMq+0v7Ez3A9f9VMqbEOup5pDn8Qhgi+w7Y2zuQnLRaMUwpAG3H3jixLHA=="],
-
-    "@mantine/store": ["@mantine/store@9.9.2", "https://npm.postfmly.com/@mantine/store/-/store-9.9.2.tgz", { "peerDependencies": { "react": "^19.2.0" } }, "sha512-yhFdvL6deH/gMYWsFmIc4gMFLi62Y+9EjjxelWro0jKRRbu3jdadddozK7YEhN+87kZLQVrdz5Tzc/NkOqeQsg=="],
+    "@mantine/store": ["@mantine/store@9.9.3", "https://npm.postfmly.com/@mantine/store/-/store-9.9.3.tgz", { "peerDependencies": { "react": "^19.2.0" } }, "sha512-msooawxT2qXjDAnJqG1BkLxNlYTx/C+RRtlMeFZ3/V8TAYBMHwPQ/9XvefHJ0FLugx1J86bXmqzZtLmODTKSHQ=="],
 
     "@mesh-gradient/core": ["@mesh-gradient/core@2.0.2", "https://npm.postfmly.com/@mesh-gradient/core/-/core-2.0.2.tgz", {}, "sha512-mqVu1NWiAaNBCOm7djseKXucNj3ds9mOKKXl0rS8glBg/UfSK1kle33K75HW316J/EwLim8GIx24DxYcQsNjdA=="],
 
@@ -369,7 +364,7 @@
 
     "@oxc-resolver/binding-win32-x64-msvc": ["@oxc-resolver/binding-win32-x64-msvc@11.25.0", "https://npm.postfmly.com/@oxc-resolver/binding-win32-x64-msvc/-/binding-win32-x64-msvc-11.25.0.tgz", { "os": "win32", "cpu": "x64" }, "sha512-vukJUQ2tuOM1ehXru42gOYFfDkX7/1SN7sPKs4CoBQILWH65mXIS3c3UQCmnWv/xdjQuIpyGFgREsPQIzQow2A=="],
 
-    "@postfmly/config": ["@postfmly/config@1.6.91", "https://npm.postfmly.com/@postfmly/config/-/config-1.6.91.tgz", { "dependencies": { "@biomejs/biome": "^2.6.12", "@types/bun": "^1.5.0", "better-typescript-lib": "^2.12.0", "cspell": "^10.7.0", "cve-lite-cli": "^1.50.0", "knip": "^6.59.0", "lcov-total": "^2.1.1", "lefthook": "^2.3.3" }, "os": "linux", "cpu": [ "x64", "arm64", ], "bin": { "link-configs": "bin/link-configs" } }, "sha512-BJBXNYbBggt66tzPr6l4JungTB4SPE/AHWR0PnboZFMQFXsRW4X8wwWcyZCSik2P5ag5SwF2IaXUNnc6Y0IVyg=="],
+    "@postfmly/config": ["@postfmly/config@1.6.93", "https://npm.postfmly.com/@postfmly/config/-/config-1.6.93.tgz", { "dependencies": { "@biomejs/biome": "^2.6.12", "@types/bun": "^1.5.0", "better-typescript-lib": "^2.12.0", "cspell": "^10.7.0", "cve-lite-cli": "^1.51.1", "knip": "^6.59.0", "lefthook": "^2.3.3" }, "os": "linux", "cpu": [ "x64", "arm64", ], "bin": { "coverage-total": "bin/coverage-total", "link-configs": "bin/link-configs" } }, "sha512-ACDiKUg2Vd3yD9iSjR74VuEPyWYQIrmWyUD3Y8i5XxUYuZzrpWJiogYwKd4ujMEVtDCG0Mx2gJ3JIzPzBYUKZw=="],
 
     "@postfmly/logger": ["@postfmly/logger@1.2.16", "https://npm.postfmly.com/@postfmly/logger/-/logger-1.2.16.tgz", { "dependencies": { "ansis": "^4.6.0", "browser-or-node": "^3.0.0", "colord": "^2.14.1", "sort-keys": "^6.0.1", "ts-pattern": "^5.9.2" }, "os": "linux", "cpu": [ "x64", "arm64", ] }, "sha512-2JTTkQVTlOslikhVRNcDbyF80MoVdm4VUeFkK4T+PfYPz6wAo3g2QvWbJ+ABvVX1aG14lO5TSkdTBZwl2bIOiw=="],
 
@@ -419,9 +414,9 @@
 
     "@streetsidesoftware/unindent": ["@streetsidesoftware/unindent@1.0.1", "https://npm.postfmly.com/@streetsidesoftware/unindent/-/unindent-1.0.1.tgz", {}, "sha512-ZXfg7MT3AT9ZOq/hgzbqNc01zVPG+PFkr+kbB2OHlMcNrtvK10ZPkNgy38MqTErjNeajh4VG1sSSv5zIyjOXxg=="],
 
-    "@tabler/icons": ["@tabler/icons@3.63.0", "https://npm.postfmly.com/@tabler/icons/-/icons-3.63.0.tgz", {}, "sha512-r4mLjJeDReV3eTjfX2EHiaD7tP0k/5QkoOlBFAdmg+xQKWBVQ0hLvH/LVts6apcgV4cccvz0DYzt36rJa1C6WA=="],
+    "@tabler/icons": ["@tabler/icons@3.64.0", "https://npm.postfmly.com/@tabler/icons/-/icons-3.64.0.tgz", {}, "sha512-m+HyW4yDcWhYY1nwFvSvgwx4rjKiGmPKLXsjfW3+WqMNfmOVybBRRwamQ7f6V1Da4DaLWN72To6KOgD/3G/huA=="],
 
-    "@tabler/icons-react": ["@tabler/icons-react@3.63.0", "https://npm.postfmly.com/@tabler/icons-react/-/icons-react-3.63.0.tgz", { "dependencies": { "@tabler/icons": "3.63.0" }, "peerDependencies": { "react": ">= 16" } }, "sha512-GhdnTa2BjcCWEXCXmoREVQcr3PSpNeH9AqL80ov5CmwFKyGrVs2GSHJh0nisZzcBJgy1Wa0OzrIoJnChpexoWw=="],
+    "@tabler/icons-react": ["@tabler/icons-react@3.64.0", "https://npm.postfmly.com/@tabler/icons-react/-/icons-react-3.64.0.tgz", { "dependencies": { "@tabler/icons": "3.64.0" }, "peerDependencies": { "react": ">= 16" } }, "sha512-QCL0vXKdQtkS9Gxp/ob/Py4uZ8jXwKT0NlfMpvsMnr8gtPiZpnPiqzpez7Khtkl4Ac6/QhCE5ijQZ/tXrZrhhg=="],
 
     "@testing-library/dom": ["@testing-library/dom@10.4.2", "https://npm.postfmly.com/@testing-library/dom/-/dom-10.4.2.tgz", { "dependencies": { "@babel/code-frame": "^7.10.4", "@babel/runtime": "^7.12.5", "@types/aria-query": "^5.0.1", "aria-query": "5.3.0", "dom-accessibility-api": "^0.5.9", "lz-string": "^1.5.0", "picocolors": "1.1.1", "pretty-format": "^27.0.2" } }, "sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q=="],
 
@@ -551,7 +546,7 @@
 
     "ansi-styles": ["ansi-styles@5.2.0", "https://npm.postfmly.com/ansi-styles/-/ansi-styles-5.2.0.tgz", {}, "sha512-Cxwpt2SfTzTtXcfOlzGEee8O+c+MmUgGrNiBcXnuWxuFJHe6a5Hz7qwhwe5OgaSYI0IJvkLqWX1ASG+cJOkEiA=="],
 
-    "ansis": ["ansis@4.6.1", "https://npm.postfmly.com/ansis/-/ansis-4.6.1.tgz", {}, "sha512-9t65sqMkQmFgnUfOoohPxiS5Smax/Gl/u4QvNCupaKrjsy4w9Xx7/UIiSSePlFsLfYZgjkjOYFcCmXl3+1ReBg=="],
+    "ansis": ["ansis@4.6.2", "https://npm.postfmly.com/ansis/-/ansis-4.6.2.tgz", {}, "sha512-6trINiWJ9ihLLBlRggiE7HRXYA9zHwjHuDiyeP7c6B1epqi5qRISfQ6E8DzVwM/TMl+MiqHIcKllX/SXwmBR4Q=="],
 
     "aria-query": ["aria-query@5.3.0", "https://npm.postfmly.com/aria-query/-/aria-query-5.3.0.tgz", { "dependencies": { "dequal": "^2.0.3" } }, "sha512-b0P0sZPKtyu8HkeRAfCq0IfURZK+SuwMjY1UXGBU27wpAiTwQAIlq56IbIO+ytk/JjS1fMR14ee5WBBfKi5J6A=="],
 
@@ -615,7 +610,7 @@
 
     "csstype": ["csstype@3.2.4", "https://npm.postfmly.com/csstype/-/csstype-3.2.4.tgz", {}, "sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ=="],
 
-    "cve-lite-cli": ["cve-lite-cli@1.50.0", "https://npm.postfmly.com/cve-lite-cli/-/cve-lite-cli-1.50.0.tgz", { "dependencies": { "fflate": "^0.8.3", "semver": "^7.8.6", "smol-toml": "^1.9.1", "yaml": "^2.7.1", "yarn-lockfile": "^1.1.0" }, "bin": { "cve-lite": "dist/index.js" } }, "sha512-MpWcNR98xZzo8V83wQfNQ/5JiGBLjioRDN0oyeBqxCdWaZ6LjPIT43C01PpAt26xvgltelDp0rj3SBXOkOByew=="],
+    "cve-lite-cli": ["cve-lite-cli@1.51.1", "https://npm.postfmly.com/cve-lite-cli/-/cve-lite-cli-1.51.1.tgz", { "dependencies": { "fflate": "^0.8.3", "semver": "^7.8.6", "smol-toml": "^1.9.1", "yaml": "^2.7.1", "yarn-lockfile": "^1.1.0" }, "bin": { "cve-lite": "dist/index.js" } }, "sha512-QTNgPnAQ56ETENN+cjlS4Zqg/lff5FzVLyZarb/OA61qT3wJKNhwsu9KM7h3EZKPo5dVHT9nV0XuQhiF3vCcng=="],
 
     "d3-array": ["d3-array@3.2.5", "https://npm.postfmly.com/d3-array/-/d3-array-3.2.5.tgz", { "dependencies": { "internmap": "1 - 2" } }, "sha512-Th8qGXoBalmWsstpkuhmBuTsBQIFqYOJtjlBvNVvBfJ8E3uYusBUwUR8HU20U0qKKQkgCvKyR1YjiozWadk5QA=="],
 
@@ -699,7 +694,7 @@
 
     "happy-dom": ["happy-dom@21.0.4", "https://npm.postfmly.com/happy-dom/-/happy-dom-21.0.4.tgz", { "dependencies": { "@types/node": ">=20.0.0", "@types/whatwg-mimetype": "^3.0.2", "@types/ws": "^8.18.1", "buffer-image-size": "^0.6.4", "entities": "^7.0.1", "whatwg-mimetype": "^3.0.0", "ws": "^8.21.0" } }, "sha512-tFm+GaLBgo6o0awHnvHaNoraVo27qJ+2tZEtZ+cIa08hXbeitrxAJajLI05hsUy/2/YTKcUjQYzHe5mCcraLBw=="],
 
-    "html-minifier": ["html-minifier@5.6.5", "https://npm.postfmly.com/html-minifier/-/html-minifier-5.6.5.tgz", { "dependencies": { "acorn": "^8.19.2", "commander": "^15.1.0", "entities": "^9.0.0", "lightningcss": "^1.33.0", "svgo": "^4.1.0", "terser": "^5.51.4" }, "peerDependencies": { "@swc/core": "^1.15.7" }, "optionalPeers": ["@swc/core"], "bin": { "hm": "cli.js", "html-minifier": "cli.js" } }, "sha512-lcGAnmwCag6v6eXTkTx49vjAwrx+2LV3eSVVuN22coTm8+KClFdBBy1+KNGxN2AnRQosXJjLOEjYgl5jIKjCtw=="],
+    "html-minifier": ["html-minifier@5.7.0", "https://npm.postfmly.com/html-minifier/-/html-minifier-5.7.0.tgz", { "dependencies": { "acorn": "^8.19.2", "commander": "^15.1.0", "entities": "^9.0.0", "lightningcss": "^1.33.0", "svgo": "^4.1.0", "terser": "^5.51.4" }, "peerDependencies": { "@swc/core": "^1.15.7" }, "optionalPeers": ["@swc/core"], "bin": { "hm": "cli.js", "html-minifier": "cli.js" } }, "sha512-P13dXJIfvaFSPgLeGUXgftR6HMGkMObnLrgE8tNA1LcZ9wwylP+2QlN6yypnNJoud7iVvb112wGjaBLyuSReBw=="],
 
     "immer": ["immer@11.2.26", "https://npm.postfmly.com/immer/-/immer-11.2.26.tgz", {}, "sha512-NHZ1azJ8XTJY0eShnZuSFlvWY+jwtmpx1J69sXHssT9Fl9teTT1en/Majtd/2Ya6JlQwdlwBgKXECybMjgPdqw=="],
 
@@ -724,8 +719,6 @@
     "klona": ["klona@2.0.6", "https://npm.postfmly.com/klona/-/klona-2.0.6.tgz", {}, "sha512-dhG34DXATL5hSxJbIexCft8FChFXtmskoZYnoPWjXQuebWYCNkVeV3KkGegCK9CP1oswI/vQibS2GY7Em/sJJA=="],
 
     "knip": ["knip@6.59.0", "https://npm.postfmly.com/knip/-/knip-6.59.0.tgz", { "dependencies": { "formatly": "^0.14.0", "get-tsconfig": "4.14.8", "globster": "^1.0.2", "jiti": "^2.7.0", "oxc-parser": "^0.162.0", "oxc-resolver": "11.25.0", "picomatch": "^4.0.7", "smol-toml": "^1.9.1", "strip-json-comments": "5.0.3", "unbash": "^6.0.6", "yaml": "^2.9.1" }, "bin": { "knip": "bin/knip.js", "knip-bun": "bin/knip-bun.js" } }, "sha512-go++yOJs8hIFiCAz/XqazSyreUFOhv/daDOVhSqv6eL3P0ZI6iSHqRq7NneMVmuflP3HnZoOlCGoR++1ZzE9qw=="],
-
-    "lcov-total": ["lcov-total@2.1.1", "https://npm.postfmly.com/lcov-total/-/lcov-total-2.1.1.tgz", { "bin": { "lcov-total": "bin/cmd.js" } }, "sha512-PHk0K1N4TVAZErw4uxeinmJnJn3OL7k4C1QK+Cjua4pLKZ8hMiB1ABc2p7NgpNMXo37P97F2UobMkt1//aS72Q=="],
 
     "lefthook": ["lefthook@2.3.3", "https://npm.postfmly.com/lefthook/-/lefthook-2.3.3.tgz", { "optionalDependencies": { "lefthook-android-arm64": "2.3.3", "lefthook-darwin-arm64": "2.3.3", "lefthook-darwin-x64": "2.3.3", "lefthook-freebsd-arm64": "2.3.3", "lefthook-freebsd-x64": "2.3.3", "lefthook-linux-arm64": "2.3.3", "lefthook-linux-x64": "2.3.3", "lefthook-openbsd-arm64": "2.3.3", "lefthook-openbsd-x64": "2.3.3", "lefthook-windows-arm64": "2.3.3", "lefthook-windows-x64": "2.3.3" }, "bin": { "lefthook": "bin/index.js" } }, "sha512-nUhgDucuyHyaPsDyVDnRsb5RUBIkP1MobSYUU1dDxwyPFj9vEMXOfX7tgja/1Tf7fk+S19HGQP7G8Qt/aQ0+IQ=="],
 
@@ -795,7 +788,7 @@
 
     "oxc-resolver": ["oxc-resolver@11.25.0", "https://npm.postfmly.com/oxc-resolver/-/oxc-resolver-11.25.0.tgz", { "optionalDependencies": { "@oxc-resolver/binding-android-arm-eabi": "11.25.0", "@oxc-resolver/binding-android-arm64": "11.25.0", "@oxc-resolver/binding-darwin-arm64": "11.25.0", "@oxc-resolver/binding-darwin-x64": "11.25.0", "@oxc-resolver/binding-freebsd-x64": "11.25.0", "@oxc-resolver/binding-linux-arm-gnueabihf": "11.25.0", "@oxc-resolver/binding-linux-arm-musleabihf": "11.25.0", "@oxc-resolver/binding-linux-arm64-gnu": "11.25.0", "@oxc-resolver/binding-linux-arm64-musl": "11.25.0", "@oxc-resolver/binding-linux-ppc64-gnu": "11.25.0", "@oxc-resolver/binding-linux-riscv64-gnu": "11.25.0", "@oxc-resolver/binding-linux-riscv64-musl": "11.25.0", "@oxc-resolver/binding-linux-s390x-gnu": "11.25.0", "@oxc-resolver/binding-linux-x64-gnu": "11.25.0", "@oxc-resolver/binding-linux-x64-musl": "11.25.0", "@oxc-resolver/binding-openharmony-arm64": "11.25.0", "@oxc-resolver/binding-wasm32-wasi": "11.25.0", "@oxc-resolver/binding-win32-arm64-msvc": "11.25.0", "@oxc-resolver/binding-win32-x64-msvc": "11.25.0" } }, "sha512-Vp+2ppX2xLMTzSytdNcFWH+D8hgmx/3VP0y0/c8bXan/N7qZQljNOR6ds8ylcfjO9BeiadEolrOZsOiFaDh3DQ=="],
 
-    "package-manager-detector": ["package-manager-detector@1.10.0", "https://npm.postfmly.com/package-manager-detector/-/package-manager-detector-1.10.0.tgz", {}, "sha512-FlC7wr4YYRfVyk1E3u3qwi7Vh6qVvPowYkHQSDEoSKCN0o0F7w0TzNfJSBb/1rwEQbU3c96Exx/2vMYiCIx+wQ=="],
+    "package-manager-detector": ["package-manager-detector@1.11.0", "https://npm.postfmly.com/package-manager-detector/-/package-manager-detector-1.11.0.tgz", {}, "sha512-HiGyGKQTLCkHDhTaAMMoxs72r4UeUPJrglRSTrj8QBCFcIQFJVU2jaEt2dMnZbiDFtg/ADjTjQRoXlX2uCrLEg=="],
 
     "parse-standard-args": ["parse-standard-args@0.6.0", "https://npm.postfmly.com/parse-standard-args/-/parse-standard-args-0.6.0.tgz", { "dependencies": { "@standard-schema/spec": "^1.1.0" } }, "sha512-2fFKoQGwUKj78wdv8hIR3xGXVMqDW6hwdLts7rZXn5dcpmFu1VAYAqDYOYutcDyRR6EFhFWk51UpZJ1PiO6U/A=="],
 

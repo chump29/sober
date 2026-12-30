@@ -1,5 +1,7 @@
 """Tests for authentication, user profile, caching, and OTP password resets"""
 
+# ruff: file-ignore[import-private-name]
+
 from re import search
 from typing import TYPE_CHECKING, Final
 from unittest.mock import patch

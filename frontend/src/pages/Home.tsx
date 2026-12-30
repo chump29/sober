@@ -43,7 +43,7 @@ import { default as dayjs } from "dayjs"
 import { Coin } from "../components/Coin.tsx"
 import { ResetStreakModal } from "../components/ResetStreakModal.tsx"
 import { Substances } from "../components/Substances.tsx"
-import { MetricUnit, StatsType } from "../constants/metrics.ts"
+import { MetricUnit } from "../constants/metrics.ts"
 import {
   DATETIME_FORMAT,
   DATETIME_FORMAT_OUTPUT,
@@ -411,17 +411,9 @@ const Home = ({
             </Group>
           </Paper>
         )}
-        {selectedSubstance.statsType === StatsType.Alcohol &&
-          selectedSubstance.showCoin === true &&
-          stats.months > 0 && (
-            <Coin
-              close={closeCoin}
-              isOpened={openedCoin}
-              months={Math.trunc(stats.months)}
-              open={openCoin}
-              years={Math.trunc(stats.years)}
-            />
-          )}
+        {selectedSubstance.showCoin === true && stats.months > 0 && (
+          <Coin close={closeCoin} isOpened={openedCoin} months={stats.months} open={openCoin} years={stats.years} />
+        )}
       </Stack>
     </>
   )

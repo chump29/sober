@@ -1,7 +1,5 @@
 """Alembic environment"""
 
-# pylint: disable=no-member
-
 from asyncio import run as asyncio_run
 from logging.config import fileConfig
 from typing import TYPE_CHECKING

@@ -74,15 +74,16 @@ async def _lifespan(_: FastAPI) -> AsyncGenerator[None]:
 
     CONSOLE.print("✨ Running local server…")
 
-    yield
+    try:
+        yield
+    finally:
+        if env.DEBUG:
+            CONSOLE.print("🛢️  Closing database")
 
-    if env.DEBUG:
-        CONSOLE.print("🛢️  Closing database")
+        await ENGINE.dispose()
 
-    await ENGINE.dispose()
-
-    if env.DEBUG:
-        CONSOLE.print("🛑 Stopping server")
+        if env.DEBUG:
+            CONSOLE.print("🛑 Stopping server")
 
 
 ROUTER: Final = FastAPI(
@@ -509,7 +510,7 @@ def _evict_substances(user: UserDTO) -> None:
     response_class=Response,
     response_model=None,
 )
-async def evict_user(
+def evict_user(
     user: CurrentUser,
 ) -> None:
     """Evict user from cache"""

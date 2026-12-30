@@ -160,20 +160,52 @@
 
 @keyframes breath-ring {
   0% {
-    opacity: 0;
-    transform: scale(0.8);
-    animation-timing-function: ease-in-out;
+    opacity: 0.08;
+    transform: scale(0.75);
   }
   25%,
   50% {
-    opacity: 0.5;
-    transform: scale(1.45);
-    animation-timing-function: ease-in-out;
+    opacity: 0.75;
+    transform: scale(1.5);
   }
   75%,
   100% {
+    opacity: 0.08;
+    transform: scale(0.75);
+  }
+}
+@keyframes breath-hold-outline {
+  0%,
+  25% {
     opacity: 0;
-    transform: scale(0.8);
+    transform: scale(1.15);
+  }
+  28%,
+  48% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  50% {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+  50.1%,
+  75% {
+    opacity: 0;
+    transform: scale(0.78);
+  }
+  78%,
+  97% {
+    opacity: 1;
+    transform: scale(0.78);
+  }
+  99.9% {
+    opacity: 0;
+    transform: scale(0.78);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.15);
   }
 }
 .box-breathing {
@@ -189,7 +221,20 @@
   content: "";
   background: radial-gradient(circle, color-mix(in oklch, var(--accent-green) 45%, transparent), transparent 70%);
   border-radius: 50%;
-  animation: breath-ring 16s infinite;
+  animation: breath-ring 16s linear infinite;
+  will-change: transform, opacity;
+}
+.box-breathing::after {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  pointer-events: none;
+  content: "";
+  border: 1px solid color-mix(in oklch, var(--accent-green) 33%, transparent);
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(1.15);
+  animation: breath-hold-outline 16s linear infinite;
   will-change: transform, opacity;
 }
 

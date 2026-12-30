@@ -278,19 +278,17 @@ const Settings = ({
                         withScrollArea={false}
                       />
                     </Tooltip>
-                    {selectedSubstance.statsType === StatsType.Alcohol && (
-                      <Tooltip disabled={isUpdating} label={Label.ShowCoin} refProp="rootRef">
-                        <Switch
-                          checked={selectedSubstance.showCoin}
-                          description="Display AA Coin"
-                          disabled={isUpdating}
-                          label={Label.ShowCoin}
-                          onChange={async (e: ChangeEvent<HTMLInputElement>): Promise<void> =>
-                            await handleUpdateSubstance({ showCoin: e.currentTarget.checked }, Label.ShowCoin)
-                          }
-                        />
-                      </Tooltip>
-                    )}
+                    <Tooltip disabled={isUpdating} label={Label.ShowCoin} refProp="rootRef">
+                      <Switch
+                        checked={selectedSubstance.showCoin}
+                        description="Display Milestone Coin"
+                        disabled={isUpdating}
+                        label={Label.ShowCoin}
+                        onChange={async (e: ChangeEvent<HTMLInputElement>): Promise<void> =>
+                          await handleUpdateSubstance({ showCoin: e.currentTarget.checked }, Label.ShowCoin)
+                        }
+                      />
+                    </Tooltip>
                     <Tooltip disabled={isUpdating} label={Label.ShowDecimals} refProp="rootRef">
                       <Switch
                         checked={selectedSubstance.showDecimals}
@@ -418,7 +416,7 @@ const Settings = ({
                         c="var(--text-dark)"
                         disabled={isUpdating}
                         leftSection={
-                          <ThemeIcon bg="var(--bg-aa)" size={24}>
+                          <ThemeIcon bg="var(--bg-coin)" size={24}>
                             <IconArrowsShuffle2 size={12} />
                           </ThemeIcon>
                         }
@@ -433,7 +431,7 @@ const Settings = ({
                         c="var(--text-dark)"
                         disabled={isUpdating || !isDefined(currentUser?.avatarSeed)}
                         leftSection={
-                          <ThemeIcon bg="var(--bg-aa)" size={24}>
+                          <ThemeIcon bg="var(--bg-coin)" size={24}>
                             <IconCircleLetterX size={12} />
                           </ThemeIcon>
                         }

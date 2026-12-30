@@ -7,19 +7,20 @@ from functools import cache
 from io import StringIO
 from os import environ
 from pathlib import Path
-from re import compile as re_compile, search, split
+from re import DOTALL, compile as re_compile, split
 from shutil import which
 from sqlite3 import sqlite_version
-from subprocess import CompletedProcess, run
+from subprocess import CompletedProcess, run  # ruff: ignore[suspicious-subprocess-import]
 from sys import argv, exit as sys_exit
 from tomllib import loads as toml_loads
-from typing import TYPE_CHECKING, Annotated, Final, NamedTuple, TypeIs
+from typing import TYPE_CHECKING, Annotated, Final, NamedTuple, Self, TypeIs
 from urllib.parse import quote
 
 from coverage import Coverage
 from pydantic import BaseModel, Field
 from rich.console import Console
 from typer import Argument, Exit, Option, Typer
+from yaml import safe_load as yaml_load
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -55,12 +56,12 @@ def _start(
     _CONSOLE.print(f"\n✨ [underline bold red]BACKEND {cmd.upper()}[/]\n")
 
 
-SkipClearOption = Annotated[  # untyped
+SkipClearOption = Annotated[
     bool,
     Option(help="Don't clear console"),
 ]
 
-SkipTestsOption = Annotated[  # untyped
+SkipTestsOption = Annotated[
     bool,
     Option(help="Skip tests"),
 ]
@@ -88,7 +89,7 @@ def _run_cmd(
     env: dict[str, str] | None = None,
 ) -> CompletedProcess[str]:
     """Run command"""
-    return run(  # noqa: S603
+    return run(  # ruff: ignore[subprocess-without-shell-equals-true]
         args=command,
         capture_output=capture_output,
         check=False,
@@ -195,19 +196,32 @@ def cli_build() -> None:
 
 # region Docs
 
-_FASTAPI_PORT: Final = 5560
+
+class _DependencyGroups(BaseModel):
+    """[dependency-groups]"""
+
+    dev: list[str]
 
 
 class _ProjectDependencies(BaseModel):
     """[project.dependencies]"""
 
-    dependencies: list[str] = Field(default_factory=list)
+    dependencies: list[str]
 
 
 class _PyProjectDependencies(BaseModel):
     """pyproject.toml sections"""
 
     project: _ProjectDependencies
+    dependency_groups: Annotated[
+        _DependencyGroups,
+        Field(alias="dependency-groups"),
+    ]
+
+    @property
+    def all_dependencies(self: Self) -> list[str]:
+        """All dependencies"""
+        return [*self.project.dependencies, *self.dependency_groups.dev]
 
 
 @cache
@@ -215,10 +229,11 @@ def _get_deps() -> list[str]:
     """Get dependencies"""
     pyproject = toml_loads(Path("pyproject.toml").read_text())
 
-    return _PyProjectDependencies.model_validate(pyproject).project.dependencies
+    return _PyProjectDependencies.model_validate(pyproject).all_dependencies
 
 
-_RE_SEMVER: Final = re_compile(r"(?:~=|>=)\s*(?P<version>\d+\.\d+\.\d+)")
+_RE_SEMVER: Final = re_compile(r"(?P<version>\d+\.\d+\.\d+)")
+_RE_BADGES: Final = re_compile(r"<!-- BADGES:START -->.*?<!-- BADGES:END -->", DOTALL)
 
 _UNKNOWN: Final = "❓"
 
@@ -234,6 +249,19 @@ def _get_version(name: str) -> str:
     return _UNKNOWN
 
 
+def _get_docker_version() -> str:
+    """Get Docker version"""
+    return _run(
+        [
+            "docker",
+            "version",
+            "--format",
+            "{{.Server.Version}}",
+        ],
+        capture_output=True,
+    ).strip()
+
+
 @cache
 def _get_uv() -> str:
     """Get uv binary"""
@@ -247,9 +275,48 @@ def _get_uv() -> str:
     return uv
 
 
+def _get_python_version() -> str:
+    """Get Python version"""
+    return Path(".python-version").read_text().strip()
+
+
+def _get_ruff_version() -> str:
+    """Get Ruff version"""
+    config_file = ".pre-commit-config.yaml"
+
+    content = Path(config_file).read_text().strip()
+
+    config = yaml_load(content) or {}
+
+    ruff = "ruff-pre-commit"
+
+    for repo in config.get("repos", []):
+        if ruff in repo.get("repo", ""):
+            return str(repo["rev"])[1:]
+
+    msg = f"{config_file} not found"
+
+    raise ValueError(msg)
+
+
+def _get_ty_version() -> str:
+    """Get ty version"""
+    version = _run(
+        [
+            _get_uv(),
+            "run",
+            "ty",
+            "--version",
+        ],
+        capture_output=True,
+    )
+
+    return m.group("version") if (m := _RE_SEMVER.search(version)) else _UNKNOWN
+
+
 def _get_uv_version() -> str:
     """Get uv version"""
-    uv_raw = _run(
+    version = _run(
         [
             _get_uv(),
             "self",
@@ -258,7 +325,7 @@ def _get_uv_version() -> str:
         capture_output=True,
     )
 
-    return m.group(0) if (m := search(r"\d+\.\d+\.\d+", uv_raw)) else _UNKNOWN
+    return m.group("version") if (m := _RE_SEMVER.search(version)) else _UNKNOWN
 
 
 class _Package(NamedTuple):
@@ -266,17 +333,23 @@ class _Package(NamedTuple):
 
     name: str
     version: str
-    slug: str
+    slug: str | None = None
 
 
 def _get_packages() -> tuple[_Package, ...]:
     """Get packages"""
     return (
+        _Package(name="Alembic", version=_get_version("alembic")),
+        _Package(name="Docker", slug="docker", version=_get_docker_version()),
         _Package(name="FastAPI", slug="fastapi", version=_get_version("fastapi")),
         _Package(name="Pydantic", slug="pydantic", version=_get_version("pydantic")),
+        _Package(name="Python", slug="python", version=_get_python_version()),
+        _Package(name="Ruff", slug="ruff", version=_get_ruff_version()),
         _Package(name="SQLAlchemy", slug="sqlalchemy", version=_get_version("sqlalchemy")),
         _Package(name="SQLite", slug="sqlite", version=sqlite_version),
+        _Package(name="ty", slug="ty", version=_get_ty_version()),
         _Package(name="uv", slug="uv", version=_get_uv_version()),
+        _Package(name="Uvicorn", version=_get_version("uvicorn")),
     )
 
 
@@ -293,11 +366,16 @@ def _get_badge(
     *,
     color: _ColorType = _ColorType.INFORMATIONAL,
     name: str,
-    slug: str,
+    slug: str | None = None,
     value: str,
 ) -> str:
     """Build badge"""
-    return f"![{name}](https://img.shields.io/badge/{quote(name, safe='')}-{value}-{color}?style=plastic&logo={slug})"
+    logo = f"&logo={slug}" if slug else ""
+
+    return f"![{name}](https://img.shields.io/badge/{quote(name, safe='')}-{value}-{color}?style=plastic{logo})"
+
+
+SPACE: Final = " &nbsp;\n"
 
 
 def _docs(
@@ -337,7 +415,22 @@ def _docs(
 
     _CONSOLE.print("\n🛠️  [yellow]Creating README.md…[/]\n")
 
-    package_badges = " &nbsp;\n".join(
+    license_badge = "![License](https://img.shields.io/github/license/chump29/sober?style=plastic&color=blueviolet&label=License&logo=gplv3)"
+
+    coverage_badge = _get_badge(
+        color=_ColorType.SUCCESS if is_above_threshold else _ColorType.ERROR,
+        name="Coverage",
+        slug="pytest",
+        value=f"{coverage}%25",
+    )
+
+    codeql_badge = "![CodeQL](https://github.com/chump29/sober/workflows/CodeQL/badge.svg)"
+
+    cve_scan_badge = "![CVE Scan](https://img.shields.io/badge/CVE%20Scan-Pass-success?style=plastic&logo=owasp)"
+
+    top_badges = SPACE.join([license_badge, coverage_badge, codeql_badge, cve_scan_badge])
+
+    package_badges = SPACE.join(
         _get_badge(
             name=p.name,
             slug=p.slug,
@@ -346,78 +439,18 @@ def _docs(
         for p in packages
     )
 
-    coverage_badge = _get_badge(
-        color=_ColorType.SUCCESS if is_above_threshold else _ColorType.ERROR,
-        name="Coverage",
-        slug="v8",
-        value=f"{coverage}%25",
-    )
+    badges = f"{top_badges}\n\n{package_badges}"
 
-    name = "Sᴏʙᴇᴙ Tᴙᴀᴄᴋᴇᴙ"  # noqa: RUF001
+    readme_path = Path("README.md")
 
-    md = f"""# ![{name} (Backend)](../frontend/public/sober.png)
+    start_tag = "<!-- BADGES:START -->"
+    end_tag = "<!-- BADGES:END -->"
 
-### Sobriety tracker <sup>_(Backend)_</sup>
+    readme = readme_path.read_text()
 
----
+    final = _RE_BADGES.sub(lambda _: f"{start_tag}\n{badges}\n{end_tag}", readme).rstrip()
 
-{package_badges}
-
-{coverage_badge}
-
----
-
-### 🏗️ Architecture
-
-#### API Structure:
-
-```mermaid
-flowchart LR
-api["`/api`"]
-port@{{shape: brace, label: "&nbsp; FastAPI exposes port {_FASTAPI_PORT}"}}
-substances[["`/substances`"]]
-add[["`/add`"]]
-delete[["`/delete/*{{substance_id}}*`"]]
-reset_substance[["`/reset/*{{substance_id}}*`"]]
-update_substance[["`/update/*{{substance_id}}*`"]]
-update_substance_streak[["`/streak`"]]
-auth["`/auth`"]
-forgot[["`/forgot`"]]
-login[["`/login`"]]
-register[["`/register`"]]
-reset_auth[["`/reset`"]]
-user[["`/user`"]]
-evict[["`/evict`"]]
-update_user[["`/update`"]]
-version[["`/version`"]]
-api-->substances
-substances-->add
-substances-->delete
-substances-->reset_substance
-substances-->update_substance
-update_substance-->update_substance_streak
-api-->auth
-auth-->forgot
-auth-->login
-auth-->register
-auth-->reset_auth
-api-->user
-user-->evict
-user-->update_user
-```
-
----
-
-### API Documentation<sup>1</sup>
-
-|  📄 UI  |  🌐 URL  |
-| :-----: | :------: |
-| Swagger | `/docs`  |
-
-###### <sup>1</sup> Only available when `PRODUCTION=false`
-"""
-
-    Path("README.md").write_text(f"{md}\n")
+    readme_path.write_text(f"{final}\n")
 
     _CONSOLE.print("✔️  [bold green]Done![/]")
 

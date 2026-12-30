@@ -6,7 +6,7 @@ import { fakerEN_US as fake } from "@faker-js/faker"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 
 import { Equivalent } from "../../../src/components/Equivalent.tsx"
-import { default as equivalentsFile } from "../../../src/components/equivalent.json" with { type: "json" }
+import { default as equivalentsFile } from "../../../src/components/equivalents.json" with { type: "json" }
 
 const RE_EQUIVALENT_TEXT = /^You could .+ .+\.$/v
 const RE_FRACTION_TEXT = /^You could .+ 0\.\d+ of a .+\.$/v

@@ -48,7 +48,7 @@ type _DecimalToFloat = Annotated[
 
 _SKEW: Final = timedelta(seconds=5)
 
-type _NoHyphenUUID = Annotated[  # pylint: disable=invalid-name
+type _NoHyphenUUID = Annotated[
     str,
     StringConstraints(
         max_length=LEN_UUID,

@@ -1,5 +1,3 @@
-// cSpell: ignore neurochemical,hyperexcitability
-
 import { type CSSProperties, type JSX } from "react"
 
 import {

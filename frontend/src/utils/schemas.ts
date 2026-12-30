@@ -43,15 +43,7 @@ import {
 
 import { Endpoint, HttpMethod, RE_PLACEHOLDER } from "../constants/endpoints.ts"
 import { StatsType } from "../constants/metrics.ts"
-import {
-  AUTH_SCHEME,
-  MAX_LEN_EMAIL,
-  MAX_LEN_STR,
-  MAX_TIMEOUT,
-  MIN_LEN_STR,
-  ONE_SECOND_IN_MS,
-  OTP_LEN
-} from "../constants/shared.ts"
+import { AUTH_SCHEME, MAX_LEN_EMAIL, MAX_LEN_STR, MIN_LEN_STR, ONE_SECOND_IN_MS, OTP_LEN } from "../constants/shared.ts"
 import { CostType } from "../constants/substances.ts"
 import { AvatarType } from "../constants/ui.ts"
 import { type ApiEndpoint } from "../types/endpoints.ts"
@@ -88,15 +80,17 @@ const DateTimeSchema = pipe(
 
 const StringToNumberSchema = pipe(StringSchema, toNumber())
 
+const TWO_MINUTES_IN_MS = 120_000
+
 /**
  * Validate API timeout
- * @remarks Integer, min value = {@link ONE_SECOND_IN_MS}, max value = {@link MAX_TIMEOUT}, in ms
+ * @remarks Integer, min value = {@link ONE_SECOND_IN_MS}, max value = {@link TWO_MINUTES_IN_MS}
  */
 const TimeoutSchema = pipe(
   union([number(), StringToNumberSchema]),
   integer(),
   minValue(ONE_SECOND_IN_MS),
-  maxValue(MAX_TIMEOUT)
+  maxValue(TWO_MINUTES_IN_MS)
 )
 
 type TimeoutSchema = typeof TimeoutSchema

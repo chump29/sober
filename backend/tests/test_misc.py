@@ -1,5 +1,7 @@
 """Tests for models, DTOs, and utility endpoints"""
 
+# ruff: file-ignore[import-private-name]
+
 from tomllib import loads as toml_loads
 from typing import TYPE_CHECKING, Final
 from unittest.mock import patch

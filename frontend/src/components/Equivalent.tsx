@@ -3,7 +3,7 @@ import { type CSSProperties, type JSX, useState } from "react"
 import { IconCashDollar, IconInfoCircleFilled, IconRefresh } from "@tabler/icons-react"
 
 import { ActionIcon, Group, Paper, Stack, Text, ThemeIcon, Title, Tooltip } from "@mantine/core"
-import { useTimeout } from "@mantine/hooks"
+import { useCounter, useTimeout } from "@mantine/hooks"
 
 import { type Optional } from "@postfmly/types"
 
@@ -12,13 +12,13 @@ import { array, nonEmpty, pipe } from "valibot"
 
 import { getRandomElement, narrowOrThrow } from "../utils/helpers.ts"
 import { EquivalentSchema, type Equivalent as EquivalentType, validate } from "../utils/schemas.ts"
-import { default as equivalentsFile } from "./equivalent.json" with { type: "json" }
+import { default as equivalentsFile } from "./equivalents.json" with { type: "json" }
 
 import "./Equivalent.css"
 
 const rawEquivalents = validate(equivalentsFile, pipe(array(EquivalentSchema), nonEmpty()))
 
-const equivalents: Readonly<EquivalentType[]> = narrowOrThrow(rawEquivalents, "Invalid equivalent.json")
+const equivalents: Readonly<EquivalentType[]> = narrowOrThrow(rawEquivalents, "Invalid equivalents.json")
 
 const cachedEquivalents = new Map<number, EquivalentType>()
 
@@ -86,7 +86,7 @@ const Equivalent = ({ substanceId, total }: EquivalentProps): JSX.Element => {
 
   const [isCoolingDown, setIsCoolingDown] = useState<boolean>(false)
 
-  const [spinCount, setSpinCount] = useState<number>(0)
+  const [spinCount, spinCountHandler] = useCounter(0)
 
   const [selectedEquivalent, setSelectedEquivalent] = useState<EquivalentType>((): EquivalentType => {
     const id = narrowOrThrow(substanceId)
@@ -119,7 +119,7 @@ const Equivalent = ({ substanceId, total }: EquivalentProps): JSX.Element => {
 
     startCooldown()
 
-    setSpinCount((prev: number): number => prev + 1)
+    spinCountHandler.increment()
 
     setSelectedEquivalent(next)
   }

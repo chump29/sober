@@ -21,11 +21,11 @@ dependencies = [
     "aiosmtplib>=5.1.5",
     "aiosqlite>=0.22.1",
     "alembic>=1.20.1",
-    "anyio>=4.16.0",
+    "anyio>=4.17.0",
     "argon2-cffi>=25.1.0",
     "cachetools>=8.0.5",
     "fastapi-guard>=8.1.3",
-    "fastapi[standard-no-fastapi-cloud-cli]>=0.170.1",
+    "fastapi[standard-no-fastapi-cloud-cli]>=0.170.4",
     "mjml>=0.12.0",
     "nh3>=0.3.8",
     "pydantic-extra-types[semver]>=2.11.1",
@@ -49,13 +49,13 @@ version = "2.0.0"
 dev = [
     "faker>=40.83.0",
     "httpx>=0.29.0",
-    "polyfactory>=3.5.0",
+    "polyfactory>=3.5.1",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
     "ty>=1.5.0",
-    "typer>=0.30.3",
+    "typer>=0.31.1",
     "uv-bump>=0.6.0",
 ]
 
@@ -86,18 +86,6 @@ show_missing = true
 data_file = "tests/coverage/.coverage"
 omit = ["alembic/**/*.py", "tasks.py", "tests/*.py"]
 
-[tool.pylint.design]
-min-public-methods = 0
-
-[tool.pylint.format]
-max-module-lines = 1500
-
-[tool.pylint.main]
-extension-pkg-allow-list = ["nh3"]
-
-[tool.pylint.messages_control]
-disable = ["broad-exception-caught", "import-private-name"]
-
 [tool.pyright]
 extraPaths = ["."]
 
@@ -117,7 +105,15 @@ src = ["."]
 target-version = "py315"
 
 [tool.ruff.lint]
-ignore = ["D203", "D212", "D400", "D415", "S101", "S104"]
+ignore = [
+    "incorrect-blank-line-before-class-docstring",
+    "multiline-docstring-summary-on-separate-line",
+    "docstring-summary-without-period",
+    "docstring-summary-without-terminal-punctuation",
+    "assert",
+    "hardcoded-bind-all-interfaces",
+]
+preview = true
 select = [
     "A",
     "ANN",
@@ -180,6 +176,9 @@ known-first-party = ["api", "auth", "db", "deps", "dto", "env", "utils"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
+
+[tool.ruff.lint.pylint]
+max-locals = 20
 
 [tool.ty.environment]
 extra-paths = ["."]

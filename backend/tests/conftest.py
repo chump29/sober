@@ -1,5 +1,7 @@
 """Pytest configuration and fixtures"""
 
+# ruff: file-ignore[import-private-name]
+
 from logging import CRITICAL, getLogger
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, patch
@@ -63,29 +65,31 @@ async def _db_session() -> AsyncGenerator[AsyncSession]:
         connect_args={"isolation_level": None},
     )
 
-    @event.listens_for(engine.sync_engine, "connect")
-    def _pragmas(dbapi_connection: DBAPIConnection, connection_record: ConnectionPoolEntry) -> None:
-        del connection_record  # unused
+    try:
 
-        cursor = dbapi_connection.cursor()
-        cursor.execute("PRAGMA foreign_keys = ON")
-        cursor.close()
+        @event.listens_for(engine.sync_engine, "connect")
+        def _pragmas(dbapi_connection: DBAPIConnection, connection_record: ConnectionPoolEntry) -> None:
+            del connection_record  # unused
 
-    event.listen(engine.sync_engine, "begin", _sqlite_begin)
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA foreign_keys = ON")
+            cursor.close()
 
-    async with engine.begin() as conn:
-        await conn.run_sync(_DBModel.metadata.create_all)
+        event.listen(engine.sync_engine, "begin", _sqlite_begin)
 
-    session_factory = async_sessionmaker(
-        bind=engine,
-        class_=AsyncSession,
-        expire_on_commit=False,
-    )
+        async with engine.begin() as conn:
+            await conn.run_sync(_DBModel.metadata.create_all)
 
-    async with session_factory() as session:
-        yield session
+        session_factory = async_sessionmaker(
+            bind=engine,
+            class_=AsyncSession,
+            expire_on_commit=False,
+        )
 
-    await engine.dispose()
+        async with session_factory() as session:
+            yield session
+    finally:
+        await engine.dispose()
 
 
 @pytest.fixture
@@ -93,15 +97,13 @@ async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient]:
     """Provide AsyncClient wired to in-memory test DB"""
     ROUTER.dependency_overrides.pop(verify_jwt, None)
 
-    async def _override_get_db() -> AsyncGenerator[AsyncSession]:
-        yield db_session
+    ROUTER.dependency_overrides[get_db] = lambda: db_session
 
-    ROUTER.dependency_overrides[get_db] = _override_get_db
-
-    async with AsyncClient(
-        transport=ASGITransport(app=ROUTER, client=("127.0.0.1", 50000)),
-        base_url="http://test",
-    ) as ac:
-        yield ac
-
-    ROUTER.dependency_overrides.clear()
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=ROUTER, client=("127.0.0.1", 50000)),
+            base_url="http://test",
+        ) as ac:
+            yield ac
+    finally:
+        ROUTER.dependency_overrides.clear()

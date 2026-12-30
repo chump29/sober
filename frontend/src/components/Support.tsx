@@ -105,7 +105,7 @@ const Support = ({ close, isOpened }: ModalProps): JSX.Element => (
                         component="a"
                         href={`tel:${support.number}`}
                         leftSection={
-                          <ThemeIcon bg="var(--bg-aa)" size={24}>
+                          <ThemeIcon bg="var(--bg-coin)" size={24}>
                             <IconPhone size={12} />
                           </ThemeIcon>
                         }
@@ -126,7 +126,7 @@ const Support = ({ close, isOpened }: ModalProps): JSX.Element => (
                         component="a"
                         href={`sms:${support.sms}`}
                         leftSection={
-                          <ThemeIcon bg="var(--bg-aa)" size={24}>
+                          <ThemeIcon bg="var(--bg-coin)" size={24}>
                             <IconMessage size={12} />
                           </ThemeIcon>
                         }

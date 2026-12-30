@@ -7,7 +7,7 @@ import { type Optional, type ValueOf } from "@postfmly/types"
 
 import { type Ansis, bgRed, bold, cyan, green, red, underline, white, yellow } from "ansis"
 import { defineCommand, type ParsedArgs, runMain } from "citty"
-import { heading, horizontalRule, image, joinBlocks } from "ts-markdown-builder"
+import { image, joinBlocks } from "ts-markdown-builder"
 
 import { dependencies, devDependencies } from "./package.json" with { type: "json" }
 
@@ -53,7 +53,8 @@ const build = defineCommand({
 
 // #region Docs
 
-const RE_SEMVER = /[\^~]?(?<version>\d+\.\d+\.\d+)/v
+const RE_SEMVER = /(?<version>\d+\.\d+\.\d+)/v
+const RE_BADGES = /<!-- BADGES:START -->.*?<!-- BADGES:END -->/sv
 
 const docs = defineCommand({
   args: cmdArgs,
@@ -70,7 +71,11 @@ const docs = defineCommand({
 
     const UNKNOWN = "❓"
 
-    const getVersion = (s: string): string => RE_SEMVER.exec(deps[s] ?? "")?.groups?.["version"] ?? UNKNOWN
+    const getVersion = (s: string): string => {
+      const target = s in deps ? deps[s] : s
+
+      return RE_SEMVER.exec(target ?? "")?.groups?.["version"] ?? UNKNOWN
+    }
 
     interface Package {
       name: string
@@ -79,10 +84,18 @@ const docs = defineCommand({
     }
 
     const packages: Readonly<Package[]> = [
-      { name: "Bun", slug: "bun", version: (await $`bun -v`.text()).trim() },
+      { name: "Bun", slug: "bun", version: (await $`bun --version`.text()).trim() },
+      { name: "Biome", slug: "biome", version: getVersion((await $`bun biome --version`).text().trim()) },
+      {
+        name: "Docker",
+        slug: "docker",
+        version: (await $`docker version --format '{{.Server.Version}}'`).text().trim()
+      },
       { name: "Mantine", slug: "mantine", version: getVersion("@mantine/core") },
+      { name: "Nginx", slug: "nginx", version: "alpine" },
       { name: "React", slug: "react", version: getVersion("react") },
       { name: "SWR", slug: "swr", version: getVersion("swr") },
+      { name: "TypeScript", slug: "typescript", version: getVersion((await $`bun tsc --version`).text().trim()) },
       { name: "Valibot", version: getVersion("valibot") },
       { name: "Vite", slug: "vite", version: getVersion("vite") },
       { name: "Zustand", version: getVersion("zustand") }
@@ -110,11 +123,8 @@ const docs = defineCommand({
       await $`bun test:coverage:silent`.env({}) // clear env
     }
 
-    let coverage = "0"
-    const lcovFile = Bun.file(COVERAGE_FILE)
-    if (await lcovFile.exists()) {
-      coverage = Number((await $`bun lcov-total ${COVERAGE_FILE}`.text()).trim()).toFixed(2)
-    }
+    const coverage = (await $`bun coverage-total ${COVERAGE_FILE}`.text()).trim()
+
     const THRESHOLD = 50
     const isAboveThreshold = Number(coverage) > THRESHOLD
 
@@ -125,7 +135,7 @@ const docs = defineCommand({
 
     console.info(yellow("\n🛠️  Creating README.md…\n"))
 
-    const SPACES = " &nbsp;\n"
+    const SPACE = " &nbsp;\n"
 
     const ColorType = {
       Error: "critical",
@@ -142,15 +152,17 @@ const docs = defineCommand({
       value: string
     }
 
-    const getBadge = ({ color = ColorType.Informational, name, slug = "", value }: Readonly<Badge>): string =>
-      image(
-        `https://img.shields.io/badge/${encodeURIComponent(name)}-${value}-${color}?style=plastic&logo=${slug}`,
+    const getBadge = ({ color = ColorType.Informational, name, slug = "", value }: Readonly<Badge>): string => {
+      const logo = slug === "" ? slug : `&logo=${slug}`
+
+      return image(
+        `https://img.shields.io/badge/${encodeURIComponent(name)}-${value}-${color}?style=plastic${logo}`,
         name
       )
+    }
 
-    const packageBadges = packages
-      .map((p: Package): string => getBadge({ name: p.name, slug: p.slug, value: p.version }))
-      .join(SPACES)
+    const licenseBadge =
+      "![License](https://img.shields.io/github/license/chump29/sober?style=plastic&color=blueviolet&label=License&logo=gplv3)"
 
     const coverageBadge = getBadge({
       color: isAboveThreshold ? ColorType.Success : ColorType.Error,
@@ -159,15 +171,28 @@ const docs = defineCommand({
       value: `${coverage}%25`
     })
 
-    const md = joinBlocks([
-      heading(`${image("./public/sober.png", "Sᴏʙᴇᴙ Tᴙᴀᴄᴋᴇᴙ (Frontend)")}`),
-      heading("Sobriety tracker <sup>_(Frontend)_</sup>", { level: 3 }),
-      horizontalRule,
-      packageBadges,
-      coverageBadge
-    ])
+    const codeQLBadge = "![CodeQL](https://github.com/chump29/sober/workflows/CodeQL/badge.svg)"
 
-    await Bun.write("README.md", `${md}\n`)
+    const cveScanBadge = "![CVE Scan](https://img.shields.io/badge/CVE%20Scan-Pass-success?style=plastic&logo=owasp)"
+
+    const topBadges = [licenseBadge, coverageBadge, codeQLBadge, cveScanBadge].join(SPACE)
+
+    const packageBadges = packages
+      .map((p: Package): string => getBadge({ name: p.name, slug: p.slug, value: p.version }))
+      .join(SPACE)
+
+    const badges = joinBlocks([topBadges, packageBadges])
+
+    const README_FILE = "README.md"
+
+    const START_TAG = "<!-- BADGES:START -->"
+    const END_TAG = "<!-- BADGES:END -->"
+
+    const readme = await Bun.file(README_FILE).text()
+
+    const final = readme.replace(RE_BADGES, (): string => `${START_TAG}\n${badges}\n${END_TAG}`).trimEnd()
+
+    await Bun.write(README_FILE, `${final}\n`)
 
     console.info(bold.green("✔️  Done!"))
   }

@@ -1,6 +1,3 @@
-// cSpell: ignore allister,martaindale,psychoneuroendocrinology
-// cSpell: ignore fdkaac,movflags,faststart,ffprobe,noprint,nokey
-
 import { type CSSProperties, type JSX, useEffect, useRef, useState } from "react"
 
 import { IconArrowBack, IconVolume, IconVolumeOff } from "@tabler/icons-react"
@@ -10,7 +7,6 @@ import { useCounter, useDocumentVisibility, useInterval, useTimeout } from "@man
 
 import { type NonEmptyArray, type Nullable, type Optional } from "@postfmly/types"
 
-import { parse as ms } from "@lukeed/ms"
 import { default as dayjs } from "dayjs"
 
 import { ONE_SECOND_IN_MS } from "../constants/shared.ts"
@@ -76,7 +72,8 @@ const Back = ({ close }: { close: () => void }): JSX.Element => (
 
 const clampVolume = (value: number): number => Math.min(1, Math.max(0, value))
 
-const FADE_DURATION_MS = ms("1.5s")
+const SECONDS_ONE_AND_HALF_IN_MS = 1500
+const FADE_DURATION_MS: number = SECONDS_ONE_AND_HALF_IN_MS
 const FADE_DURATION_SECONDS: number = FADE_DURATION_MS / ONE_SECOND_IN_MS
 const VOLUME_SMOOTHING_SECONDS = 0.05
 

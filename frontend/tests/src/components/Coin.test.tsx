@@ -1,5 +1,3 @@
-// cSpell:ignore MMMDCCCLXXXVIII,reflipped,reflips
-
 import { beforeEach, describe, expect, mock, test } from "bun:test"
 
 import { createTheme, MantineProvider, Modal } from "@mantine/core"
@@ -42,8 +40,9 @@ const renderCoin = (overrides: Partial<CoinProps> = {}): void => {
   )
 }
 
-const RE_SHOW_COIN = /show aa coin/iv
+const RE_SHOW_COIN = /show milestone coin/iv
 
+const ZERO_MONTHS = 0
 const ONE_MONTH = 1
 const SIX_MONTHS = 6
 const ONE_YEAR = 1
@@ -74,7 +73,7 @@ describe("Coin", (): void => {
 
     renderCoin({ open: openCoin })
 
-    expect(screen.queryByText("AA Milestone Coin")).not.toBeInTheDocument()
+    expect(screen.queryByText("Milestone Coin")).not.toBeInTheDocument()
 
     const button = screen.getByRole("button", { name: RE_SHOW_COIN })
 
@@ -86,6 +85,7 @@ describe("Coin", (): void => {
   })
 
   test.each<CoinCase>([
+    { expectedLabel: "0 Months", expectedNumeral: "", label: "zero months", months: ZERO_MONTHS, years: 0 },
     { expectedLabel: "1 Month", expectedNumeral: "I", label: "one month", months: ONE_MONTH, years: 0 },
     { expectedLabel: "6 Months", expectedNumeral: "VI", label: "six months", months: SIX_MONTHS, years: 0 },
     { expectedLabel: "1 Year", expectedNumeral: "I", label: "one year", months: 0, years: ONE_YEAR },
@@ -99,10 +99,12 @@ describe("Coin", (): void => {
   ])("displays coin for $label", ({ expectedLabel, expectedNumeral, months, years }: CoinCase): void => {
     renderCoin({ isOpened: true, months, years })
 
-    expect(screen.getByText("AA Milestone Coin")).toBeInTheDocument()
+    const recovery = screen.getByText("RECOVERY")
+
+    expect(screen.getByText("Milestone Coin")).toBeInTheDocument()
     expect(screen.getByText(expectedLabel)).toBeInTheDocument()
-    expect(screen.getByText("RECOVERY")).toBeInTheDocument()
-    expect(screen.getByText(expectedNumeral)).toBeInTheDocument()
+    expect(recovery).toBeInTheDocument()
+    expect(recovery.previousElementSibling).toHaveTextContent(expectedNumeral)
   })
 
   test("displays empty numeral when years exceed maximum", (): void => {

@@ -1,6 +1,5 @@
 import { printVars } from "@postfmly/logger"
 
-import { parse as ms } from "@lukeed/ms"
 import { type InferOutput, literal, object, optional, safeParse, union, ValiError } from "valibot"
 
 import { handleError } from "./utils/errors.ts"
@@ -8,8 +7,10 @@ import { BooleanSchema, TimeoutSchema, TitleSchema, UrlSchema } from "./utils/sc
 
 const EmptyOrUrlSchema = union([literal(""), UrlSchema])
 
+const SECONDS_THIRTY_IN_MS = 30_000
+
 const EnvSchema = object({
-  API_TIMEOUT: optional(TimeoutSchema, ms("30s")),
+  API_TIMEOUT: optional(TimeoutSchema, SECONDS_THIRTY_IN_MS),
   TEST_FULL: optional(BooleanSchema, false),
   VITE_API_URL: optional(EmptyOrUrlSchema, ""), // * NOTE: set in .env.local
   VITE_DEBUG: optional(BooleanSchema, false), // * NOTE: set in .env.local/.env.test

@@ -1,5 +1,3 @@
-# pylint: disable=no-self-use,too-many-ancestors,unsubscriptable-object
-
 """Database"""
 
 from datetime import datetime
@@ -7,14 +5,12 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Final, Self, final
 from uuid import uuid4
 
-# pylint: disable=wrong-import-order
 from alembic import command  # isort: skip
 from alembic.config import Config as AlembicConfig
 from sqlalchemy import ForeignKey, Index, Numeric, String, Text, TypeDecorator, event, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
-# pylint: enable=wrong-import-order
 from env import env
 from utils import (
     LEN_UUID,
@@ -89,7 +85,7 @@ def _sqlite_begin(conn: Connection) -> None:
 async def get_db() -> AsyncGenerator[AsyncSession]:
     """Database session"""
     async with ASYNC_SESSION_LOCAL() as session:
-        yield session
+        yield session  # ruff: ignore[yield-in-context-manager-in-async-generator]
 
 
 def _upgrade_head(connection: Connection) -> None:

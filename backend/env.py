@@ -85,13 +85,13 @@ class _Env(BaseSettings):
 
     @computed_field
     @property
-    def NAME(self: Self) -> str:  # noqa: N802 # pylint: disable=invalid-name
+    def NAME(self: Self) -> str:  # ruff: ignore[non-lowercase-function-name]
         """Project name"""
         return _PROJECT.name
 
     @computed_field
     @property
-    def VERSION(self: Self) -> str:  # noqa: N802 # pylint: disable=invalid-name
+    def VERSION(self: Self) -> str:  # ruff: ignore[non-lowercase-function-name]
         """Project version"""
         return str(_PROJECT.version)
 

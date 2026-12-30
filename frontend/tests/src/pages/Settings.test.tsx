@@ -186,7 +186,7 @@ describe("Settings", (): void => {
 
     fetchResponse = updated
 
-    await renderSettings()
+    renderSettings()
 
     await selectOption("Stats Type", getKeyByValue(StatsType, StatsType.Alcohol))
 
@@ -213,28 +213,15 @@ describe("Settings", (): void => {
     )
   })
 
-  test("hides showCoin when statsType is not Alcohol", async (): Promise<void> => {
-    await renderSettings({
-      selectedSubstance: getSubstance({ showCoin: true, statsType: StatsType.Smoking })
-    })
-
-    expect(screen.queryByLabelText(RE_SHOW_COIN)).toBeNull()
-  })
-
   test("toggles showCoin", async (): Promise<void> => {
-    const alcoholSubstance = {
-      ...substance,
-      statsType: StatsType.Alcohol
-    }
-
     const updated = {
-      ...alcoholSubstance,
+      ...substance,
       showCoin: false
     }
 
     fetchResponse = updated
 
-    await renderSettings({ selectedSubstance: alcoholSubstance })
+    renderSettings()
 
     const toggle = screen.getByLabelText(RE_SHOW_COIN)
 
@@ -246,7 +233,7 @@ describe("Settings", (): void => {
       expect(fetch).toHaveBeenCalledTimes(1)
     })
 
-    expect(lastRequest?.url).toContain(`/api/${Endpoint.UpdateSubstance}/${alcoholSubstance.id}`)
+    expect(lastRequest?.url).toContain(`/api/${Endpoint.UpdateSubstance}/${substance.id}`)
     expect(lastRequest?.method).toBe(HttpMethod.PATCH)
     expect(await lastRequest?.json()).toStrictEqual(
       expect.objectContaining({
@@ -275,7 +262,7 @@ describe("Settings", (): void => {
 
     fetchResponse = updated
 
-    await renderSettings()
+    renderSettings()
 
     const toggle = screen.getByLabelText(RE_SHOW_DECIMALS)
 
@@ -314,7 +301,7 @@ describe("Settings", (): void => {
 
     fetchResponse = updated
 
-    await renderSettings()
+    renderSettings()
 
     const toggle = screen.getByLabelText(RE_SHOW_COST)
 
@@ -345,15 +332,15 @@ describe("Settings", (): void => {
     )
   })
 
-  test("hides cost", async (): Promise<void> => {
-    await renderSettings({ selectedSubstance: getSubstance({ showCost: false }) })
+  test("hides cost", (): void => {
+    renderSettings({ selectedSubstance: getSubstance({ showCost: false }) })
 
     expect(screen.queryByLabelText(RE_COST_PER)).toBeNull()
     expect(screen.queryByLabelText("Cost Frequency")).toBeNull()
   })
 
-  test("shows cost error", async (): Promise<void> => {
-    await renderSettings({ selectedSubstance: getSubstance({ cost: 0, costType: substance.costType, showCost: true }) })
+  test("shows cost error", (): void => {
+    renderSettings({ selectedSubstance: getSubstance({ cost: 0, costType: substance.costType, showCost: true }) })
 
     expect(screen.getByText("Cost must be greater than zero")).toBeInTheDocument()
 
@@ -372,7 +359,7 @@ describe("Settings", (): void => {
 
     fetchResponse = updated
 
-    await renderSettings()
+    renderSettings()
 
     const input = getCostInput()
 
@@ -403,8 +390,8 @@ describe("Settings", (): void => {
     )
   })
 
-  test("clears cost", async (): Promise<void> => {
-    await renderSettings()
+  test("clears cost", (): void => {
+    renderSettings()
 
     const input = getCostInput()
 
@@ -426,7 +413,7 @@ describe("Settings", (): void => {
 
     fetchResponse = updated
 
-    await renderSettings()
+    renderSettings()
 
     await selectOption("Cost Frequency", getKeyByValue(CostType, CostType.Month))
 
@@ -454,7 +441,7 @@ describe("Settings", (): void => {
   })
 
   test("does not update substance when user is null", async (): Promise<void> => {
-    await renderSettings({ user: null })
+    renderSettings({ user: null })
 
     await user.click(screen.getByLabelText(RE_SHOW_DECIMALS))
 
@@ -465,7 +452,7 @@ describe("Settings", (): void => {
   test("does not call setSelectedSubstance when fetchClient returns null", async (): Promise<void> => {
     fetchResponse = null
 
-    await renderSettings()
+    renderSettings()
 
     await user.click(screen.getByLabelText(RE_SHOW_DECIMALS))
 
@@ -524,7 +511,7 @@ describe("Settings", (): void => {
 
     userFetchResponse = updatedUser
 
-    await renderSettings()
+    renderSettings()
 
     await selectOption("Avatar Type", getKeyByValue(AvatarType, AvatarType.Waves))
 
@@ -552,7 +539,7 @@ describe("Settings", (): void => {
   test("shows error notification when avatarType update fails", async (): Promise<void> => {
     userFetchResponse = null
 
-    await renderSettings()
+    renderSettings()
 
     await selectOption("Avatar Type", getKeyByValue(AvatarType, AvatarType.Waves))
 
@@ -568,8 +555,8 @@ describe("Settings", (): void => {
     )
   })
 
-  test("displays empty avatar seed and disables Clear when seed is null", async (): Promise<void> => {
-    await renderSettings()
+  test("displays empty avatar seed and disables Clear when seed is null", (): void => {
+    renderSettings()
 
     expect(screen.getByLabelText("Avatar Seed")).toHaveValue("")
     expect(screen.getByRole("button", { name: "Randomize" })).toBeEnabled()
@@ -588,7 +575,7 @@ describe("Settings", (): void => {
 
     userFetchResponse = updatedUser
 
-    await renderSettings()
+    renderSettings()
 
     await user.click(screen.getByRole("button", { name: "Randomize" }))
 
@@ -635,7 +622,7 @@ describe("Settings", (): void => {
       UserSchema
     )
 
-    await renderSettings()
+    renderSettings()
 
     expect(screen.getByLabelText("Avatar Seed")).toHaveValue(existingSeed)
 
@@ -666,7 +653,7 @@ describe("Settings", (): void => {
   test("shows error notification when avatar seed update fails", async (): Promise<void> => {
     userFetchResponse = null
 
-    await renderSettings()
+    renderSettings()
 
     await user.click(screen.getByRole("button", { name: "Randomize" }))
 
@@ -683,17 +670,17 @@ describe("Settings", (): void => {
   })
 
   test("does not update avatar seed when user is null", async (): Promise<void> => {
-    await renderSettings({ user: null })
+    renderSettings({ user: null })
 
     await user.click(screen.getByRole("button", { name: "Randomize" }))
 
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  test("defaults avatarType select to Glass when user profile is not cached", async (): Promise<void> => {
+  test("defaults avatarType select to Glass when user profile is not cached", (): void => {
     userProfile = null
 
-    await renderSettings()
+    renderSettings()
 
     expect(screen.getByLabelText("Avatar Type", { selector: "input:not([type='hidden'])" })).toHaveValue(
       getKeyByValue(AvatarType, AvatarType.Glass)
@@ -701,7 +688,7 @@ describe("Settings", (): void => {
   })
 
   test("does not update avatarType when user is null", async (): Promise<void> => {
-    await renderSettings({ user: null })
+    renderSettings({ user: null })
 
     await selectOption("Avatar Type", getKeyByValue(AvatarType, AvatarType.Waves))
 
