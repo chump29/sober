@@ -22,10 +22,10 @@ import { Support } from "./components/Support.tsx"
 import { EMPTY } from "./constants/shared.ts"
 import { CHANGELOG_KEY, Page } from "./constants/ui.ts"
 import { useAuthSession } from "./hooks/useAuthSession.tsx"
+import { Home } from "./pages/Home.tsx"
 import { type SharedProps } from "./types/shared.ts"
 import { isDefined } from "./utils/helpers.ts"
 
-const Home = lazy(async () => import("./pages/Home.tsx").then((m) => ({ default: m.Home })))
 const Stats = lazy(async () => import("./pages/Stats.tsx").then((m) => ({ default: m.Stats })))
 const Milestones = lazy(async () => import("./pages/Milestones.tsx").then((m) => ({ default: m.Milestones })))
 const Settings = lazy(async () => import("./pages/Settings.tsx").then((m) => ({ default: m.Settings })))
@@ -150,11 +150,7 @@ const App = (): JSX.Element => {
         }
 
         if (isDefined(allSubstances)) {
-          return (
-            <Suspense fallback={loading}>
-              <Home {...sharedProps} />
-            </Suspense>
-          )
+          return <Home {...sharedProps} />
         }
 
         return (

@@ -179,7 +179,7 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionProps): AuthSes
   } = useSWR<Substance[]>(isValidToken ? [Endpoint.Substances, validToken] : null, fetchSubstances)
 
   const effectiveSelectedSubstance = useMemo((): Substance => {
-    if (!isDefined(allSubstances) || allSubstances.length === 0) {
+    if (!isDefined(allSubstances)) {
       return defaultSubstance
     }
 
