@@ -172,6 +172,7 @@ const Substances = ({
               data={substances}
               disabled={isSubmitting || isRemoving}
               fullWidth={true}
+              key={selectedSubstance.name}
               onChange={handleChange}
               onDoubleClick={isHome ? handleOpenRename : undefined}
               {...(isHome ? buttonHandler : {})}
