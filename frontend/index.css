@@ -126,8 +126,8 @@
 .mantine-Button-root:disabled,
 .mantine-Button-root[data-disabled] {
   cursor: not-allowed;
-  opacity: 0.4;
-  filter: grayscale(0.6);
+  opacity: 0.55;
+  filter: grayscale(0.85) brightness(0.65);
 }
 
 :root {

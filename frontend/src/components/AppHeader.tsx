@@ -87,16 +87,12 @@ const AppHeader = ({
           </Tooltip>
         </Group>
         {!isOnline && (
-          <Group>
-            <Badge
-              color="var(--accent-orange)"
-              leftSection={<IconWifiOff size={16} />}
-              size="sm"
-              styles={{ section: { marginInlineEnd: 6 } }}
-              variant="light">
-              Offline
-            </Badge>
-          </Group>
+          <Badge color="var(--accent-orange)" size="sm" variant="light">
+            <Group gap="xs" wrap="nowrap">
+              <IconWifiOff size={20} />
+              <span>Offline</span>
+            </Group>
+          </Badge>
         )}
         <Group>
           {/* * NOTE: for desktop */}
