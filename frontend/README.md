@@ -36,7 +36,7 @@
 
 ## Background
 
-The **Sᴏʙᴇᴙ Tᴙᴀᴄᴋᴇᴙ** frontend is a single-page application (SPA) built with **React**, **Vite**, and **Mantine**. It provides real-time sobriety counters, interactive Roman numeral milestone coins, fun cost-savings comparisons, a 5-minute guided box-breathing session with ambient audio, one-tap crisis support links, and multi-substance tracking backed by a REST API.
+The **Sᴏʙᴇᴙ Tᴙᴀᴄᴋᴇᴙ** frontend is an installable Progressive Web App (PWA) built with **React**, **Vite**, and **Mantine**. It provides real-time sobriety counters, interactive Roman numeral milestone coins, fun cost-savings comparisons, a 5-minute guided box-breathing session with ambient audio, one-tap crisis support links, and offline read-only support backed by a REST API.
 
 ## Architecture
 
@@ -46,7 +46,8 @@ The **Sᴏʙᴇᴙ Tᴙᴀᴄᴋᴇᴙ** frontend is a single-page application (
 | **Build & CSS**               | Vite & Lightning CSS                   | Fast HMR development server, CSS bundling, and production builds      |
 | **UI & Charts**               | Mantine, Mantine Charts & Tabler Icons | Component library, dark theme styling, data visualizations, and hooks |
 | **Client State**              | Zustand                                | Lightweight global UI and display state                               |
-| **Server State & Caching**    | SWR                                    | Stale-while-revalidate data fetching, caching, and mutation sync      |
+| **Server State & Caching**    | SWR                                    | Stale-while-revalidate fetching, `localStorage` persistence & sync    |
+| **PWA & Offline**             | Vite PWA & Workbox                     | Web App Manifest, Service Worker precaching, and network-only APIs    |
 | **Schema Validation**         | Valibot                                | Runtime validation for forms, static JSON datasets, and API payloads  |
 | **Testing**                   | Bun Test, Happy DOM & Testing Library  | Unit, component, and DOM integration tests                            |
 | **Linting & Dead Code**       | Biome, Knip & CSpell                   | Code formatting, linting, unused code detection, and spell checking   |

@@ -1,4 +1,4 @@
-# ![Sober Tracker](./frontend/public/sober.png)
+# ![Sober Tracker](./frontend/public/sober-banner.svg)
 
 > Your recovery journey, tracked one day at a time.
 
@@ -36,11 +36,20 @@
 
 - **24/7 Crisis & Support Access:** Open the **Support** modal for one-tap call and text links to free, confidential helplines (988 Suicide & Crisis Lifeline, Veterans Crisis Line, SAMHSA National Helpline, and Crisis Text Line).
 
+### 📱 Installable & Offline-Ready (PWA)
+
+- **Install Anywhere:** Add **Sᴏʙᴇᴙ Tᴙᴀᴄᴋᴇᴙ** to your iOS, Android, or desktop home screen for a full-screen, app-like experience.
+
+- **Offline Access:** View your live streak timers, milestone coins, cost savings, and health insights anytime—even in Airplane Mode or without a cell signal.
+
+- **Safe Read-Only Mode:** Automatically detects when you're offline and disables edits until you reconnect so changes are never lost.
+
 ---
 
 ## 🏗️ Project Architecture
 
-- 🖥️ **[Frontend](./frontend/README.md):** Single-page web client built with React, Vite, and Mantine.
+- 🖥️ **[Frontend](./frontend/README.md):** Installable Progressive Web App (PWA) built with React, Vite, and Mantine.
+
 - 🗄️ **[Backend](./backend/README.md):** Python REST API server and database layer.
 
 ---
