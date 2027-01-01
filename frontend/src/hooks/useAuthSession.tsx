@@ -178,49 +178,25 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionProps): AuthSes
     isValidating
   } = useSWR<Substance[]>(isValidToken ? [Endpoint.Substances, validToken] : null, fetchSubstances)
 
-  const syncSelectedSubstance = useEffectEvent((rawSubstances: Optional<Substance[]>): void => {
-    if (!isDefined(rawSubstances)) {
-      return
+  const effectiveSelectedSubstance = useMemo((): Substance => {
+    if (!isDefined(allSubstances) || allSubstances.length === 0) {
+      return defaultSubstance
     }
 
-    const subs = validate(rawSubstances, array(SubstanceSchema))
-
-    if (!isDefined(subs)) {
-      setSelectedSubstance(defaultSubstance)
-
-      return
-    }
-
-    const selectedSubstanceNow = getSelectedSubstance()
-
-    const substance = subs.find((sub: Substance): boolean => sub.name === selectedSubstanceNow.name) ?? subs[0]
-
-    if (!isDefined(substance)) {
-      setSelectedSubstance(defaultSubstance)
-
-      return
-    }
-
-    if (equal(substance, selectedSubstanceNow)) {
-      if (env.DEBUG) {
-        info("Found same substance… skipping")
-      }
-
-      return
-    }
-
-    setSelectedSubstance(substance)
-
-    if (env.DEBUG) {
-      info(`Setting substance to: ${substance.name} on ${getStartDate(substance)}`)
-    }
-  })
+    return (
+      allSubstances.find((sub: Substance): boolean => sub.name === selectedSubstance.name) ??
+      allSubstances[0] ??
+      defaultSubstance
+    )
+  }, [allSubstances, selectedSubstance.name])
 
   useEffect((): void => {
-    queueMicrotask((): void => {
-      syncSelectedSubstance(allSubstances)
-    })
-  }, [allSubstances])
+    if (!equal(effectiveSelectedSubstance, getSelectedSubstance())) {
+      queueMicrotask((): void => {
+        setSelectedSubstance(effectiveSelectedSubstance)
+      })
+    }
+  }, [effectiveSelectedSubstance, getSelectedSubstance, setSelectedSubstance])
 
   const handleLogout = async (): Promise<void> => {
     if (loggingOut) {
@@ -444,7 +420,7 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionProps): AuthSes
     isLoading,
     isValidating,
     loggingOut,
-    selectedSubstance,
+    selectedSubstance: effectiveSelectedSubstance,
     setSelectedSubstance,
     setSoberUser,
     substances,
