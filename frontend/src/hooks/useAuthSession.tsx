@@ -177,41 +177,51 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionProps): AuthSes
     data: allSubstances,
     isLoading,
     isValidating
-  } = useSWR<Substance[]>(isValidToken ? [Endpoint.Substances, validToken] : null, fetchSubstances, {
-    onSuccess: (s: Substance[]): void => {
-      const subs = validate(s, array(SubstanceSchema))
+  } = useSWR<Substance[]>(isValidToken ? [Endpoint.Substances, validToken] : null, fetchSubstances)
 
-      if (!isDefined(subs)) {
-        setSelectedSubstance(defaultSubstance)
+  const syncSelectedSubstance = useEffectEvent((rawSubstances: Optional<Substance[]>): void => {
+    if (!isDefined(rawSubstances)) {
+      return
+    }
 
-        return
-      }
+    const subs = validate(rawSubstances, array(SubstanceSchema))
 
-      const selectedSubstanceNow = getSelectedSubstance()
+    if (!isDefined(subs)) {
+      setSelectedSubstance(defaultSubstance)
 
-      const substance = subs.find((sub: Substance): boolean => sub.name === selectedSubstanceNow.name) ?? subs[0]
+      return
+    }
 
-      if (!isDefined(substance)) {
-        setSelectedSubstance(defaultSubstance)
+    const selectedSubstanceNow = getSelectedSubstance()
 
-        return
-      }
+    const substance = subs.find((sub: Substance): boolean => sub.name === selectedSubstanceNow.name) ?? subs[0]
 
-      if (equal(substance, selectedSubstanceNow)) {
-        if (env.DEBUG) {
-          info("Found same substance… skipping")
-        }
+    if (!isDefined(substance)) {
+      setSelectedSubstance(defaultSubstance)
 
-        return
-      }
+      return
+    }
 
-      setSelectedSubstance(substance)
-
+    if (equal(substance, selectedSubstanceNow)) {
       if (env.DEBUG) {
-        info(`Setting substance to: ${substance.name} on ${getStartDate(substance)}`)
+        info("Found same substance… skipping")
       }
+
+      return
+    }
+
+    setSelectedSubstance(substance)
+
+    if (env.DEBUG) {
+      info(`Setting substance to: ${substance.name} on ${getStartDate(substance)}`)
     }
   })
+
+  useEffect((): void => {
+    queueMicrotask((): void => {
+      syncSelectedSubstance(allSubstances)
+    })
+  }, [allSubstances])
 
   const handleLogout = async (): Promise<void> => {
     if (loggingOut) {

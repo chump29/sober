@@ -9,7 +9,7 @@
 <!-- * NOTE: Badges are dynamically-generated -->
 <!-- BADGES:START -->
 ![License](https://img.shields.io/github/license/chump29/sober?style=plastic&color=blueviolet&label=License&logo=gplv3) &nbsp;
-![Coverage](https://img.shields.io/badge/Coverage-99.53%25-success?style=plastic&logo=v8) &nbsp;
+![Coverage](https://img.shields.io/badge/Coverage-99.49%25-success?style=plastic&logo=v8) &nbsp;
 ![CodeQL](https://github.com/chump29/sober/workflows/CodeQL/badge.svg) &nbsp;
 ![CVE Scan](https://img.shields.io/badge/CVE%20Scan-Pass-success?style=plastic&logo=owasp)
 
