@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/streetsidesoftware/cspell/main/cspell.schema.json",
-  "ignorePaths": ["./frontend/src/components/*.json"],
+  "ignorePaths": ["./frontend/src/components/*.json", "./frontend/public/*.svg"],
   "import": ["./frontend/node_modules/@postfmly/config/.vscode/cspell.json"],
   "words": [
     "aiosqlite",

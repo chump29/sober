@@ -15,7 +15,7 @@
 
 ![Alembic](https://img.shields.io/badge/Alembic-1.20.1-informational?style=plastic) &nbsp;
 ![Docker](https://img.shields.io/badge/Docker-29.10.2-informational?style=plastic&logo=docker) &nbsp;
-![FastAPI](https://img.shields.io/badge/FastAPI-0.170.4-informational?style=plastic&logo=fastapi) &nbsp;
+![FastAPI](https://img.shields.io/badge/FastAPI-0.170.9-informational?style=plastic&logo=fastapi) &nbsp;
 ![Pydantic](https://img.shields.io/badge/Pydantic-2.14.4-informational?style=plastic&logo=pydantic) &nbsp;
 ![Python](https://img.shields.io/badge/Python-3.15.3-informational?style=plastic&logo=python) &nbsp;
 ![Ruff](https://img.shields.io/badge/Ruff-0.17.8-informational?style=plastic&logo=ruff) &nbsp;

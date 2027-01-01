@@ -1,6 +1,6 @@
 import { type Optional } from "@postfmly/types"
 
-import { FACTOR } from "../constants/shared.ts"
+import { EMPTY, FACTOR, RE_WHITESPACE } from "../constants/shared.ts"
 
 /**
  * Get object values
@@ -18,7 +18,7 @@ const getObjectValues = <T extends string | number>(obj: Record<string, T>): T[]
  * @returns Key or empty string
  */
 const getKeyByValue = <T extends Record<string, number>>(obj: T, value: number): string =>
-  Object.keys(obj).find((key: string): boolean => obj[key] === value) ?? ""
+  Object.keys(obj).find((key: string): boolean => obj[key] === value) ?? EMPTY
 
 /**
  * Rounds number to two decimal places
@@ -73,7 +73,7 @@ const isDefined = <T>(obj: T): obj is NonNullable<T> => {
 }
 
 /** Get UUID without hyphens */
-const getRandomSeed = (): string => crypto.randomUUID().replaceAll("-", "")
+const getRandomSeed = (): string => crypto.randomUUID().replaceAll("-", EMPTY)
 
 /** Clamp to non-negative value */
 const nonNegative = (n: number): number => Math.max(0, n)
@@ -92,8 +92,6 @@ const pluralize = (word: string, count: number): string => {
 
   return `${count.toLocaleString()} ${newWord}`
 }
-
-const RE_WHITESPACE = /\s+/v
 
 /**
  * Convert value to title case

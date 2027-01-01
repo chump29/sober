@@ -17,6 +17,7 @@ import { match, P } from "ts-pattern"
 
 import { Endpoint, HttpMethod } from "../../../src/constants/endpoints.ts"
 import { StatsType } from "../../../src/constants/metrics.ts"
+import { EMPTY } from "../../../src/constants/shared.ts"
 import { CostType } from "../../../src/constants/substances.ts"
 import { AvatarType } from "../../../src/constants/ui.ts"
 import { Settings } from "../../../src/pages/Settings.tsx"
@@ -395,7 +396,7 @@ describe("Settings", (): void => {
 
     const input = getCostInput()
 
-    fireEvent.change(input, { target: { value: "" } })
+    fireEvent.change(input, { target: { value: EMPTY } })
 
     expect(screen.getByText("Cost must be greater than zero")).toBeInTheDocument()
 

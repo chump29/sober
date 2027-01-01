@@ -17,7 +17,7 @@ import { match, P } from "ts-pattern"
 
 import { Endpoint, HttpMethod } from "../../../src/constants/endpoints.ts"
 import { MetricUnit, StatsType } from "../../../src/constants/metrics.ts"
-import { DATETIME_FORMAT, DATETIME_MANTINE } from "../../../src/constants/shared.ts"
+import { DATETIME_FORMAT, DATETIME_MANTINE, EMPTY } from "../../../src/constants/shared.ts"
 import { Home } from "../../../src/pages/Home.tsx"
 import { type Cost } from "../../../src/types/metrics.ts"
 import { type SharedProps } from "../../../src/types/shared.ts"
@@ -87,6 +87,7 @@ const DateTimePicker = ({
 }: DateTimePickerMockProps): JSX.Element => (
   <div data-testid="date-time-picker">
     <button disabled={disabled} type="button">
+      {/* Using "" instead of `${EMPTY}` */}
       {isDefined(value) ? dayjs(value).format(DATETIME_FORMAT) : ""}
     </button>
     <button
@@ -359,7 +360,7 @@ describe("Home", (): void => {
   })
 
   test("disables date picker when selectedSubstance has no name", (): void => {
-    renderHome({ selectedSubstance: getSubstance({ name: "", streaks: substance.streaks }) })
+    renderHome({ selectedSubstance: getSubstance({ name: EMPTY, streaks: substance.streaks }) })
 
     expect(screen.getByRole("button", { name: RE_YEAR })).toBeDisabled()
   })
@@ -602,7 +603,7 @@ describe("Home", (): void => {
   })
 
   test("disables reset button when selectedSubstance has no name", (): void => {
-    renderHome({ selectedSubstance: getSubstance({ name: "", streaks: substance.streaks }) })
+    renderHome({ selectedSubstance: getSubstance({ name: EMPTY, streaks: substance.streaks }) })
 
     expect(screen.getByRole("button", { name: "Reset Streak" })).toBeDisabled()
   })

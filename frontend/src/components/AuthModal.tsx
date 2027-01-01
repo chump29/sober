@@ -32,11 +32,11 @@ import { type Nullable } from "@postfmly/types"
 
 import { default as dayjs } from "dayjs"
 import { useSWRConfig } from "swr"
-import { safeParse } from "valibot"
 
 import { Endpoint, HttpMethod } from "../constants/endpoints.ts"
-import { MAX_LEN_EMAIL, MAX_LEN_STR, MIN_LEN_STR, OTP_LEN } from "../constants/shared.ts"
+import { EMPTY, MAX_LEN_EMAIL, MAX_LEN_STR, OTP_LEN } from "../constants/shared.ts"
 import { AvatarType, Mode } from "../constants/ui.ts"
+import { useOnlineStatus } from "../hooks/useOnlineStatus.tsx"
 import { fetchClient } from "../services/fetchClient.ts"
 import { defaultSubstance } from "../types/substances.ts"
 import { useDisplayStoreActions } from "../utils/displayStore.ts"
@@ -47,9 +47,12 @@ import {
   EmailSchema,
   type FetchClientSettings,
   type Forgot,
+  fieldValidator,
   JWTSchema,
   type Login,
+  NameSchema,
   OTPSchema,
+  PassSchema,
   type Register,
   type Reset,
   type Substance,
@@ -91,84 +94,27 @@ const AuthModal = ({ fetchSubstances, fetchUser, isOpened, onAuthenticated, onCl
   const { mutate: updateCache } = useSWRConfig()
 
   const nameField = useField<string>({
-    initialValue: "",
-    validateOnChange: true,
-    validate: (s: string): Nullable<string> => {
-      const n = s.trim()
-
-      if (n.length === 0) {
-        return "Name cannot be empty"
-      }
-
-      if (n.length > MAX_LEN_STR) {
-        return `Name must be less than ${MAX_LEN_STR + 1} characters`
-      }
-
-      if (s !== n) {
-        return "Name cannot start or end with spaces"
-      }
-
-      return null
-    }
+    initialValue: EMPTY,
+    validate: fieldValidator(NameSchema),
+    validateOnChange: true
   })
 
   const emailField = useField<string>({
-    initialValue: "",
-    validateOnChange: true,
-    validate: (s: string): Nullable<string> => {
-      const e = s.trim()
-
-      if (e.length === 0) {
-        return "Email cannot be empty"
-      }
-
-      if (e.length > MAX_LEN_EMAIL) {
-        return `Email must be less than ${MAX_LEN_EMAIL + 1} characters`
-      }
-
-      if (s !== e) {
-        return "Email cannot start or end with spaces"
-      }
-
-      // * NOTE: validate() would log invalid keystrokes to console
-      return safeParse(EmailSchema, s).success ? null : "Invalid email"
-    }
+    initialValue: EMPTY,
+    validate: fieldValidator(EmailSchema),
+    validateOnChange: true
   })
 
   const passField = useField<string>({
-    initialValue: "",
-    validateOnChange: true,
-    validate: (s: string): Nullable<string> => {
-      const p = s.trim()
-
-      if (p.length < MIN_LEN_STR) {
-        return `Password must be at least ${MIN_LEN_STR} characters`
-      }
-
-      if (p.length > MAX_LEN_STR) {
-        return `Password must be less than ${MAX_LEN_STR + 1} characters`
-      }
-
-      if (s !== p) {
-        return "Password cannot start or end with spaces"
-      }
-
-      return null
-    }
+    initialValue: EMPTY,
+    validate: fieldValidator(PassSchema),
+    validateOnChange: true
   })
 
   const codeField = useField<string>({
-    initialValue: "",
-    validateOnChange: true,
-    validate: (s: string): Nullable<string> => {
-      const c = s.trim()
-
-      if (c.length !== OTP_LEN) {
-        return `Code must be ${OTP_LEN} digits`
-      }
-
-      return safeParse(OTPSchema, c).success ? null : "Invalid verification code"
-    }
+    initialValue: EMPTY,
+    validate: fieldValidator(OTPSchema),
+    validateOnChange: true
   })
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: not needed
@@ -196,12 +142,15 @@ const AuthModal = ({ fetchSubstances, fetchUser, isOpened, onAuthenticated, onCl
   const isNameReady = nameField.error === null && isDefined(nameField.getValue().trim())
   const isCodeReady = codeField.error === null && codeField.getValue().trim().length === OTP_LEN
 
+  const { isOnline } = useOnlineStatus()
+
   const isSubmitDisabled =
     loggingIn ||
     (isLogin && !(isEmailReady && isPassReady)) ||
     (isRegister && !(isNameReady && isEmailReady && isPassReady)) ||
     (isForgot && !isEmailReady) ||
-    (isReset && !(isEmailReady && isCodeReady && isPassReady))
+    (isReset && !(isEmailReady && isCodeReady && isPassReady)) ||
+    !isOnline
 
   const switchMode = (newMode: Mode): void => {
     if (loggingIn) {
@@ -276,7 +225,7 @@ const AuthModal = ({ fetchSubstances, fetchUser, isOpened, onAuthenticated, onCl
 
         onAuthenticated(data.access_token)
 
-        const greeting = isDefined(loggedInUser) ? `, ${loggedInUser.name}` : ""
+        const greeting = isDefined(loggedInUser) ? `, ${loggedInUser.name}` : EMPTY
 
         showNotification({
           color: "var(--accent-green)",

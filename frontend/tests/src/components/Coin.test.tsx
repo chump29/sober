@@ -6,6 +6,7 @@ import { fakerEN_US as fake } from "@faker-js/faker"
 import { fireEvent, render, screen } from "@testing-library/react"
 
 import { Coin } from "../../../src/components/Coin.tsx"
+import { EMPTY } from "../../../src/constants/shared.ts"
 import { Pattern } from "../../../src/constants/ui.ts"
 import { type CoinProps } from "../../../src/types/shared.ts"
 
@@ -85,7 +86,7 @@ describe("Coin", (): void => {
   })
 
   test.each<CoinCase>([
-    { expectedLabel: "0 Months", expectedNumeral: "", label: "zero months", months: ZERO_MONTHS, years: 0 },
+    { expectedLabel: "0 Months", expectedNumeral: EMPTY, label: "zero months", months: ZERO_MONTHS, years: 0 },
     { expectedLabel: "1 Month", expectedNumeral: "I", label: "one month", months: ONE_MONTH, years: 0 },
     { expectedLabel: "6 Months", expectedNumeral: "VI", label: "six months", months: SIX_MONTHS, years: 0 },
     { expectedLabel: "1 Year", expectedNumeral: "I", label: "one year", months: 0, years: ONE_YEAR },

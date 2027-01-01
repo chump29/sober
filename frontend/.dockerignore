@@ -8,5 +8,6 @@ dist/
 Dockerfile
 knip.json
 node_modules/
+pwa-assets.config.ts
 README.md
 tasks.ts

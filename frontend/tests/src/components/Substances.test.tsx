@@ -12,6 +12,7 @@ import { match, P } from "ts-pattern"
 
 import { Substances } from "../../../src/components/Substances.tsx"
 import { Endpoint, HttpMethod } from "../../../src/constants/endpoints.ts"
+import { EMPTY } from "../../../src/constants/shared.ts"
 import { MAX_SUBSTANCES, Pattern } from "../../../src/constants/ui.ts"
 import { type SharedProps } from "../../../src/types/shared.ts"
 import { defaultSubstance, type SubstanceDisplay } from "../../../src/types/substances.ts"
@@ -519,7 +520,7 @@ describe("Substances", (): void => {
   test("ignores rename when selectedSubstance has empty name", (): void => {
     renderSubstances({
       allSubstances: [substance1],
-      selectedSubstance: { ...substance1, name: "" },
+      selectedSubstance: { ...substance1, name: EMPTY },
       substances: [toDisplay(substance1)]
     })
 

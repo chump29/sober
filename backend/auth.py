@@ -268,7 +268,7 @@ async def send_otp(
     try:
         await send(
             message,  # must be first parameter
-            hostname="mailjet.com",
+            hostname="in-v3.mailjet.com",
             password=env.MAILJET_PRIVATE.get_secret_value(),
             port=587,
             start_tls=True,

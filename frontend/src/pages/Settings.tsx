@@ -39,10 +39,12 @@ import { match, P } from "ts-pattern"
 import { Substances } from "../components/Substances.tsx"
 import { Endpoint } from "../constants/endpoints.ts"
 import { StatsType } from "../constants/metrics.ts"
+import { EMPTY } from "../constants/shared.ts"
 import { CostType } from "../constants/substances.ts"
 import { AvatarType } from "../constants/ui.ts"
 import { env } from "../env.ts"
 import { useUpdateSubstance, useUpdateUser } from "../hooks/mutate.ts"
+import { useOnlineStatus } from "../hooks/useOnlineStatus.tsx"
 import { type SharedProps } from "../types/shared.ts"
 import { type SelectOption } from "../types/ui.ts"
 import { handleError } from "../utils/errors.ts"
@@ -138,13 +140,17 @@ const Settings = ({
   const [prevCost, setPrevCost] = useState<number>(selectedSubstance.cost)
   const [costInput, setCostInput] = useState<number>(selectedSubstance.cost)
 
+  const { isOnline, requireOnline } = useOnlineStatus()
+
+  const isDisabled = isUpdating || !isOnline
+
   if (prevSubstanceId !== selectedSubstance.id || prevCost !== selectedSubstance.cost) {
     setPrevSubstanceId(selectedSubstance.id)
     setPrevCost(selectedSubstance.cost)
     setCostInput(selectedSubstance.cost)
   }
 
-  const handleUpdateSubstance = async (updates: Partial<Substance>, label: string): Promise<void> => {
+  const handleUpdateSubstance = requireOnline(async (updates: Partial<Substance>, label: string): Promise<void> => {
     const { id } = selectedSubstance
 
     if (!isDefined(user) || id === undefined || isUpdating) {
@@ -184,9 +190,9 @@ const Settings = ({
     if (env.DEBUG) {
       info(`${data.name} updated`)
     }
-  }
+  })
 
-  const handleUpdateUser = async (userData: UpdateUser): Promise<void> => {
+  const handleUpdateUser = requireOnline(async (userData: UpdateUser): Promise<void> => {
     if (!isDefined(user) || isUpdating) {
       return
     }
@@ -226,7 +232,7 @@ const Settings = ({
     if (env.DEBUG) {
       info(`${data.name} updated ${label}`)
     }
-  }
+  })
 
   const hasSubstances = substances.length > 0
 
@@ -260,16 +266,17 @@ const Settings = ({
                     <Text c="var(--text-muted)" fw={700} size="xs" tt="uppercase">
                       {selectedSubstance.name} Preferences
                     </Text>
-                    <Tooltip disabled={isUpdating} label={Label.StatsType}>
+                    <Tooltip disabled={isDisabled} label={Label.StatsType}>
                       <Select
                         allowDeselect={false}
                         data={statsTypeOptions}
-                        disabled={isUpdating}
+                        disabled={isDisabled}
                         label={Label.StatsType}
                         onChange={async (value: Nullable<string>): Promise<void> => {
                           const statsType = validate(value === null ? null : Number(value), StatsTypeSchema)
 
                           if (statsType !== null) {
+                            // ? where to put requireOnline
                             await handleUpdateSubstance({ statsType }, Label.StatsType)
                           }
                         }}
@@ -278,33 +285,33 @@ const Settings = ({
                         withScrollArea={false}
                       />
                     </Tooltip>
-                    <Tooltip disabled={isUpdating} label={Label.ShowCoin} refProp="rootRef">
+                    <Tooltip disabled={isDisabled} label={Label.ShowCoin} refProp="rootRef">
                       <Switch
                         checked={selectedSubstance.showCoin}
                         description="Display Milestone Coin"
-                        disabled={isUpdating}
+                        disabled={isDisabled}
                         label={Label.ShowCoin}
                         onChange={async (e: ChangeEvent<HTMLInputElement>): Promise<void> =>
                           await handleUpdateSubstance({ showCoin: e.currentTarget.checked }, Label.ShowCoin)
                         }
                       />
                     </Tooltip>
-                    <Tooltip disabled={isUpdating} label={Label.ShowDecimals} refProp="rootRef">
+                    <Tooltip disabled={isDisabled} label={Label.ShowDecimals} refProp="rootRef">
                       <Switch
                         checked={selectedSubstance.showDecimals}
                         description="Show decimal places"
-                        disabled={isUpdating}
+                        disabled={isDisabled}
                         label={Label.ShowDecimals}
                         onChange={async (e: ChangeEvent<HTMLInputElement>): Promise<void> =>
                           await handleUpdateSubstance({ showDecimals: e.currentTarget.checked }, Label.ShowDecimals)
                         }
                       />
                     </Tooltip>
-                    <Tooltip disabled={isUpdating} label={Label.ShowCost} refProp="rootRef">
+                    <Tooltip disabled={isDisabled} label={Label.ShowCost} refProp="rootRef">
                       <Switch
                         checked={selectedSubstance.showCost}
                         description="Display cost savings"
-                        disabled={isUpdating}
+                        disabled={isDisabled}
                         label={Label.ShowCost}
                         onChange={async (e: ChangeEvent<HTMLInputElement>): Promise<void> =>
                           await handleUpdateSubstance({ showCost: e.currentTarget.checked }, Label.ShowCost)
@@ -314,13 +321,13 @@ const Settings = ({
                     {selectedSubstance.showCost === true && (
                       <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
                         <Tooltip
-                          disabled={isUpdating}
+                          disabled={isDisabled}
                           label={`Cost Per ${getKeyByValue(CostType, selectedSubstance.costType)}`}>
                           <NumberInput
                             allowNegative={false}
                             data-autofocus={true}
                             decimalScale={2}
-                            disabled={isUpdating}
+                            disabled={isDisabled}
                             error={costInput <= 0 ? "Cost must be greater than zero" : undefined}
                             fixedDecimalScale={true}
                             hideControls={true}
@@ -348,11 +355,11 @@ const Settings = ({
                             withAsterisk={true}
                           />
                         </Tooltip>
-                        <Tooltip disabled={isUpdating} label={Label.CostFrequency}>
+                        <Tooltip disabled={isDisabled} label={Label.CostFrequency}>
                           <Select
                             allowDeselect={false}
                             data={costTypeOptions}
-                            disabled={isUpdating}
+                            disabled={isDisabled}
                             label={Label.CostFrequency}
                             onChange={async (value: Nullable<string>): Promise<void> => {
                               const costType = validate(value === null ? null : Number(value), CostTypeSchema)
@@ -382,11 +389,11 @@ const Settings = ({
                   <Text c="var(--text-muted)" fw={700} size="xs" tt="uppercase">
                     Account Profile
                   </Text>
-                  <Tooltip disabled={isUpdating} label={Label.AvatarType}>
+                  <Tooltip disabled={isDisabled} label={Label.AvatarType}>
                     <Select
                       allowDeselect={false}
                       data={avatarTypeOptions}
-                      disabled={isUpdating}
+                      disabled={isDisabled}
                       label={Label.AvatarType}
                       onChange={async (value: Nullable<string>): Promise<void> => {
                         const avatarType = validate(value === null ? null : Number(value), AvatarTypeSchema)
@@ -406,15 +413,15 @@ const Settings = ({
                       disabled={true}
                       label={Label.Seed}
                       styles={textStyles}
-                      value={currentUser?.avatarSeed ?? ""}
+                      value={currentUser?.avatarSeed ?? EMPTY}
                     />
                   </Tooltip>
                   <Group grow={true}>
-                    <Tooltip disabled={isUpdating} label={Label.Randomize}>
+                    <Tooltip disabled={isDisabled} label={Label.Randomize}>
                       <Button
                         bg="var(--gradient-primary)"
                         c="var(--text-dark)"
-                        disabled={isUpdating}
+                        disabled={isDisabled}
                         leftSection={
                           <ThemeIcon bg="var(--bg-coin)" size={24}>
                             <IconArrowsShuffle2 size={12} />
@@ -425,11 +432,11 @@ const Settings = ({
                         {Label.Randomize}
                       </Button>
                     </Tooltip>
-                    <Tooltip disabled={isUpdating || !isDefined(currentUser?.avatarSeed)} label={Label.Clear}>
+                    <Tooltip disabled={isDisabled || !isDefined(currentUser?.avatarSeed)} label={Label.Clear}>
                       <Button
                         bg="var(--gradient-primary)"
                         c="var(--text-dark)"
-                        disabled={isUpdating || !isDefined(currentUser?.avatarSeed)}
+                        disabled={isDisabled || !isDefined(currentUser?.avatarSeed)}
                         leftSection={
                           <ThemeIcon bg="var(--bg-coin)" size={24}>
                             <IconCircleLetterX size={12} />

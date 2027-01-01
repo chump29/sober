@@ -1,20 +1,26 @@
 import { type CSSProperties, type JSX, lazy, Suspense, useCallback, useState } from "react"
 
 import { AppShell, Center, Loader, Paper, Stack, Text } from "@mantine/core"
-import { useDisclosure, useDocumentVisibility, useWindowEvent } from "@mantine/hooks"
+import { useDisclosure, useDocumentVisibility, useLocalStorage, useWindowEvent } from "@mantine/hooks"
 
+import { type Optional } from "@postfmly/types"
+
+import { validateStrict } from "compare-versions"
 import { match } from "ts-pattern"
 
+import { version } from "../package.json" with { type: "json" }
 import { AppFooter } from "./components/AppFooter.tsx"
 import { AppHeader } from "./components/AppHeader.tsx"
 import { AppNavbar } from "./components/AppNavbar.tsx"
 import { AuthModal } from "./components/AuthModal.tsx"
 import { Banner } from "./components/Banner.tsx"
+import { Changelog } from "./components/Changelog.tsx"
 import { LogoutModal } from "./components/LogoutModal.tsx"
 import { Quote } from "./components/Quote.tsx"
 import { Substances } from "./components/Substances.tsx"
 import { Support } from "./components/Support.tsx"
-import { Page } from "./constants/ui.ts"
+import { EMPTY } from "./constants/shared.ts"
+import { CHANGELOG_KEY, Page } from "./constants/ui.ts"
 import { useAuthSession } from "./hooks/useAuthSession.tsx"
 import { type SharedProps } from "./types/shared.ts"
 import { isDefined } from "./utils/helpers.ts"
@@ -73,15 +79,15 @@ const App = (): JSX.Element => {
   const navigateToPage = useCallback((nextPage: Page): void => {
     setPage(nextPage)
 
-    const nextHash = nextPage === Page.Home ? "" : `#${nextPage.toLowerCase()}`
+    const nextHash = nextPage === Page.Home ? EMPTY : `#${nextPage.toLowerCase()}`
 
     const currentHash = globalThis.location.hash
 
     if (currentHash !== nextHash) {
       globalThis.history.pushState(
         null,
-        "",
-        nextHash === "" ? `${globalThis.location.pathname}${globalThis.location.search}` : nextHash
+        EMPTY,
+        nextHash === EMPTY ? `${globalThis.location.pathname}${globalThis.location.search}` : nextHash
       )
     }
   }, [])
@@ -117,8 +123,10 @@ const App = (): JSX.Element => {
 
   const hasSubstances = allSubstances !== undefined && allSubstances.length > 0
 
+  const isValidToken = isDefined(validToken)
+
   const renderPage = (): JSX.Element => {
-    if (!isDefined(validToken)) {
+    if (!isValidToken) {
       return <StatePanel description="Please log in to continue." title="Not Logged In" />
     }
 
@@ -137,7 +145,7 @@ const App = (): JSX.Element => {
 
     switch (activePage) {
       case Page.Home: {
-        if (isLoading || isValidating) {
+        if (isLoading && !isDefined(allSubstances)) {
           return loading
         }
 
@@ -183,7 +191,35 @@ const App = (): JSX.Element => {
 
   const visibility = useDocumentVisibility()
 
-  const isPrivacyBlurred = isDefined(validToken) && visibility === "hidden"
+  const isPrivacyBlurred = isValidToken && visibility === "hidden"
+
+  const [lastSeenVersion, setLastSeenVersion, removeLastSeenVersion] = useLocalStorage<string>({
+    defaultValue: EMPTY,
+    getInitialValueInEffect: false,
+    key: CHANGELOG_KEY,
+    deserialize: (data: Optional<string>): string => {
+      if (!isDefined(data)) {
+        return EMPTY // not set
+      }
+
+      const isValid = validateStrict(data)
+
+      if (!isValid) {
+        localStorage.removeItem(CHANGELOG_KEY) // invalid
+
+        return EMPTY
+      }
+
+      return data
+    },
+    serialize: (val: string): string => val // * NOTE: do not use JSON.stringify()
+  })
+
+  const openedChangelog = isValidToken && lastSeenVersion !== version
+
+  const handleCloseChangelog = (): void => {
+    setLastSeenVersion(version)
+  }
 
   return (
     <>
@@ -207,6 +243,7 @@ const App = (): JSX.Element => {
         </Suspense>
       )}
       <Support close={closeSupport} isOpened={openedSupport} />
+      <Changelog isOpened={openedChangelog} onClose={handleCloseChangelog} />
       <AppShell
         footer={{ height: 28 }}
         header={{ height: 60 }}
@@ -214,12 +251,12 @@ const App = (): JSX.Element => {
         navbar={{
           breakpoint: "sm",
           collapsed: { mobile: !openedNav },
-          width: 260
+          width: 280
         }}
         padding={0}>
         <AppNavbar
           hasSubstances={allSubstances !== undefined && allSubstances.length > 0}
-          isLoggedIn={isDefined(validToken)}
+          isLoggedIn={isValidToken}
           onSelectPage={(nextPage: Page): void => {
             navigateToPage(nextPage)
 
@@ -228,7 +265,7 @@ const App = (): JSX.Element => {
           page={page}
         />
         <AppHeader
-          isLoggedIn={isDefined(validToken)}
+          isLoggedIn={isValidToken}
           onOpenCraving={openCraving}
           onOpenLogin={openLogin}
           onOpenLogout={openLogout}
@@ -256,12 +293,12 @@ const App = (): JSX.Element => {
               md: "xl"
             }}
             w="100%">
-            {isDefined(validToken) && <Banner page={page} />}
+            {isValidToken && <Banner page={page} />}
             {renderPage()}
-            {isDefined(validToken) && <Quote />}
+            {isValidToken && <Quote />}
           </Stack>
         </AppShell.Main>
-        <AppFooter />
+        <AppFooter isValidToken={isValidToken} removeLastSeenVersion={removeLastSeenVersion} />
       </AppShell>
     </>
   )

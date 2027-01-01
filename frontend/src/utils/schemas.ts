@@ -28,6 +28,7 @@ import {
   parseBoolean,
   pipe,
   regex,
+  safeParse,
   strictObject,
   string,
   toNumber,
@@ -105,22 +106,37 @@ const CostSchema = pipe(number(), minValue(0))
  * Validate substance name
  * @remarks Non-empty string, max length = {@link MAX_LEN_STR}
  */
-const NameSchema = pipe(StringSchema, maxLength(MAX_LEN_STR))
+const NameSchema = pipe(
+  string(),
+  nonEmpty("Name cannot be empty"),
+  check((s: string): boolean => s === s.trim(), "Name cannot start or end with spaces"),
+  maxLength(MAX_LEN_STR, `Name must be less than ${MAX_LEN_STR + 1} characters`)
+)
 
 /**
  * Validate password
  * @remarks Non-empty string, min length = {@link MIN_LEN_STR}, max length = {@link MAX_LEN_STR}
  */
-const PassSchema = pipe(StringSchema, minLength(MIN_LEN_STR), maxLength(MAX_LEN_STR))
+const PassSchema = pipe(
+  string(),
+  nonEmpty("Password cannot be empty"),
+  check((s: string): boolean => s === s.trim(), "Password cannot start or end with spaces"),
+  minLength(MIN_LEN_STR, `Password must be at least ${MIN_LEN_STR} characters`),
+  maxLength(MAX_LEN_STR, `Password must be less than ${MAX_LEN_STR + 1} characters`)
+)
 
 /**
  * Validate email
  * @remarks Non-empty string, max length = {@link MAX_LEN_EMAIL}, valid email address
  * @see {@link https://github.com/open-circle/valibot/blob/main/library/src/regex.ts#L47 EMAIL_REGEX}
  */
-const EmailSchema = pipe(StringSchema, maxLength(MAX_LEN_EMAIL), email())
-
-type EmailSchema = typeof EmailSchema
+const EmailSchema = pipe(
+  string(),
+  nonEmpty("Email cannot be empty"),
+  check((s: string): boolean => s === s.trim(), "Email cannot start or end with spaces"),
+  maxLength(MAX_LEN_EMAIL, `Email must be less than ${MAX_LEN_EMAIL + 1} characters`),
+  email("Invalid email")
+)
 
 /**
  * Validate ID
@@ -168,7 +184,13 @@ const StatsTypeSchema = enum_(StatsType)
 type StatsTypeSchema = typeof StatsTypeSchema
 
 /** Validate an OTP */
-const OTPSchema = pipe(StringSchema, length(OTP_LEN), digits())
+const OTPSchema = pipe(
+  string(),
+  nonEmpty("OTP cannot be empty"),
+  check((s: string): boolean => s === s.trim(), "OTP cannot start or end with spaces"),
+  length(OTP_LEN, `Code must be ${OTP_LEN} digits`),
+  digits("OTP must be numeric")
+)
 
 /** Validate {@link Login} */
 const LoginSchema = strictObject({
@@ -352,6 +374,18 @@ const EquivalentSchema = strictObject({
 
 type Equivalent = InferOutput<typeof EquivalentSchema>
 
+/**
+ * Schema validator
+ * @remark Use when validate() would log invalid keystrokes to console
+ */
+const fieldValidator =
+  <S extends GenericSchema>(schema: S) =>
+  (value: unknown): Nullable<string> => {
+    const result = safeParse(schema, value)
+
+    return result.success ? null : (result.issues[0]?.message ?? "Invalid value")
+  }
+
 export {
   AvatarTypeSchema,
   BooleanSchema,
@@ -364,9 +398,12 @@ export {
   type FetchClientSettings,
   FetchClientSettingsSchema,
   type Forgot,
+  fieldValidator,
   JWTSchema,
   type Login,
+  NameSchema,
   OTPSchema,
+  PassSchema,
   type Quote,
   QuoteSchema,
   type Register,

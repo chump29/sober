@@ -14,6 +14,7 @@ import { type CoinProps } from "../types/shared.ts"
 import { pluralize } from "../utils/helpers.ts"
 
 import "./Coin.css"
+import { EMPTY } from "../constants/shared.ts"
 
 const coinBranchesStyle: CSSProperties = {
   textShadow: "var(--shadow-coin-branches)",
@@ -157,7 +158,7 @@ const Coin = memo(({ close, months, open, isOpened, years }: CoinProps): JSX.Ele
   const { label, value } =
     y > 0 ? { label: pluralize("Year", y), value: y } : { label: pluralize("Month", m), value: m }
 
-  let numeral = ""
+  let numeral = EMPTY
   if (value > 0 && value <= MAX_YEARS) {
     const roman = convertNumberToRoman(value)
 

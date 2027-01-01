@@ -1,6 +1,7 @@
 import { type SegmentedControlItem } from "@mantine/core"
 
 import { StatsType } from "../constants/metrics.ts"
+import { EMPTY } from "../constants/shared.ts"
 import { CostType } from "../constants/substances.ts"
 import { type Substance } from "../utils/schemas.ts"
 
@@ -13,7 +14,7 @@ const defaultSubstance: Readonly<Substance> = {
   cost: 0,
   costType: CostType.Day,
   id: undefined,
-  name: "",
+  name: EMPTY,
   showCoin: false,
   showCost: false,
   showDecimals: false,
@@ -21,7 +22,7 @@ const defaultSubstance: Readonly<Substance> = {
   statsType: StatsType.None,
   streaks: [
     {
-      startDate: ""
+      startDate: EMPTY
     }
   ]
 }

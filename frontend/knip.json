@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   "entry": ["tasks.ts"],
-  "ignoreBinaries": ["biome", "cspell", "cve-lite", "knip-bun", "lcov-total", "lefthook", "tsc"],
-  "ignoreDependencies": ["@postfmly/config"],
+  "ignore": ["pwa-assets.config.ts"],
+  "ignoreBinaries": ["biome", "cspell", "cve-lite", "knip-bun", "lefthook", "pwa-assets-generator", "tsc"],
   "includeEntryExports": true
 }

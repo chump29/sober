@@ -5,6 +5,7 @@ import { MantineProvider } from "@mantine/core"
 import { render, screen } from "@testing-library/react"
 
 import { Logo } from "../../../src/components/Logo.tsx"
+import { EMPTY } from "../../../src/constants/shared.ts"
 import { env } from "../../../src/env.ts"
 
 // biome-ignore lint/nursery/useLowercaseTestTitle: component name
@@ -17,8 +18,8 @@ describe("Logo", (): void => {
     const logo = container.querySelector("img")
 
     expect(logo).not.toBeNull()
-    expect(logo).toHaveAttribute("src", "/sober.webp")
-    expect(logo).toHaveAttribute("alt", "")
+    expect(logo).toHaveAttribute("src", "/pwa-64x64.png")
+    expect(logo).toHaveAttribute("alt", EMPTY)
 
     if (!(firstWord && secondWord)) {
       throw new Error("Invalid title")

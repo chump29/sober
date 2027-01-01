@@ -12,13 +12,13 @@ import { type Nullable, type Optional } from "@postfmly/types"
 import { default as dayjs } from "dayjs"
 import { dequal as equal } from "dequal/lite"
 import { balloon, confetti, fire, firework } from "react-rewards"
-import { useSWRConfig } from "swr"
+import { unstable_serialize, useSWRConfig } from "swr"
 import { default as useSWR } from "swr/immutable"
 import { array } from "valibot"
 
 import { Endpoint, HttpMethod } from "../constants/endpoints.ts"
-import { DATETIME_FORMAT_MILESTONE, ONE_SECOND_IN_MS } from "../constants/shared.ts"
-import { Page, Pattern, vibrate } from "../constants/ui.ts"
+import { DATETIME_FORMAT_MILESTONE, EMPTY, ONE_SECOND_IN_MS } from "../constants/shared.ts"
+import { Page, Pattern, SWR_CACHE_KEY, USER_KEY, vibrate } from "../constants/ui.ts"
 import { env } from "../env.ts"
 import { fetchClient } from "../services/fetchClient.ts"
 import { type Milestone, type MilestoneReached } from "../types/metrics.ts"
@@ -43,7 +43,7 @@ const INVALID_USER = "__INVALID_USER__"
 
 type TokenKey = Readonly<[string, string]>
 
-interface AuthSessionOptions {
+interface AuthSessionProps {
   onLogoutSuccess: () => void
   setPage: (page: Page) => void
 }
@@ -64,13 +64,13 @@ interface AuthSession {
   validToken: Optional<string>
 }
 
-const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionOptions): AuthSession => {
+const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionProps): AuthSession => {
   const [loggingOut, setLoggingOut] = useState<boolean>(false)
 
   const [soberUser, setSoberUser, resetSoberUser] = useLocalStorage<Optional<string>>({
     defaultValue: undefined,
     getInitialValueInEffect: false,
-    key: "soberUser",
+    key: USER_KEY,
     deserialize: (data: Optional<string>): Optional<string> => {
       if (!isDefined(data)) {
         return // not set
@@ -78,7 +78,7 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionOptions): AuthS
 
       return validate(data, StringSchema) ?? INVALID_USER
     },
-    serialize: (data: Optional<string>): string => (isDefined(data) ? (validate(data, StringSchema) ?? "") : "")
+    serialize: (data: Optional<string>): string => (isDefined(data) ? (validate(data, StringSchema) ?? EMPTY) : EMPTY)
   })
 
   const validToken = soberUser === INVALID_USER ? undefined : soberUser
@@ -87,15 +87,16 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionOptions): AuthS
 
   const { getSelectedSubstance, setDisplay, setSelectedSubstance } = useDisplayStoreActions()
 
-  const { mutate: updateCache } = useSWRConfig()
+  const { cache, mutate: updateCache } = useSWRConfig()
 
   const resetUserAndRefresh = async (): Promise<void> => {
-    if (isDefined(validToken)) {
-      await Promise.all([
-        updateCache([Endpoint.User, validToken], undefined, { revalidate: false }),
-        updateCache([Endpoint.Substances, validToken], undefined, { revalidate: false })
-      ])
+    localStorage.removeItem(SWR_CACHE_KEY)
+
+    if (cache instanceof Map) {
+      cache.clear()
     }
+
+    await updateCache(() => true, undefined, { revalidate: false })
 
     setSelectedSubstance(defaultSubstance)
 
@@ -108,7 +109,15 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionOptions): AuthS
     }
   }
 
-  const fetchUser = async ([, token]: TokenKey): Promise<Nullable<User>> => {
+  const fetchUser = async (key: TokenKey): Promise<Nullable<User>> => {
+    const [, token] = key
+
+    const cachedUser = validate(cache.get(unstable_serialize(key))?.data, UserSchema)
+
+    if (!navigator.onLine) {
+      return cachedUser
+    }
+
     const profile = await fetchClient(
       {
         endpoint: Endpoint.User,
@@ -119,9 +128,11 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionOptions): AuthS
     )
 
     if (profile === null) {
-      await resetUserAndRefresh()
+      if (navigator.onLine) {
+        await resetUserAndRefresh()
+      }
 
-      return null
+      return cachedUser
     }
 
     if (env.DEBUG) {
@@ -131,9 +142,19 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionOptions): AuthS
     return profile
   }
 
-  const { data: user } = useSWR<Nullable<User>>(isDefined(validToken) ? [Endpoint.User, validToken] : null, fetchUser)
+  const isValidToken = isDefined(validToken)
 
-  const fetchSubstances = async ([, token]: TokenKey): Promise<Substance[]> => {
+  const { data: user } = useSWR<Nullable<User>>(isValidToken ? [Endpoint.User, validToken] : null, fetchUser)
+
+  const fetchSubstances = async (key: TokenKey): Promise<Substance[]> => {
+    const [, token] = key
+
+    const cachedSubstances = validate(cache.get(unstable_serialize(key))?.data, array(SubstanceSchema)) ?? []
+
+    if (!navigator.onLine) {
+      return cachedSubstances
+    }
+
     const data = await fetchClient(
       {
         endpoint: Endpoint.Substances,
@@ -143,22 +164,20 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionOptions): AuthS
       array(SubstanceSchema)
     )
 
-    if (data === null) {
-      return []
-    }
+    const fetchedSubstances = data ?? cachedSubstances
 
     if (env.DEBUG) {
-      info(`Got ${pluralize("substance", data.length)} from API`)
+      info(`Got ${pluralize("substance", fetchedSubstances.length)} from API`)
     }
 
-    return data
+    return fetchedSubstances
   }
 
   const {
     data: allSubstances,
     isLoading,
     isValidating
-  } = useSWR<Substance[]>(isDefined(validToken) ? [Endpoint.Substances, validToken] : null, fetchSubstances, {
+  } = useSWR<Substance[]>(isValidToken ? [Endpoint.Substances, validToken] : null, fetchSubstances, {
     onSuccess: (s: Substance[]): void => {
       const subs = validate(s, array(SubstanceSchema))
 
@@ -202,7 +221,7 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionOptions): AuthS
     setLoggingOut(true)
 
     try {
-      if (isDefined(validToken)) {
+      if (isValidToken) {
         await fetchClient({
           endpoint: Endpoint.Evict,
           method: HttpMethod.DELETE,
@@ -210,7 +229,7 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionOptions): AuthS
         } satisfies FetchClientSettings)
       }
 
-      const salutation = isDefined(user) ? `, ${user.name}` : ""
+      const salutation = isDefined(user) ? `, ${user.name}` : EMPTY
 
       showNotification({
         color: "var(--accent-green)",
@@ -260,7 +279,7 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionOptions): AuthS
   const { start, stop } = useInterval(onTick, ONE_SECOND_IN_MS)
 
   useEffect((): Optional<() => void> => {
-    if (!isDefined(validToken)) {
+    if (!isValidToken) {
       stop()
 
       return
@@ -271,7 +290,7 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionOptions): AuthS
     start()
 
     return stop // cleanup
-  }, [start, stop, validToken])
+  }, [isValidToken, start, stop])
 
   useEffect((): void => {
     if (soberUser === INVALID_USER) {
@@ -336,7 +355,7 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionOptions): AuthS
   })
 
   useEffect((): void => {
-    if (!isDefined(validToken)) {
+    if (!isValidToken) {
       celebratedRef.current = false
 
       return
@@ -406,7 +425,7 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionOptions): AuthS
     }
 
     celebratedRef.current = true
-  }, [validToken, user, allSubstances])
+  }, [allSubstances, isValidToken, user])
 
   return {
     allSubstances,

@@ -12,6 +12,7 @@ import { type Nullable, type Optional } from "@postfmly/types"
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 
+import { EMPTY } from "../../../src/constants/shared.ts"
 import { Pattern } from "../../../src/constants/ui.ts"
 import { type ModalProps } from "../../../src/types/ui.ts"
 import { narrowOrThrow } from "../../../src/utils/helpers.ts"
@@ -65,7 +66,7 @@ interface MockAudioContextInstance {
 let latestAudio: Nullable<MockAudioInstance> = null
 let latestAudioContext: Nullable<MockAudioContextInstance> = null
 
-const MockAudio = function MockAudio(src = ""): MockAudioInstance {
+const MockAudio = function MockAudio(src = EMPTY): MockAudioInstance {
   const instance: MockAudioInstance = {
     currentTime: 0,
     pause: mock((): void => {
@@ -77,7 +78,7 @@ const MockAudio = function MockAudio(src = ""): MockAudioInstance {
 
       await Promise.resolve()
     }),
-    preload: "",
+    preload: EMPTY,
     src
   }
 

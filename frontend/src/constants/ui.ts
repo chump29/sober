@@ -58,4 +58,24 @@ const vibrate = (pattern: VibrationStep | VibrationStep[]): void => {
   navigator.vibrate?.(pattern)
 }
 
-export { AvatarType, BANNER_QUOTES, MAX_SUBSTANCES, Mode, Page, Pattern, vibrate }
+/** Changelog localStorage key */
+const CHANGELOG_KEY = "sober-changelog"
+
+/** User localStorage key */
+const USER_KEY = "sober-user"
+
+/** SWR localStorage key */
+const SWR_CACHE_KEY = "sober-swr"
+
+export {
+  AvatarType,
+  BANNER_QUOTES,
+  CHANGELOG_KEY,
+  MAX_SUBSTANCES,
+  Mode,
+  Page,
+  Pattern,
+  SWR_CACHE_KEY,
+  USER_KEY,
+  vibrate
+}

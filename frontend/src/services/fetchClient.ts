@@ -3,6 +3,7 @@ import { type Nullable } from "@postfmly/types"
 import { type GenericSchema, type InferOutput } from "valibot"
 
 import { Endpoint, HttpMethod } from "../constants/endpoints.ts"
+import { EMPTY } from "../constants/shared.ts"
 import { env } from "../env.ts"
 import { FetchError, handleError } from "../utils/errors.ts"
 import { getHeaders } from "../utils/jwt.ts"
@@ -35,7 +36,7 @@ const fetchClient = async <S extends GenericSchema>(
     signal: AbortSignal.timeout(env.API_TIMEOUT)
   }
 
-  let endpoint = `${env.API_URL.replace(RE_SLASH, "")}/`
+  let endpoint = `${env.API_URL.replace(RE_SLASH, EMPTY)}/`
   if (s.endpoint !== Endpoint.Version) {
     endpoint += "api/"
   }

@@ -1,4 +1,4 @@
-# ![Sober Tracker (Frontend)](./public/sober.png)
+# ![Sober Tracker (Frontend)](./public/sober-banner.svg)
 
 > Frontend web client for **Sᴏʙᴇᴙ Tᴙᴀᴄᴋᴇᴙ**
 

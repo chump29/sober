@@ -38,6 +38,14 @@
   --border-coin-ring: oklch(41.48% 0.1044 71.01 / 55%);
   --border-craving: oklch(80.69% 0.1375 203.67deg / 32%);
   --border-default: oklch(32.19% 0.0784 253.52deg);
+  --border-fade: linear-gradient(
+      to right,
+      transparent,
+      var(--border-default) 20%,
+      var(--border-default) 80%,
+      transparent
+    )
+    1;
   --border-login-input: oklch(42.39% 0.1155 249.9deg);
   --border-modal: oklch(55.36% 0.1541 250.06deg);
 

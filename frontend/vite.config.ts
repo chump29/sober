@@ -8,10 +8,17 @@ import { default as react } from "@vitejs/plugin-react"
 import { type Rule, type Selector, type SelectorComponent } from "lightningcss"
 import { type ConfigEnv, defineConfig, type UserConfig } from "vite"
 import { ViteMinifyPlugin as minifyHtml } from "vite-plugin-minify"
+import { VitePWA as pwa } from "vite-plugin-pwa"
+
+import { EMPTY } from "./src/constants/shared.ts"
 
 const RE_REACT = /node_modules[\\\/](?:react|react-dom)[\\\/]/v
 const RE_VENDOR = /node_modules/v
 const RE_CSS = /<link rel="stylesheet"[^>]*href="[^"]*mantine-(?:charts|dates)[^"]*\.css"[^>]*>/gv
+const RE_API = /^\/api\//v
+const RE_VERSION = /^\/version$/v
+
+const BG_PRIMARY = "#001431" // --var(bg-primary)
 
 export default defineConfig(
   ({ mode }: ConfigEnv): UserConfig => ({
@@ -135,10 +142,52 @@ export default defineConfig(
             attributes: ["data-testid"]
           })
         : null,
+      pwa({
+        registerType: "autoUpdate",
+        manifest: {
+          background_color: BG_PRIMARY,
+          description: "Track your sobriety streaks and milestones.",
+          name: "Sober Tracker",
+          short_name: "Sober Tracker",
+          theme_color: BG_PRIMARY,
+          icons: [
+            {
+              sizes: "64x64",
+              src: "pwa-64x64.png",
+              type: "image/png"
+            },
+            {
+              sizes: "192x192",
+              src: "pwa-192x192.png",
+              type: "image/png"
+            },
+            {
+              sizes: "512x512",
+              src: "pwa-512x512.png",
+              type: "image/png"
+            },
+            {
+              purpose: "maskable",
+              sizes: "512x512",
+              src: "maskable-icon-512x512.png",
+              type: "image/png"
+            }
+          ]
+        },
+        workbox: {
+          navigateFallbackDenylist: [RE_API, RE_VERSION],
+          runtimeCaching: [
+            {
+              handler: "NetworkOnly",
+              urlPattern: ({ url }: { url: URL }): boolean => RE_API.test(url.pathname) || RE_VERSION.test(url.pathname)
+            }
+          ]
+        }
+      }),
       {
         enforce: "post",
         name: "mantine-css",
-        transformIndexHtml: (html: string): string => html.replace(RE_CSS, "")
+        transformIndexHtml: (html: string): string => html.replace(RE_CSS, EMPTY)
       },
       {
         enforce: "post",
@@ -165,7 +214,7 @@ export default defineConfig(
 
                 await Bun.write(
                   filePath,
-                  `${content}${content.endsWith("\n") ? "" : "\n"}${f.endsWith(".html") ? HTML_COMMENT : JS_COMMENT}`
+                  `${content}${content.endsWith("\n") ? EMPTY : "\n"}${f.endsWith(".html") ? HTML_COMMENT : JS_COMMENT}`
                 )
               }
             })

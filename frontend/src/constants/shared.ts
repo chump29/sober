@@ -76,6 +76,12 @@ const OTP_LEN = 6
  */
 const AUTH_SCHEME = "Bearer"
 
+/** Matches one or more {@link https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Regular_expressions/Character_class_escape#s whitespace} characters */
+const RE_WHITESPACE = /\s+/v
+
+/** Empty string */
+const EMPTY = ""
+
 export {
   AUTH_SCHEME,
   DATETIME_FORMAT,
@@ -84,10 +90,12 @@ export {
   DATETIME_FORMAT_SHORT,
   DATETIME_FORMAT_SHORT_OUTPUT,
   DATETIME_MANTINE,
+  EMPTY,
   FACTOR,
   MAX_LEN_EMAIL,
   MAX_LEN_STR,
   MIN_LEN_STR,
   ONE_SECOND_IN_MS,
-  OTP_LEN
+  OTP_LEN,
+  RE_WHITESPACE
 }

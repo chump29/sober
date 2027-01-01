@@ -73,6 +73,7 @@ import { getStartDate } from "../utils/substances.ts"
 
 import "@mantine/dates/styles.css"
 import "./Home.css"
+import { useOnlineStatus } from "../hooks/useOnlineStatus.tsx"
 
 const ICON_SIZE = "clamp(1rem, 2vw, 1.25rem)"
 
@@ -145,6 +146,10 @@ const Home = ({
 
   const isUpdating = isUpdatingSubstance || isResettingSubstance || isUpdatingStreak
 
+  const { isOnline, requireOnline } = useOnlineStatus()
+
+  const isDisabled = isUpdating || !isOnline
+
   const startDate = getStartDate(selectedSubstance)
 
   const previousStreak = selectedSubstance.streaks.findLast((s: Streak): boolean => isDefined(s.endDate))
@@ -155,73 +160,72 @@ const Home = ({
     ? dayjs(previousStreak.endDate).startOf("day").format(DATETIME_MANTINE)
     : undefined
 
-  const handleChangeDate = async (
-    newDate: Nullable<string>,
-    options: { readonly isShowTime?: boolean } = {}
-  ): Promise<void> => {
-    const { id } = selectedSubstance
+  const handleChangeDate = requireOnline(
+    async (newDate: Nullable<string>, options: { readonly isShowTime?: boolean } = {}): Promise<void> => {
+      const { id } = selectedSubstance
 
-    if (!isDefined(user) || id === undefined || !isDefined(newDate) || isUpdating) {
-      return
-    }
+      if (!isDefined(user) || id === undefined || !isDefined(newDate) || isUpdating) {
+        return
+      }
 
-    let date = validate(dayjs(newDate).format(DATETIME_FORMAT), DateTimeSchema) // convert from DATETIME_MANTINE
+      let date = validate(dayjs(newDate).format(DATETIME_FORMAT), DateTimeSchema) // convert from DATETIME_MANTINE
 
-    if (!isDefined(date) || (date === startDate && options.isShowTime === undefined)) {
-      return
-    }
+      if (!isDefined(date) || (date === startDate && options.isShowTime === undefined)) {
+        return
+      }
 
-    if (dayjs(date).isAfter(dayjs())) {
-      date = dayjs().format(DATETIME_FORMAT)
-    }
+      if (dayjs(date).isAfter(dayjs())) {
+        date = dayjs().format(DATETIME_FORMAT)
+      }
 
-    if (isDefined(previousStreak?.endDate) && dayjs(date).isBefore(dayjs(previousStreak.endDate))) {
-      date = dayjs(previousStreak.endDate).format(DATETIME_FORMAT)
-    }
+      if (isDefined(previousStreak?.endDate) && dayjs(date).isBefore(dayjs(previousStreak.endDate))) {
+        date = dayjs(previousStreak.endDate).format(DATETIME_FORMAT)
+      }
 
-    if (options.isShowTime !== undefined) {
-      await updateSubstance({
-        ...selectedSubstance,
-        showTime: options.isShowTime
-      } satisfies Substance)
-    }
+      if (options.isShowTime !== undefined) {
+        await updateSubstance({
+          ...selectedSubstance,
+          showTime: options.isShowTime
+        } satisfies Substance)
+      }
 
-    const data = await updateStreak({
-      id,
-      startDate: date
-    } satisfies UpdateStreak)
+      const data = await updateStreak({
+        id,
+        startDate: date
+      } satisfies UpdateStreak)
 
-    if (data === null) {
-      const message = `Could not update date for ${selectedSubstance.name}.`
+      if (data === null) {
+        const message = `Could not update date for ${selectedSubstance.name}.`
+
+        showNotification({
+          color: "var(--accent-red)",
+          icon: <IconExclamationCircle color="var(--text-primary)" size={20} />,
+          message,
+          title: "Update Failed"
+        })
+
+        handleError(message)
+
+        return
+      }
+
+      setSelectedSubstance(data)
+
+      hideNotification("setDate") // from Substances
 
       showNotification({
-        color: "var(--accent-red)",
-        icon: <IconExclamationCircle color="var(--text-primary)" size={20} />,
-        message,
-        title: "Update Failed"
+        color: "var(--accent-green)",
+        icon: <IconCheck color="var(--text-primary)" size={20} />,
+        id: "update",
+        message: `Updated sober date to ${dayjs(date).format(DATETIME_FORMAT_OUTPUT)} for ${selectedSubstance.name}.`,
+        title: "Updated"
       })
 
-      handleError(message)
-
-      return
+      if (env.DEBUG) {
+        info(`Updated sober date for ${data.name}: ${date}`)
+      }
     }
-
-    setSelectedSubstance(data)
-
-    hideNotification("setDate") // from Substances
-
-    showNotification({
-      color: "var(--accent-green)",
-      icon: <IconCheck color="var(--text-primary)" size={20} />,
-      id: "update",
-      message: `Updated sober date to ${dayjs(date).format(DATETIME_FORMAT_OUTPUT)} for ${selectedSubstance.name}.`,
-      title: "Updated"
-    })
-
-    if (env.DEBUG) {
-      info(`Updated sober date for ${data.name}: ${date}`)
-    }
-  }
+  )
 
   const handleSetTime = async (e: ChangeEvent<HTMLInputElement>): Promise<void> => {
     const { checked } = e.currentTarget
@@ -285,10 +289,10 @@ const Home = ({
                       SOBER SINCE
                     </Text>
                   </Group>
-                  <Tooltip disabled={!isDefined(selectedSubstance.name) || isUpdating} label="Reset Streak">
+                  <Tooltip disabled={!isDefined(selectedSubstance.name) || isDisabled} label="Reset Streak">
                     <Button
                       color="var(--accent-orange)"
-                      disabled={!isDefined(selectedSubstance.name) || isUpdating}
+                      disabled={!isDefined(selectedSubstance.name) || isDisabled}
                       leftSection={<IconRefresh size={20} />}
                       onClick={openReset}
                       size="xs"
@@ -297,9 +301,9 @@ const Home = ({
                     </Button>
                   </Tooltip>
                 </Group>
-                <Tooltip disabled={!isDefined(selectedSubstance.name)} label="Set Sober Date">
+                <Tooltip disabled={!(isDefined(selectedSubstance.name) && isOnline)} label="Set Sober Date">
                   <DateTimePicker
-                    disabled={!isDefined(selectedSubstance.name)}
+                    disabled={!(isDefined(selectedSubstance.name) && isOnline)}
                     dropdownType="modal"
                     firstDayOfWeek={0}
                     highlightToday={true}
@@ -315,13 +319,13 @@ const Home = ({
                     styles={dateTimePickerStyles}
                     timePickerProps={{
                       clearable: true,
-                      disabled: !selectedSubstance.showTime || isUpdating,
+                      disabled: !selectedSubstance.showTime || isDisabled,
                       format: "12h",
                       leftSection: (
-                        <Tooltip disabled={isUpdating} label="Set time?">
+                        <Tooltip disabled={isDisabled} label="Set time?">
                           <Checkbox
                             checked={selectedSubstance.showTime}
-                            disabled={isUpdating}
+                            disabled={isDisabled}
                             onChange={handleSetTime}
                           />
                         </Tooltip>

@@ -11,6 +11,7 @@ import { type Nullable } from "@postfmly/types"
 import { Pattern, vibrate } from "../constants/ui.ts"
 import { env } from "../env.ts"
 import { useResetSubstance } from "../hooks/mutate.ts"
+import { useOnlineStatus } from "../hooks/useOnlineStatus.tsx"
 import { handleError } from "../utils/errors.ts"
 import { isDefined } from "../utils/helpers.ts"
 import { type Substance } from "../utils/schemas.ts"
@@ -36,11 +37,15 @@ const ResetStreakModal = ({
 }: ResetStreakModalProps): JSX.Element => {
   const { isMutating: isResetting, trigger: reset } = useResetSubstance(user)
 
+  const { isOnline, requireOnline } = useOnlineStatus()
+
+  const isDisabled = isResetting || !isOnline
+
   useEffect((): void => {
     onResettingChange(isResetting)
   }, [isResetting, onResettingChange])
 
-  const handleResetStreak = async (): Promise<void> => {
+  const handleResetStreak = requireOnline(async (): Promise<void> => {
     const { id } = selectedSubstance
 
     if (!isDefined(user) || id === undefined || isUpdating) {
@@ -79,7 +84,7 @@ const ResetStreakModal = ({
     if (env.DEBUG) {
       info(`Reset streak for ${data.name}`)
     }
-  }
+  })
 
   return (
     <Modal closeOnClickOutside={!isUpdating} closeOnEscape={!isUpdating} onClose={onClose} opened={isOpened}>
@@ -112,11 +117,11 @@ const ResetStreakModal = ({
               Cancel
             </Button>
           </Tooltip>
-          <Tooltip disabled={isUpdating} label="Reset">
+          <Tooltip disabled={isDisabled} label="Reset">
             <Button
               bg="var(--gradient-remove)"
               c="var(--text-primary)"
-              disabled={isUpdating}
+              disabled={isDisabled}
               leftSection={<IconTrash size={20} />}
               loading={isUpdating}
               onClick={handleResetStreak}>

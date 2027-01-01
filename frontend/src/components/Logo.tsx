@@ -4,26 +4,21 @@ import { Group, Image, Text } from "@mantine/core"
 
 import { env } from "../env.ts"
 
-const RE_SPACE = /\s+/v
-
 const Logo = (): JSX.Element => {
-  const [first, ...rest] = env.TITLE.trim().split(RE_SPACE)
-  const second = rest.join(" ")
+  const [first, rest] = env.getTitle()
 
   return (
-    <Group gap="sm" wrap="nowrap">
-      <Image alt="" h={36} src="/sober.webp" w={36} />
-      <Text size="xxl" textWrap="nowrap">
-        <Text c="var(--text-primary)" fw="bold" span={true}>
+    <Group align="center" gap="sm" wrap="nowrap">
+      <Image alt="" h={38} src="/pwa-64x64.png" w={38} />
+      <Text lh={1} size="xxl" textWrap="nowrap">
+        <Text c="var(--text-primary)" fw={800} inherit={true} span={true}>
           {first}
         </Text>
-        {second.length > 0 && (
-          <>
+        {rest.length > 0 && (
+          <Text c="var(--accent-red)" fw={800} inherit={true} span={true}>
             {" "}
-            <Text c="var(--accent-red)" fw="bold" span={true}>
-              {second}
-            </Text>
-          </>
+            {rest}
+          </Text>
         )}
       </Text>
     </Group>

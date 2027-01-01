@@ -23,6 +23,7 @@ import { RemoveSubstanceModal } from "./RemoveSubstanceModal.tsx"
 import { SubstanceFormModal } from "./SubstanceFormModal.tsx"
 
 import "./Substances.css"
+import { useOnlineStatus } from "../hooks/useOnlineStatus.tsx"
 
 const segmentStyle: CSSProperties = {
   userSelect: "none",
@@ -57,8 +58,11 @@ const Substances = ({
 
   const isTouch = useMediaQuery("(pointer: coarse)")
 
-  const canAdd = allSubstances !== undefined && allSubstances.length < MAX_SUBSTANCES
-  const isBusy = isSubmitting || isRemoving
+  const { isOnline, requireOnline } = useOnlineStatus()
+
+  const canAdd = isOnline && allSubstances !== undefined && allSubstances.length < MAX_SUBSTANCES
+
+  const isBusy = isSubmitting || isRemoving || !isOnline
 
   const handleChange = (name: string): void => {
     const substance = allSubstances?.find((s: Substance): boolean => s.name === name)
@@ -75,13 +79,13 @@ const Substances = ({
     closeForm()
   }
 
-  const handleOpenAdd = (): void => {
+  const handleOpenAdd = requireOnline((): void => {
     setIsRenaming(false)
 
     openForm()
-  }
+  })
 
-  const handleOpenRename = (): void => {
+  const handleOpenRename = requireOnline((): void => {
     if (!(isHome && isDefined(selectedSubstance.name))) {
       return
     }
@@ -89,7 +93,7 @@ const Substances = ({
     setIsRenaming(true)
 
     openForm()
-  }
+  })
 
   const handleLongPressRename = (): void => {
     if (!(isHome && isDefined(selectedSubstance.name))) {
@@ -166,7 +170,7 @@ const Substances = ({
           {substances.length > 0 && (
             <SegmentedControl
               data={substances}
-              disabled={isBusy}
+              disabled={isSubmitting || isRemoving}
               fullWidth={true}
               onChange={handleChange}
               onDoubleClick={isHome ? handleOpenRename : undefined}

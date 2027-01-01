@@ -33,7 +33,7 @@ import { match, P } from "ts-pattern"
 
 import { Substances } from "../components/Substances.tsx"
 import { Per, StatsType } from "../constants/metrics.ts"
-import { DATETIME_FORMAT_SHORT } from "../constants/shared.ts"
+import { DATETIME_FORMAT_SHORT, EMPTY } from "../constants/shared.ts"
 import { type SharedProps } from "../types/shared.ts"
 import { type SelectDisplay } from "../types/ui.ts"
 import { calculateSavings, calculateStats, getDiff, TIME } from "../utils/calc.ts"
@@ -503,7 +503,7 @@ const Stats = ({
                       }
                     }}
                     yAxisProps={{
-                      tickFormatter: (value: number): string => (value === 0 ? "" : currencyFormatter.format(value))
+                      tickFormatter: (value: number): string => (value === 0 ? EMPTY : currencyFormatter.format(value))
                     }}
                   />
                   <Box pl={{ base: 0, sm: "xl" }}>

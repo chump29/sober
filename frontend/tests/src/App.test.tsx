@@ -14,16 +14,18 @@ import { type UserEvent, userEvent } from "@testing-library/user-event"
 import { default as dayjs } from "dayjs"
 import { match, P } from "ts-pattern"
 
+import { version as pkgVersion } from "../../package.json" with { type: "json" }
 import { Endpoint, HttpMethod } from "../../src/constants/endpoints.ts"
 import {
   AUTH_SCHEME,
   DATETIME_FORMAT,
+  EMPTY,
   MAX_LEN_EMAIL,
   MAX_LEN_STR,
   MIN_LEN_STR,
   OTP_LEN
 } from "../../src/constants/shared.ts"
-import { AvatarType, Page, Pattern } from "../../src/constants/ui.ts"
+import { AvatarType, CHANGELOG_KEY, Page, Pattern, SWR_CACHE_KEY, USER_KEY } from "../../src/constants/ui.ts"
 import { type UserAvatarProps } from "../../src/types/shared.ts"
 import { type ModalProps } from "../../src/types/ui.ts"
 import { type DisplayActions } from "../../src/utils/displayStore.ts"
@@ -102,11 +104,14 @@ let hasFetchedVersion = false
 
 let versionData = `v${version}`
 
+const cacheMock = new Map<string, unknown>()
 const updateCacheMock = mock().mockResolvedValue(undefined)
 mock.module(
   "swr",
   (): MockComponent => ({
-    useSWRConfig: (): { mutate: typeof updateCacheMock } => ({
+    unstable_serialize: (key: unknown): string => JSON.stringify([key]),
+    useSWRConfig: (): { cache: typeof cacheMock; mutate: typeof updateCacheMock } => ({
+      cache: cacheMock,
       mutate: updateCacheMock
     })
   })
@@ -124,7 +129,7 @@ mock.module(
         if (!hasFetchedVersion) {
           hasFetchedVersion = true
 
-          fetcher?.([Endpoint.Version, ""])
+          fetcher?.([Endpoint.Version, EMPTY])
             .then((res: unknown): void => {
               if (typeof res === "string") {
                 versionData = res
@@ -279,6 +284,16 @@ const Craving = ({ close, isOpened }: ModalProps): Nullable<JSX.Element> =>
   ) : null
 mock.module("../../src/components/Craving.tsx", (): MockComponent => ({ Craving }))
 
+const Changelog = ({ isOpened, onClose }: { isOpened: boolean; onClose: () => void }): Nullable<JSX.Element> =>
+  isOpened ? (
+    <div data-testid="changelog">
+      <button onClick={onClose} type="button">
+        Close Changelog
+      </button>
+    </div>
+  ) : null
+mock.module("../../src/components/Changelog.tsx", (): MockComponent => ({ Changelog }))
+
 const theme = createTheme({
   components: {
     Modal: Modal.extend({
@@ -334,8 +349,9 @@ const mountApp = async (): Promise<ReturnType<typeof render>> => {
 
 beforeEach(async (): Promise<void> => {
   localStorage.clear()
+  localStorage.setItem(CHANGELOG_KEY, pkgVersion)
 
-  globalThis.history.replaceState(null, "", "/")
+  globalThis.history.replaceState(null, EMPTY, "/")
 
   token = fake.internet.jwt()
 
@@ -355,6 +371,12 @@ beforeEach(async (): Promise<void> => {
   Object.defineProperty(navigator, "vibrate", {
     configurable: true,
     value: vibrateMock,
+    writable: true
+  })
+
+  Object.defineProperty(navigator, "onLine", {
+    configurable: true,
+    value: true,
     writable: true
   })
 
@@ -442,7 +464,7 @@ describe("App", (): void => {
     await doLogin()
 
     await waitFor((): void => {
-      expect(localStorage.getItem("soberUser")).toBe(token)
+      expect(localStorage.getItem(USER_KEY)).toBe(token)
     })
 
     expect(fetch).toHaveBeenCalledWith(
@@ -470,7 +492,7 @@ describe("App", (): void => {
     await user.type(screen.getByPlaceholderText("Enter password…"), `${makePassword()}{Enter}`)
 
     await waitFor((): void => {
-      expect(localStorage.getItem("soberUser")).toBe(token)
+      expect(localStorage.getItem(USER_KEY)).toBe(token)
     })
 
     expect(screen.queryByPlaceholderText("Enter email…")).toBeNull()
@@ -492,7 +514,7 @@ describe("App", (): void => {
     await user.click(screen.getByRole("button", { name: "Register" }))
 
     await waitFor((): void => {
-      expect(localStorage.getItem("soberUser")).toBe(token)
+      expect(localStorage.getItem(USER_KEY)).toBe(token)
     })
 
     expect(fetch).toHaveBeenCalledWith(
@@ -620,7 +642,7 @@ describe("App", (): void => {
     await user.click(screen.getByRole("button", { name: "Cancel" }))
 
     expect(screen.queryByRole("button", { name: "Log Out" })).toBeNull()
-    expect(localStorage.getItem("soberUser")).toBe(token)
+    expect(localStorage.getItem(USER_KEY)).toBe(token)
   })
 
   test("logs out, clears SWR cache, and shows salutation", async (): Promise<void> => {
@@ -631,15 +653,14 @@ describe("App", (): void => {
     await user.click(screen.getByRole("button", { name: "Log Out" }))
 
     await waitFor((): void => {
-      expect(localStorage.getItem("soberUser")).toBeNull()
+      expect(localStorage.getItem(USER_KEY)).toBeNull()
     })
 
     expect(fetch).toHaveBeenCalledWith(
       expect.stringContaining(Endpoint.Evict),
       expect.objectContaining({ method: HttpMethod.DELETE })
     )
-    expect(updateCacheMock).toHaveBeenCalledWith([Endpoint.User, token], undefined, { revalidate: false })
-    expect(updateCacheMock).toHaveBeenCalledWith([Endpoint.Substances, token], undefined, { revalidate: false })
+    expect(updateCacheMock).toHaveBeenCalledWith(expect.any(Function), undefined, { revalidate: false })
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         message: `You are now logged out, ${userProfile.name}.`,
@@ -658,7 +679,7 @@ describe("App", (): void => {
     await user.keyboard("{Escape}")
 
     expect(screen.queryByPlaceholderText("Enter email…")).toBeNull()
-    expect(localStorage.getItem("soberUser")).toBeNull()
+    expect(localStorage.getItem(USER_KEY)).toBeNull()
 
     await openLogin(user)
 
@@ -681,11 +702,11 @@ describe("App", (): void => {
   })
 
   test("clears invalid user from localStorage", async (): Promise<void> => {
-    localStorage.setItem("soberUser", "   ")
+    localStorage.setItem(USER_KEY, "   ")
 
     await mountApp()
 
-    expect(localStorage.getItem("soberUser")).toBeNull()
+    expect(localStorage.getItem(USER_KEY)).toBeNull()
     expect(screen.getAllByText("Not Logged In").length).toBeGreaterThan(0)
   })
 
@@ -694,7 +715,7 @@ describe("App", (): void => {
 
     await doLogin()
 
-    expect(localStorage.getItem("soberUser")).toBeNull()
+    expect(localStorage.getItem(USER_KEY)).toBeNull()
     expect(screen.getByPlaceholderText("Enter email…")).toBeInTheDocument()
     expect(showNotificationMock).toHaveBeenCalledWith(expect.objectContaining({ title: "Login Failed" }))
 
@@ -712,7 +733,7 @@ describe("App", (): void => {
 
     await user.click(screen.getByRole("button", { name: "Log Out" }))
 
-    expect(localStorage.getItem("soberUser")).toBe(token)
+    expect(localStorage.getItem(USER_KEY)).toBe(token)
     expect(screen.queryByText("Not Logged In")).toBeNull()
 
     fetchSpy.mockRestore()
@@ -845,7 +866,7 @@ describe("App", (): void => {
   })
 
   test("logs out when token was restored from localStorage on reload", async (): Promise<void> => {
-    localStorage.setItem("soberUser", token)
+    localStorage.setItem(USER_KEY, token)
 
     await mountApp()
 
@@ -862,7 +883,7 @@ describe("App", (): void => {
     await user.click(screen.getByRole("button", { name: "Log Out" }))
 
     await waitFor((): void => {
-      expect(localStorage.getItem("soberUser")).toBeNull()
+      expect(localStorage.getItem(USER_KEY)).toBeNull()
     })
   })
 
@@ -996,10 +1017,8 @@ describe("App", (): void => {
     await doLogin()
 
     await waitFor((): void => {
-      expect(updateCacheMock).toHaveBeenCalledWith([Endpoint.User, token], null, { revalidate: false })
+      expect(updateCacheMock).toHaveBeenCalledWith(expect.any(Function), undefined, { revalidate: false })
     })
-
-    expect(updateCacheMock).toHaveBeenCalledWith([Endpoint.Substances, token], [], { revalidate: false })
 
     loginThenNullUserSpy.mockRestore()
   })
@@ -1010,7 +1029,7 @@ describe("App", (): void => {
     await doLogin()
 
     await waitFor((): void => {
-      expect(localStorage.getItem("soberUser")).toBe(token)
+      expect(localStorage.getItem(USER_KEY)).toBe(token)
     })
 
     expect(setSelectedSubstance).toHaveBeenCalledWith(substance)
@@ -1022,10 +1041,10 @@ describe("App", (): void => {
     await doLogin()
 
     await waitFor((): void => {
-      expect(localStorage.getItem("soberUser")).toBe(token)
+      expect(localStorage.getItem(USER_KEY)).toBe(token)
     })
 
-    expect(setSelectedSubstance).toHaveBeenCalledWith(expect.objectContaining({ name: "" }))
+    expect(setSelectedSubstance).toHaveBeenCalledWith(expect.objectContaining({ name: EMPTY }))
   })
 
   test("handles unexpected network errors during login", async (): Promise<void> => {
@@ -1039,7 +1058,7 @@ describe("App", (): void => {
       expect(screen.getByRole("button", { name: "Log In" })).toBeEnabled()
     })
 
-    expect(localStorage.getItem("soberUser")).toBeNull()
+    expect(localStorage.getItem(USER_KEY)).toBeNull()
 
     errorSpy.mockRestore()
   })
@@ -1053,7 +1072,7 @@ describe("App", (): void => {
 
     getSelectedSubstance.mockReturnValueOnce(otherSubstance)
 
-    localStorage.setItem("soberUser", token)
+    localStorage.setItem(USER_KEY, token)
 
     await mountApp()
 
@@ -1121,7 +1140,7 @@ describe("App", (): void => {
 
     substances = []
 
-    localStorage.setItem("soberUser", token)
+    localStorage.setItem(USER_KEY, token)
 
     globalThis.location.hash = `#${Page.Stats}`
 
@@ -1162,5 +1181,92 @@ describe("App", (): void => {
     })
 
     expect(main).not.toHaveStyle({ filter: "blur(14px)" })
+  })
+
+  test("shows changelog modal once after login when version is unseen or invalid", async (): Promise<void> => {
+    cleanup()
+
+    localStorage.removeItem(CHANGELOG_KEY)
+
+    await mountApp()
+
+    const user = await doLogin()
+
+    expect(await screen.findByTestId("changelog")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Close Changelog" }))
+
+    expect(screen.queryByTestId("changelog")).toBeNull()
+    expect(localStorage.getItem(CHANGELOG_KEY)).toBe(pkgVersion)
+  })
+
+  test("clears invalid changelog version from localStorage and reopens modal", async (): Promise<void> => {
+    cleanup()
+
+    localStorage.setItem(USER_KEY, token)
+
+    localStorage.setItem(CHANGELOG_KEY, "not-a-semver")
+
+    await mountApp()
+
+    expect(await screen.findByTestId("changelog")).toBeInTheDocument()
+    expect(localStorage.getItem(CHANGELOG_KEY)).toBe(EMPTY)
+  })
+
+  test("reopens changelog modal when footer button resets seen version", async (): Promise<void> => {
+    const user = await doLogin()
+
+    expect(screen.queryByTestId("changelog")).toBeNull()
+
+    await user.click(screen.getByText(`v${pkgVersion}`))
+
+    expect(await screen.findByTestId("changelog")).toBeInTheDocument()
+  })
+
+  test("clears persisted SWR cache and in-memory cache on logout", async (): Promise<void> => {
+    const user = await doLogin()
+
+    localStorage.setItem(SWR_CACHE_KEY, JSON.stringify([["key", "val"]]))
+
+    cacheMock.set("key", { data: "val" })
+
+    await user.click(screen.getByAltText(userProfile.name))
+
+    await user.click(screen.getByRole("button", { name: "Log Out" }))
+
+    await waitFor((): void => {
+      expect(localStorage.getItem(SWR_CACHE_KEY)).toBeNull()
+    })
+
+    expect(cacheMock.size).toBe(0)
+    expect(updateCacheMock).toHaveBeenCalledWith(expect.any(Function), undefined, { revalidate: false })
+  })
+
+  test("shows offline badge and disables login/logout when offline", async (): Promise<void> => {
+    const user = userEvent.setup()
+
+    await act(async (): Promise<void> => {
+      Object.defineProperty(navigator, "onLine", {
+        configurable: true,
+        value: false,
+        writable: true
+      })
+
+      globalThis.dispatchEvent(new Event("offline"))
+
+      await Promise.resolve()
+    })
+
+    expect(await screen.findByText("Offline")).toBeInTheDocument()
+
+    await user.click(screen.getByTestId("login"))
+
+    expect(screen.queryByPlaceholderText("Enter email…")).toBeNull()
+
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      value: true,
+      writable: true
+    })
   })
 })

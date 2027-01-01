@@ -7,6 +7,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react"
 
 import { Equivalent } from "../../../src/components/Equivalent.tsx"
 import { default as equivalentsFile } from "../../../src/components/equivalents.json" with { type: "json" }
+import { EMPTY } from "../../../src/constants/shared.ts"
 
 const RE_EQUIVALENT_TEXT = /^You could .+ .+\.$/v
 const RE_FRACTION_TEXT = /^You could .+ 0\.\d+ of a .+\.$/v
@@ -80,12 +81,12 @@ describe("Equivalent", (): void => {
 
       const rerollButton = screen.getByRole("button", { name: "Show another equivalency" })
 
-      const seenTexts = new Set<string>([screen.getByText(RE_EQUIVALENT_TEXT).textContent ?? ""])
+      const seenTexts = new Set<string>([screen.getByText(RE_EQUIVALENT_TEXT).textContent ?? EMPTY])
 
       for (let i = 0; i < fractionalItems.length - 1; i += 1) {
         fireEvent.click(rerollButton)
 
-        seenTexts.add(screen.getByText(RE_EQUIVALENT_TEXT).textContent ?? "")
+        seenTexts.add(screen.getByText(RE_EQUIVALENT_TEXT).textContent ?? EMPTY)
 
         act((): void => {
           jest.advanceTimersByTime(REROLL_COOLDOWN_MS)

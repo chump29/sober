@@ -13,6 +13,7 @@ import { type RenderResult, render, screen, waitFor } from "@testing-library/rea
 import { colord, extend } from "colord"
 import { default as mixPlugin } from "colord/plugins/mix"
 
+import { EMPTY } from "../../../src/constants/shared.ts"
 import { AvatarType } from "../../../src/constants/ui.ts"
 import { type UserAvatarProps } from "../../../src/types/shared.ts"
 import { getObjectValues, getRandomSeed } from "../../../src/utils/helpers.ts"
@@ -211,10 +212,10 @@ describe("UserAvatar", (): void => {
   })
 
   test("handles an empty string name gracefully without crashing", async (): Promise<void> => {
-    renderAvatar({ name: "" })
+    renderAvatar({ name: EMPTY })
 
     await waitFor((): void => {
-      expect(MockDiceBear).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ seed: "" }))
+      expect(MockDiceBear).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ seed: EMPTY }))
     })
 
     expect(screen.getByText("?")).toBeInTheDocument()

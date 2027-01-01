@@ -9,7 +9,7 @@ import { type NonEmptyArray, type Nullable, type Optional } from "@postfmly/type
 
 import { default as dayjs } from "dayjs"
 
-import { ONE_SECOND_IN_MS } from "../constants/shared.ts"
+import { EMPTY, ONE_SECOND_IN_MS } from "../constants/shared.ts"
 import { Pattern, vibrate } from "../constants/ui.ts"
 import { type ModalProps } from "../types/ui.ts"
 import { narrowOrThrow } from "../utils/helpers.ts"
@@ -135,7 +135,7 @@ const useAmbientAudio = ({ src, isOpened, isStarted, isMuted, volume }: AmbientA
 
     return (): void => {
       audio.pause()
-      audio.src = ""
+      audio.src = EMPTY
 
       ctx.close().catch(nop)
 

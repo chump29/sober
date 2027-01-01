@@ -1,6 +1,6 @@
 import { type JSX, Suspense } from "react"
 
-import { AppShell, Box, Group, Skeleton, Text } from "@mantine/core"
+import { Anchor, AppShell, Box, Group, Skeleton, Text } from "@mantine/core"
 
 import { default as useSWR } from "swr/immutable"
 
@@ -32,50 +32,65 @@ const ApiVersion = (): JSX.Element => {
   return <>{data}</>
 }
 
-const AppFooter = (): JSX.Element => (
-  <AppShell.Footer
-    bg="var(--bg-secondary)"
-    style={{
-      borderTop: "1px solid var(--border-default)"
-    }}>
-    <Group gap="xs" h="100%" justify="center" wrap="nowrap">
-      <Text c="var(--accent-orange)" size="xxs">
-        ᓚᗢ
-      </Text>
-      <Text c="var(--accent-green)" size="xxs">
-        〃
-      </Text>
-      <Text c="var(--accent-blue)" size="xxs">
-        <Box c="var(--text-secondary)" component="sup">
-          UI
-        </Box>{" "}
-        v{version}
-      </Text>
-      <Text c="var(--accent-green)" size="xxs">
-        〃
-      </Text>
-      <Text c="var(--accent-red)" size="xxs">
-        &copy; 2026 postfmly
-      </Text>
-      <Text c="var(--accent-green)" size="xxs">
-        〃
-      </Text>
-      <Text c="var(--accent-blue)" component="div" size="xxs">
-        <Box c="var(--text-secondary)" component="sup">
-          API
-        </Box>{" "}
-        <Suspense fallback={<Skeleton display="inline-block" height={10} width={24} />}>
-          <ApiVersion />
-        </Suspense>
-      </Text>
-      <Text c="var(--accent-green)" size="xxs">
-        〃
-      </Text>
-      <Text c="var(--accent-orange)" size="xxs">
-        𑄝ᓗ
-      </Text>
-    </Group>
-  </AppShell.Footer>
-)
+interface AppFooterProps {
+  isValidToken: boolean
+  removeLastSeenVersion: () => void
+}
+
+const AppFooter = ({ isValidToken, removeLastSeenVersion }: AppFooterProps): JSX.Element => {
+  const v = <>v{version}</>
+
+  return (
+    <AppShell.Footer
+      bg="var(--bg-secondary)"
+      style={{
+        borderTop: "1px solid var(--border-default)"
+      }}>
+      <Group gap="xs" h="100%" justify="center" wrap="nowrap">
+        <Text c="var(--accent-orange)" size="xxs">
+          ᓚᗢ
+        </Text>
+        <Text c="var(--accent-green)" size="xxs">
+          〃
+        </Text>
+        <Text c="var(--accent-blue)" size="xxs">
+          <Box c="var(--text-secondary)" component="sup">
+            UI
+          </Box>{" "}
+          {isValidToken ? (
+            <Anchor onClick={removeLastSeenVersion} style={{ cursor: "help" }} underline="never">
+              {v}
+            </Anchor>
+          ) : (
+            v
+          )}
+        </Text>
+        <Text c="var(--accent-green)" size="xxs">
+          〃
+        </Text>
+        <Text c="var(--accent-red)" size="xxs">
+          &copy; 2026 postfmly
+        </Text>
+        <Text c="var(--accent-green)" size="xxs">
+          〃
+        </Text>
+        <Text c="var(--accent-blue)" component="div" size="xxs">
+          <Box c="var(--text-secondary)" component="sup">
+            API
+          </Box>{" "}
+          <Suspense fallback={<Skeleton display="inline-block" height={10} width={24} />}>
+            <ApiVersion />
+          </Suspense>
+        </Text>
+        <Text c="var(--accent-green)" size="xxs">
+          〃
+        </Text>
+        <Text c="var(--accent-orange)" size="xxs">
+          𑄝ᓗ
+        </Text>
+      </Group>
+    </AppShell.Footer>
+  )
+}
 
 export { AppFooter }

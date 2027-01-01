@@ -1,0 +1,16 @@
+<svg aria-hidden="true" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <mask id="trail" maskUnits="userSpaceOnUse">
+      <rect fill="black" height="512" width="512" />
+      <path d="M 256 452 A 196 196 0 0 0 425.7 158 L 399.8 173 A 166 166 0 0 1 256 422 Z" fill="white" />
+    </mask>
+  </defs>
+  <polyline fill="none" points="256,146 256,286 315,184" stroke="#FF3867" stroke-linecap="round" stroke-linejoin="round"
+    stroke-width="20" />
+  <line stroke="#FF3867" stroke-linecap="round" stroke-width="18" x1="256" x2="256" y1="286" y2="316" />
+  <circle cx="256" cy="286" fill="#FF3867" r="15" />
+  <path d="M 256 437 A 181 181 0 0 0 412.7 165.5" fill="none" mask="url(#trail)" stroke="#FF3867"
+    stroke-dasharray="14 14" stroke-width="30" />
+  <path d="M 256 437 A 181 181 0 1 1 285 66.3" fill="none" stroke="#FF3867" stroke-linecap="butt" stroke-width="24" />
+  <polygon fill="#FF3867" points="274,22 356,76 266,114" />
+</svg>

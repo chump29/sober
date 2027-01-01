@@ -46,4 +46,12 @@ describe("env", (): void => {
       import.meta.env["VITE_TITLE"] = originalTitle
     }
   })
+
+  test("getTitle splits title into first word and remainder", (): void => {
+    const [first, rest] = env.getTitle()
+
+    expect(first).toBeString()
+    expect(first.length).toBeGreaterThan(0)
+    expect(rest).toBeString()
+  })
 })

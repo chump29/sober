@@ -13,7 +13,7 @@ services:
       - wud.display.name=Sᴏʙᴇᴙ Tᴙᴀᴄᴋᴇᴙ (Frontend)
       - homepage.group=Personal
       - homepage.name=Sᴏʙᴇᴙ Tᴙᴀᴄᴋᴇᴙ
-      - homepage.icon=https://sober.postfmly.com/sober.webp
+      - homepage.icon=https://sober.postfmly.com/pwa-64x64.png
       - homepage.href=https://sober.postfmly.com/
       - homepage.description=sober.postfmly.com
 

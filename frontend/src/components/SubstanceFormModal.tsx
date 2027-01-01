@@ -11,10 +11,11 @@ import { type Nullable, type Optional } from "@postfmly/types"
 
 import { default as dayjs } from "dayjs"
 
-import { DATETIME_FORMAT, MAX_LEN_STR } from "../constants/shared.ts"
+import { DATETIME_FORMAT, EMPTY, MAX_LEN_STR } from "../constants/shared.ts"
 import { MAX_SUBSTANCES, Pattern, vibrate } from "../constants/ui.ts"
 import { env } from "../env.ts"
 import { useAddSubstance, useUpdateSubstance } from "../hooks/mutate.ts"
+import { useOnlineStatus } from "../hooks/useOnlineStatus.tsx"
 import { defaultSubstance } from "../types/substances.ts"
 import { handleError } from "../utils/errors.ts"
 import { isDefined, titleCase } from "../utils/helpers.ts"
@@ -57,15 +58,19 @@ const SubstanceFormModal = ({
 
   const isSubmitting = isAdding || isUpdating
 
+  const { isOnline, requireOnline } = useOnlineStatus()
+
   useEffect((): void => {
     onSubmittingChange(isSubmitting)
   }, [isSubmitting, onSubmittingChange])
 
   const substanceNameField = useField<string>({
-    initialValue: "",
+    initialValue: EMPTY,
     validateOnChange: true,
     validate: (s: string): Nullable<string> => (s.trim().length > 0 ? null : "Must enter a substance name")
   })
+
+  const isSubmitDisabled = isSubmitting || !isDefined(substanceNameField.getValue().trim()) || !isOnline
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: not needed
   useEffect((): void => {
@@ -211,7 +216,7 @@ const SubstanceFormModal = ({
     handleClose()
   }
 
-  const handleSubmit = async (): Promise<void> => {
+  const handleSubmit = requireOnline(async (): Promise<void> => {
     if (isSubmitting) {
       return
     }
@@ -252,7 +257,7 @@ const SubstanceFormModal = ({
     } catch (e: unknown) {
       handleError(new Error(`Could not add ${name}`, { cause: e }))
     }
-  }
+  })
 
   const handleKeyDown = async (e: KeyboardEvent<HTMLInputElement>): Promise<void> => {
     if (e.key === "Enter" && !e.nativeEvent.isComposing) {
@@ -292,13 +297,11 @@ const SubstanceFormModal = ({
               Cancel
             </Button>
           </Tooltip>
-          <Tooltip
-            disabled={isSubmitting || !isDefined(substanceNameField.getValue().trim())}
-            label={isRenaming ? "Rename" : "Add"}>
+          <Tooltip disabled={isSubmitDisabled} label={isRenaming ? "Rename" : "Add"}>
             <Button
               bg="var(--gradient-add)"
               c="var(--text-dark)"
-              disabled={isSubmitting || !isDefined(substanceNameField.getValue().trim())}
+              disabled={isSubmitDisabled}
               leftSection={isRenaming ? <IconPencil size={20} /> : <IconPlus size={20} />}
               loading={isSubmitting}
               onClick={handleSubmit}>

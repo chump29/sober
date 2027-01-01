@@ -11,6 +11,7 @@ import { type Nullable, type Optional } from "@postfmly/types"
 import { Pattern, vibrate } from "../constants/ui.ts"
 import { env } from "../env.ts"
 import { useDeleteSubstance } from "../hooks/mutate.ts"
+import { useOnlineStatus } from "../hooks/useOnlineStatus.tsx"
 import { defaultSubstance } from "../types/substances.ts"
 import { handleError } from "../utils/errors.ts"
 import { isDefined } from "../utils/helpers.ts"
@@ -37,11 +38,15 @@ const RemoveSubstanceModal = ({
 }: RemoveSubstanceModalProps): JSX.Element => {
   const { isMutating: isRemoving, trigger: remove } = useDeleteSubstance(user)
 
+  const { isOnline, requireOnline } = useOnlineStatus()
+
+  const isDisabled = isRemoving || !isOnline
+
   useEffect((): void => {
     onRemovingChange(isRemoving)
   }, [isRemoving, onRemovingChange])
 
-  const handleRemove = async (): Promise<void> => {
+  const handleRemove = requireOnline(async (): Promise<void> => {
     if (isRemoving || !isDefined(user)) {
       return
     }
@@ -92,7 +97,7 @@ const RemoveSubstanceModal = ({
     })
 
     onClose()
-  }
+  })
 
   return (
     <Modal closeOnClickOutside={!isRemoving} closeOnEscape={!isRemoving} onClose={onClose} opened={isOpened}>
@@ -122,11 +127,11 @@ const RemoveSubstanceModal = ({
               Cancel
             </Button>
           </Tooltip>
-          <Tooltip disabled={isRemoving} label="Remove">
+          <Tooltip disabled={isDisabled} label="Remove">
             <Button
               bg="var(--gradient-remove)"
               c="var(--text-primary)"
-              disabled={isRemoving}
+              disabled={isDisabled}
               leftSection={<IconTrash size={20} />}
               loading={isRemoving}
               onClick={handleRemove}>
