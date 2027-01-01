@@ -30,8 +30,6 @@ const parseStoredEntries = (raw: Nullable<string>): CacheEntry[] => {
   }
 }
 
-let listenerController: Nullable<AbortController> = null
-
 const localStorageCacheProvider = (): Cache<unknown> => {
   if (typeof globalThis.window === "undefined") {
     return new Map()
@@ -39,65 +37,42 @@ const localStorageCacheProvider = (): Cache<unknown> => {
 
   const map = new Map<string, State<unknown, unknown>>(parseStoredEntries(localStorage.getItem(SWR_CACHE_KEY)))
 
-  let isCacheSaved = false
-
   const persistCache = (): void => {
     try {
       const entries: StoredEntry[] = []
 
       for (const [key, value] of map.entries()) {
-        const isValidDataKey = !key.startsWith("$") || key.startsWith("$swr$")
+        const isMetadataKey =
+          key.startsWith("$inf$") || key.startsWith("$sub$") || key.startsWith("$req$") || key.startsWith("$err$")
 
-        if (isValidDataKey && value.data !== undefined) {
+        if (!isMetadataKey && value.data !== undefined) {
           entries.push([key, value.data])
         }
       }
 
       localStorage.setItem(SWR_CACHE_KEY, JSON.stringify(entries))
-
-      isCacheSaved = true
     } catch (e: unknown) {
       error("[SWR Cache] Failed to persist cache to localStorage:", e)
     }
   }
 
-  listenerController?.abort()
+  const originalSet = map.set.bind(map)
+  map.set = (key: string, value: State<unknown, unknown>): typeof map => {
+    const result = originalSet(key, value)
 
-  listenerController = new AbortController()
+    persistCache()
 
-  const { signal } = listenerController
+    return result
+  }
 
-  document.addEventListener(
-    "visibilitychange",
-    () => {
-      if (document.visibilityState === "hidden") {
-        if (!isCacheSaved) {
-          persistCache()
-        }
-      } else {
-        isCacheSaved = false
-      }
-    },
-    { signal }
-  )
+  const originalDelete = map.delete.bind(map)
+  map.delete = (key: string): boolean => {
+    const result = originalDelete(key)
 
-  window.addEventListener(
-    "pagehide",
-    (): void => {
-      if (!isCacheSaved) {
-        persistCache()
-      }
-    },
-    { signal }
-  )
+    persistCache()
 
-  window.addEventListener(
-    "pageshow",
-    () => {
-      isCacheSaved = false
-    },
-    { signal }
-  )
+    return result
+  }
 
   return map
 }

@@ -27,7 +27,13 @@ if (env.DEBUG) {
 const root = document.querySelector("#root")
 if (root) {
   createRoot(root).render(
-    <SWRConfig value={{ provider: localStorageCacheProvider, revalidateOnFocus: true, revalidateOnReconnect: true }}>
+    <SWRConfig
+      value={{
+        provider: localStorageCacheProvider,
+        revalidateOnFocus: true,
+        revalidateOnReconnect: true,
+        isPaused: (): boolean => !navigator.onLine
+      }}>
       <MantineProvider forceColorScheme="dark" theme={theme}>
         <ModalsProvider>
           <Notifications />

@@ -33,7 +33,7 @@ import { info } from "@postfmly/logger"
 import { type Nullable, type Optional } from "@postfmly/types"
 
 import { useAutoAnimate } from "@formkit/auto-animate/react"
-import { default as useSWR } from "swr/immutable"
+import { default as useSWR } from "swr"
 import { match, P } from "ts-pattern"
 
 import { Substances } from "../components/Substances.tsx"
@@ -276,7 +276,6 @@ const Settings = ({
                           const statsType = validate(value === null ? null : Number(value), StatsTypeSchema)
 
                           if (statsType !== null) {
-                            // ? where to put requireOnline
                             await handleUpdateSubstance({ statsType }, Label.StatsType)
                           }
                         }}

@@ -104,11 +104,70 @@ let hasFetchedVersion = false
 
 let versionData = `v${version}`
 
+type Token = Readonly<[string, string]>
+
+type SwrFetcher = (key: Token) => Promise<unknown>
+
+const useSwrMock = mock((key: unknown, fetcher?: SwrFetcher, options?: { onSuccess?: (data: Substance[]) => void }) => {
+  if (key === Endpoint.Version) {
+    if (!hasFetchedVersion) {
+      hasFetchedVersion = true
+
+      fetcher?.([Endpoint.Version, EMPTY])
+        .then((res: unknown): void => {
+          if (typeof res === "string") {
+            versionData = res
+          }
+        })
+        .catch(handleError)
+    }
+
+    return {
+      data: versionData,
+      isLoading: false,
+      isValidating: false,
+      mutate: mock()
+    }
+  }
+
+  if (Array.isArray(key) && key.length === 2 && typeof key[0] === "string" && typeof key[1] === "string") {
+    const tupleKey: Token = [key[0], key[1]]
+
+    if (tupleKey[0] === Endpoint.User) {
+      return {
+        data: userProfile,
+        isLoading: false,
+        isValidating: false,
+        mutate: mock()
+      }
+    }
+
+    if (tupleKey[0] === Endpoint.Substances) {
+      options?.onSuccess?.(substances)
+
+      return {
+        data: substances,
+        isLoading: false,
+        isValidating: false,
+        mutate: mock()
+      }
+    }
+  }
+
+  return {
+    data: undefined,
+    isLoading: false,
+    isValidating: false,
+    mutate: mock()
+  }
+})
+
 const cacheMock = new Map<string, unknown>()
 const updateCacheMock = mock().mockResolvedValue(undefined)
 mock.module(
   "swr",
   (): MockComponent => ({
+    default: useSwrMock,
     unstable_serialize: (key: unknown): string => JSON.stringify([key]),
     useSWRConfig: (): { cache: typeof cacheMock; mutate: typeof updateCacheMock } => ({
       cache: cacheMock,
@@ -117,66 +176,10 @@ mock.module(
   })
 )
 
-type Token = Readonly<[string, string]>
-
-type SwrFetcher = (key: Token) => Promise<unknown>
-
 mock.module(
   "swr/immutable",
   (): MockComponent => ({
-    default: mock((key: unknown, fetcher?: SwrFetcher, options?: { onSuccess?: (data: Substance[]) => void }) => {
-      if (key === Endpoint.Version) {
-        if (!hasFetchedVersion) {
-          hasFetchedVersion = true
-
-          fetcher?.([Endpoint.Version, EMPTY])
-            .then((res: unknown): void => {
-              if (typeof res === "string") {
-                versionData = res
-              }
-            })
-            .catch(handleError)
-        }
-
-        return {
-          data: versionData,
-          isLoading: false,
-          isValidating: false,
-          mutate: mock()
-        }
-      }
-
-      if (Array.isArray(key) && key.length === 2 && typeof key[0] === "string" && typeof key[1] === "string") {
-        const tupleKey: Token = [key[0], key[1]]
-
-        if (tupleKey[0] === Endpoint.User) {
-          return {
-            data: userProfile,
-            isLoading: false,
-            isValidating: false,
-            mutate: mock()
-          }
-        }
-
-        if (tupleKey[0] === Endpoint.Substances) {
-          options?.onSuccess?.(substances)
-
-          return {
-            data: substances,
-            isLoading: false,
-            isValidating: false,
-            mutate: mock()
-          }
-        }
-      }
-
-      return {
-        data: undefined,
-        isLoading: false,
-        isValidating: false,
-        mutate: mock()
-      }
-    })
+    default: useSwrMock
   })
 )
 
