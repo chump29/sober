@@ -19,6 +19,10 @@ if (!env.TEST_FULL) {
   spyOn(console, "dir").mockReturnValue(undefined)
 }
 
+mock.module("@formkit/auto-animate/react", () => ({
+  useAutoAnimate: () => [() => undefined, () => undefined]
+}))
+
 afterEach((): void => {
   cleanup()
 
