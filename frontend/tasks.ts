@@ -264,7 +264,7 @@ const docs = defineCommand({
 
 // #region Changelog
 
-const CHANGELOG_FILE = "../CHANGELOG.md"
+const CHANGELOG_FILE = "CHANGELOG.md"
 
 const START_CHANGES_TAG = "<!-- CHANGES:START -->"
 const END_CHANGES_TAG = "<!-- CHANGES:END -->"
@@ -275,7 +275,7 @@ const changes = defineCommand({
   async run(): Promise<void> {
     showTitle(Name.Changes)
 
-    console.info(yellow(`🛠️  Creating ${basename(CHANGELOG_FILE)}…\n`))
+    console.info(yellow(`🛠️  Creating ${CHANGELOG_FILE}…\n`))
 
     const changelog = await Bun.file(CHANGELOG_FILE).text()
 

@@ -8,7 +8,7 @@ import { Anchor, Button, Group, Modal, Stack, Tooltip } from "@mantine/core"
 
 import { default as Markdown } from "markdown-to-jsx"
 
-import { default as changelogFile } from "../../../CHANGELOG.md?raw"
+import { default as changelogFile } from "../../CHANGELOG.md?raw"
 
 const h1Style: CSSProperties = {
   borderBottom: "1px solid transparent",
