@@ -233,7 +233,7 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionProps): AuthSes
 
       showNotification({
         color: "var(--accent-green)",
-        icon: <IconLogout color="var(--text-primary)" size={20} />,
+        icon: <IconLogout color="var(--text-dark)" size={20} />,
         message: `You are now logged out${salutation}.`,
         title: "Logged Out"
       })

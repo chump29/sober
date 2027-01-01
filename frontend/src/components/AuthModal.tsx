@@ -229,7 +229,7 @@ const AuthModal = ({ fetchSubstances, fetchUser, isOpened, onAuthenticated, onCl
 
         showNotification({
           color: "var(--accent-green)",
-          icon: <IconLogin color="var(--text-primary)" size={20} />,
+          icon: <IconLogin color="var(--text-dark)" size={20} />,
           message: `Welcome back${greeting}!`,
           title: "Logged In"
         })
@@ -284,7 +284,7 @@ const AuthModal = ({ fetchSubstances, fetchUser, isOpened, onAuthenticated, onCl
 
         showNotification({
           color: "var(--accent-green)",
-          icon: <IconCheck color="var(--text-primary)" size={20} />,
+          icon: <IconCheck color="var(--text-dark)" size={20} />,
           message: `Welcome, ${name}!`,
           title: "Account Created"
         })
@@ -311,7 +311,7 @@ const AuthModal = ({ fetchSubstances, fetchUser, isOpened, onAuthenticated, onCl
 
         showNotification({
           color: "var(--accent-green)",
-          icon: <IconCheck color="var(--text-primary)" size={20} />,
+          icon: <IconCheck color="var(--text-dark)" size={20} />,
           message: `Code sent to ${email}.`,
           title: "Verification Code Sent"
         })
@@ -342,7 +342,7 @@ const AuthModal = ({ fetchSubstances, fetchUser, isOpened, onAuthenticated, onCl
 
         showNotification({
           color: "var(--accent-green)",
-          icon: <IconCheck color="var(--text-primary)" size={20} />,
+          icon: <IconCheck color="var(--text-dark)" size={20} />,
           message: "Password updated. You can now log in.",
           title: "Password Reset"
         })

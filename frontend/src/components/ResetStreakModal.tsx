@@ -76,7 +76,8 @@ const ResetStreakModal = ({
     onClose()
 
     showNotification({
-      icon: <IconCheck size={16} />,
+      color: "var(--accent-green)",
+      icon: <IconCheck color="var(--text-dark)" size={16} />,
       message: `Reset streak for ${data.name}.`,
       title: "Reset Streak"
     })

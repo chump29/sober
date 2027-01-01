@@ -215,7 +215,7 @@ const Home = ({
 
       showNotification({
         color: "var(--accent-green)",
-        icon: <IconCheck color="var(--text-primary)" size={20} />,
+        icon: <IconCheck color="var(--text-dark)" size={20} />,
         id: "update",
         message: `Updated sober date to ${dayjs(date).format(DATETIME_FORMAT_OUTPUT)} for ${selectedSubstance.name}.`,
         title: "Updated"

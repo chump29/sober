@@ -114,6 +114,15 @@
   color: var(--text-dark) !important;
 }
 
+.mantine-Notification-closeButton {
+  color: var(--text-primary);
+
+  &:hover {
+    color: var(--text-primary);
+    background-color: var(--bg-active);
+  }
+}
+
 :root {
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }

@@ -37,7 +37,7 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 ENV TZ=Etc/GMT
 
-HEALTHCHECK --interval=60s --timeout=5s --start-period=5s CMD ["/usr/local/bin/healthcheck.sh"]
+HEALTHCHECK --interval=2m --timeout=5s --start-period=5s CMD ["/usr/local/bin/healthcheck.sh"]
 
 EXPOSE 80
 

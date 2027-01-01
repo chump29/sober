@@ -181,7 +181,7 @@ const Settings = ({
 
     showNotification({
       color: "var(--accent-green)",
-      icon: <IconCheck color="var(--text-primary)" size={20} />,
+      icon: <IconCheck color="var(--text-dark)" size={20} />,
       id: "update",
       message: `${label} updated for ${data.name}.`,
       title: "Setting Updated"
@@ -223,7 +223,7 @@ const Settings = ({
 
     showNotification({
       color: "var(--accent-green)",
-      icon: <IconCheck color="var(--text-primary)" size={20} />,
+      icon: <IconCheck color="var(--text-dark)" size={20} />,
       id: "update",
       message,
       title: "Setting Updated"
