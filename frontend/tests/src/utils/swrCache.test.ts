@@ -33,11 +33,11 @@ describe("swrCache", (): void => {
   test("persists non-internal entries on visibilitychange, pageshow, and pagehide", (): void => {
     const cache = localStorageCacheProvider()
 
-    const firstKey = `${fake.lorem.word()}-1`
+    const firstKey = `$swr$#substances#${fake.string.alphanumeric(10)}`
 
     const firstValue = [{ id: fake.number.int({ min: 1 }) }]
 
-    const secondKey = `${fake.lorem.word()}-2`
+    const secondKey = `$swr$#user#${fake.string.alphanumeric(10)}`
 
     const secondValue = { name: fake.person.firstName() }
 

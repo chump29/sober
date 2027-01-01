@@ -45,9 +45,11 @@ const localStorageCacheProvider = (): Cache<unknown> => {
     try {
       const entries: StoredEntry[] = []
 
-      for (const [key, state] of map.entries()) {
-        if (!key.startsWith("$") && state.data !== undefined) {
-          entries.push([key, state.data])
+      for (const [key, value] of map.entries()) {
+        const isValidDataKey = !key.startsWith("$") || key.startsWith("$swr$")
+
+        if (isValidDataKey && value.data !== undefined) {
+          entries.push([key, value.data])
         }
       }
 
