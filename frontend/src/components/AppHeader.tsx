@@ -1,6 +1,6 @@
 import { type CSSProperties, type JSX } from "react"
 
-import { IconExclamationCircle, IconLifebuoy, IconUser, IconWifi } from "@tabler/icons-react"
+import { IconExclamationCircle, IconLifebuoy, IconUser, IconWifiOff } from "@tabler/icons-react"
 
 import { ActionIcon, AppShell, Avatar, Badge, Burger, Button, Group, Tooltip } from "@mantine/core"
 
@@ -88,7 +88,7 @@ const AppHeader = ({
         </Group>
         {!isOnline && (
           <Group>
-            <Badge color="var(--accent-orange)" leftSection={<IconWifi size={12} />} size="sm" variant="light">
+            <Badge color="var(--accent-orange)" leftSection={<IconWifiOff size={16} />} size="sm" variant="light">
               Offline
             </Badge>
           </Group>
