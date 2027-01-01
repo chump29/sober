@@ -88,7 +88,12 @@ const AppHeader = ({
         </Group>
         {!isOnline && (
           <Group>
-            <Badge color="var(--accent-orange)" leftSection={<IconWifiOff size={16} />} size="sm" variant="light">
+            <Badge
+              color="var(--accent-orange)"
+              leftSection={<IconWifiOff size={16} />}
+              size="sm"
+              styles={{ section: { marginInlineEnd: 6 } }}
+              variant="light">
               Offline
             </Badge>
           </Group>
