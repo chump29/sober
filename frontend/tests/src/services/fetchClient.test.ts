@@ -22,7 +22,8 @@ let jsonMessage = fake.lorem.word()
 const fetchMock = mock(async (): Promise<Response> => {
   await Promise.resolve()
 
-  return match<ResponseMode, Response>(mode)
+  return match(mode)
+    .returnType<Response>()
     .with("empty", () => new Response(" "))
     .with("error", () => new Response(null, { status: HttpStatus.IM_A_TEAPOT, statusText: fake.lorem.word() }))
     .with("json", () => Response.json({ message: jsonMessage }))

@@ -1,5 +1,6 @@
 import { type Nullable } from "@postfmly/types"
 
+import { validateStrict } from "compare-versions"
 import { default as dayjs } from "dayjs"
 import {
   type CheckIssue,
@@ -240,7 +241,7 @@ const UUID_REGEX = /^[\da-f]{12}4[\da-f]{3}[89ab][\da-f]{15}$/iv
 
 /**
  * Validate avatar seed
- * @remarks Non-empty string, length = {@link UUID_LEN}
+ * @remarks Null, undefined, or non-empty string + length = {@link UUID_LEN} + {@link UUID_REGEX UUIDv4 (no hyphens)}
  */
 const AvatarSeedSchema = nullish(pipe(StringSchema, length(UUID_LEN), regex(UUID_REGEX)))
 
@@ -386,6 +387,12 @@ const fieldValidator =
     return result.success ? null : (result.issues[0]?.message ?? "Invalid value")
   }
 
+/** Validate a {@link https://semver.org/ semver} */
+const VersionSchema = pipe(
+  StringSchema,
+  check((s: string): boolean => validateStrict(s))
+)
+
 export {
   AvatarTypeSchema,
   BooleanSchema,
@@ -421,5 +428,6 @@ export {
   UrlSchema,
   type User,
   UserSchema,
+  VersionSchema,
   validate
 }

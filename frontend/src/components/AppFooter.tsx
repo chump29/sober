@@ -8,22 +8,18 @@ import { version } from "../../package.json" with { type: "json" }
 import { Endpoint, HttpMethod } from "../constants/endpoints.ts"
 import { fetchClient } from "../services/fetchClient.ts"
 import { isDefined } from "../utils/helpers.ts"
-import { type FetchClientSettings, StringSchema } from "../utils/schemas.ts"
+import { type FetchClientSettings, VersionSchema } from "../utils/schemas.ts"
 
 const fetchVersion = async (): Promise<string> => {
-  try {
-    const data = await fetchClient(
-      {
-        endpoint: Endpoint.Version,
-        method: HttpMethod.GET
-      } satisfies FetchClientSettings,
-      StringSchema
-    )
+  const data = await fetchClient(
+    {
+      endpoint: Endpoint.Version,
+      method: HttpMethod.GET
+    } satisfies FetchClientSettings,
+    VersionSchema
+  )
 
-    return isDefined(data) ? `v${data}` : "N/A"
-  } catch {
-    return "N/A"
-  }
+  return isDefined(data) ? `v${data}` : "N/A"
 }
 
 const ApiVersion = (): JSX.Element => {

@@ -35,6 +35,7 @@ import { type Nullable, type Optional } from "@postfmly/types"
 import { useAutoAnimate } from "@formkit/auto-animate/react"
 import { default as useSWR } from "swr"
 import { match, P } from "ts-pattern"
+import { type GenericSchema, type InferOutput } from "valibot"
 
 import { Substances } from "../components/Substances.tsx"
 import { Endpoint } from "../constants/endpoints.ts"
@@ -102,6 +103,12 @@ const horizontalDividerStyles: DividerProps["styles"] = {
   }
 }
 
+const SPAN_MIN = 6
+const SPAN_MAX = 12
+
+const parseSelect = <S extends GenericSchema>(value: Nullable<string>, schema: S): Nullable<InferOutput<S>> =>
+  validate(value === null ? null : Number(value), schema)
+
 const textStyles: TextInputProps["styles"] = {
   input: {
     backgroundColor: "var(--bg-disabled)",
@@ -116,9 +123,6 @@ const textStyles: TextInputProps["styles"] = {
     WebkitTextFillColor: "var(--accent-pink)"
   }
 }
-
-const SPAN_MIN = 6
-const SPAN_MAX = 12
 
 const Settings = ({
   allSubstances,
@@ -138,7 +142,7 @@ const Settings = ({
 
   const [prevSubstanceId, setPrevSubstanceId] = useState<Optional<number>>(selectedSubstance.id)
   const [prevCost, setPrevCost] = useState<number>(selectedSubstance.cost)
-  const [costInput, setCostInput] = useState<number>(selectedSubstance.cost)
+  const [costInput, setCostInput] = useState<string | number>(selectedSubstance.cost)
 
   const { isOnline, requireOnline } = useOnlineStatus()
 
@@ -216,9 +220,10 @@ const Settings = ({
       return
     }
 
-    const message = match<UpdateUser, string>(userData)
+    const message = match(userData)
+      .returnType<string>()
       .with({ avatarType: P.nonNullable }, () => `${Label.AvatarType} updated.`)
-      .with({ avatarSeed: P.string.minLength(1) }, () => `${Label.Seed} randomized.`)
+      .with({ avatarSeed: P.nonNullable }, () => `${Label.Seed} randomized.`)
       .otherwise(() => `${Label.Seed} cleared.`)
 
     showNotification({
@@ -273,7 +278,7 @@ const Settings = ({
                         disabled={isDisabled}
                         label={Label.StatsType}
                         onChange={async (value: Nullable<string>): Promise<void> => {
-                          const statsType = validate(value === null ? null : Number(value), StatsTypeSchema)
+                          const statsType = parseSelect(value, StatsTypeSchema)
 
                           if (statsType !== null) {
                             await handleUpdateSubstance({ statsType }, Label.StatsType)
@@ -327,27 +332,27 @@ const Settings = ({
                             data-autofocus={true}
                             decimalScale={2}
                             disabled={isDisabled}
-                            error={costInput <= 0 ? "Cost must be greater than zero" : undefined}
+                            error={Number(costInput) <= 0 ? "Cost must be greater than zero" : undefined}
                             fixedDecimalScale={true}
                             hideControls={true}
                             label={`Cost Per ${getKeyByValue(CostType, selectedSubstance.costType)}`}
                             min={0}
                             onBlur={async (): Promise<void> => {
-                              if (costInput <= 0 || costInput === selectedSubstance.cost) {
+                              const cost = Number(costInput)
+
+                              if (Number.isNaN(cost) || cost <= 0) {
+                                setCostInput(selectedSubstance.cost)
+
                                 return
                               }
 
-                              await handleUpdateSubstance({ cost: costInput }, Label.Cost)
-                            }}
-                            onChange={(value: string | number): void => {
-                              const cost = match<string | number, number>(value)
-                                .with(P.number, (num: number) => num)
-                                .with("", () => 0)
-                                .with(P.string, (str: string) => Number(str))
-                                .exhaustive()
+                              if (cost === selectedSubstance.cost) {
+                                return
+                              }
 
-                              setCostInput(Number.isNaN(cost) ? 0 : cost)
+                              await handleUpdateSubstance({ cost }, Label.Cost)
                             }}
+                            onChange={setCostInput}
                             placeholder="Enter cost…"
                             prefix="$ "
                             value={costInput}
@@ -361,7 +366,7 @@ const Settings = ({
                             disabled={isDisabled}
                             label={Label.CostFrequency}
                             onChange={async (value: Nullable<string>): Promise<void> => {
-                              const costType = validate(value === null ? null : Number(value), CostTypeSchema)
+                              const costType = parseSelect(value, CostTypeSchema)
 
                               if (costType !== null) {
                                 await handleUpdateSubstance({ costType }, Label.CostFrequency)
@@ -395,7 +400,7 @@ const Settings = ({
                       disabled={isDisabled}
                       label={Label.AvatarType}
                       onChange={async (value: Nullable<string>): Promise<void> => {
-                        const avatarType = validate(value === null ? null : Number(value), AvatarTypeSchema)
+                        const avatarType = parseSelect(value, AvatarTypeSchema)
 
                         if (avatarType !== null) {
                           await handleUpdateUser({ avatarType })

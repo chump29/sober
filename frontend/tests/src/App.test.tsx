@@ -58,7 +58,8 @@ const fetchMock = mock(async (endpoint: string | URL | Request): Promise<Respons
 
   await Promise.resolve()
 
-  return match<string, Response>(new URL(endpoint, origin).pathname)
+  return match(new URL(endpoint, origin).pathname)
+    .returnType<Response>()
     .with(P.string.endsWith(Endpoint.Version), () => Response.json(version))
     .with(P.string.endsWith(Endpoint.Login), P.string.endsWith(Endpoint.Register), () =>
       Response.json({ access_token: token, token_type: AUTH_SCHEME })
@@ -666,7 +667,7 @@ describe("App", (): void => {
     expect(updateCacheMock).toHaveBeenCalledWith(expect.any(Function), undefined, { revalidate: false })
     expect(showNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: `You are now logged out, ${userProfile.name}.`,
+        message: "You are now logged out.",
         title: "Logged Out"
       })
     )
@@ -743,9 +744,7 @@ describe("App", (): void => {
   })
 
   test("displays N/A when version fetch fails", async (): Promise<void> => {
-    const fetchSpy = spyOn(await import("../../src/services/fetchClient.ts"), "fetchClient").mockRejectedValueOnce(
-      getError()
-    )
+    const fetchSpy = spyOn(await import("../../src/services/fetchClient.ts"), "fetchClient").mockResolvedValueOnce(null)
 
     hasFetchedVersion = false
 

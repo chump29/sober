@@ -214,12 +214,10 @@ const useAuthSession = ({ onLogoutSuccess, setPage }: AuthSessionProps): AuthSes
         } satisfies FetchClientSettings)
       }
 
-      const salutation = isDefined(user) ? `, ${user.name}` : EMPTY
-
       showNotification({
         color: "var(--accent-green)",
         icon: <IconLogout color="var(--text-dark)" size={20} />,
-        message: `You are now logged out${salutation}.`,
+        message: "You are now logged out.",
         title: "Logged Out"
       })
 

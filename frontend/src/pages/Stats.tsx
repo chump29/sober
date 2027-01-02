@@ -38,7 +38,7 @@ import { type SharedProps } from "../types/shared.ts"
 import { type SelectDisplay } from "../types/ui.ts"
 import { calculateSavings, calculateStats, getDiff, TIME } from "../utils/calc.ts"
 import { useMinutes } from "../utils/displayStore.ts"
-import { buildSavingsChart, type Health, health } from "../utils/health.ts"
+import { buildSavingsChart, type HealthItem, health } from "../utils/health.ts"
 import { currencyFormatter, isDefined, pluralize, round } from "../utils/helpers.ts"
 import { getLongestStreak, getStartDate } from "../utils/substances.ts"
 
@@ -60,14 +60,10 @@ const DEFAULT_DECIMALS = 2
 const getDecimalScale = (val: number): number =>
   DECIMALS.find(({ max }: { max: number }): boolean => val < max)?.decimals ?? DEFAULT_DECIMALS
 
-interface HealthBarItem extends SelectDisplay {
-  tooltip: string
-}
-
-const HealthBars = ({ items }: { items: HealthBarItem[] }): JSX.Element => (
+const HealthBars = ({ items }: { items: HealthItem[] }): JSX.Element => (
   <Stack gap="xs">
     {items.map(
-      (item: HealthBarItem): JSX.Element => (
+      (item: HealthItem): JSX.Element => (
         <Box key={item.label}>
           <Text size="xs">{item.label}</Text>
           <Tooltip label={item.tooltip}>
@@ -94,178 +90,24 @@ interface Stat {
   isMoney?: boolean
   label: string
   tooltip?: string
-  value?: number | Health
+  value?: number | HealthItem[]
 }
 
 const Stat = (stat: Stat): JSX.Element => {
   const Icon = stat.icon
 
-  const statValue = match<Pick<Stat, "isMoney" | "value">, JSX.Element>(stat)
+  const statValue = match(stat)
+    .returnType<JSX.Element>()
     .with({ value: 0 }, () => <IconCircleOff style={iconStyle} />)
     .with({ isMoney: true, value: P.number }, ({ value }) => (
       <RollingNumber decimalScale={2} fixedDecimalScale={true} prefix="$" thousandSeparator={true} value={value} />
     ))
     .with({ value: P.number }, ({ value }) => <RollingNumber thousandSeparator={true} value={value} />)
-    .with({ value: { type: StatsType.Alcohol } }, ({ value }) => (
-      <HealthBars
-        items={[
-          {
-            label: "Sleep & Metabolic Gain",
-            tooltip: "Sleep architecture, hydration, and insulin sensitivity gains",
-            value: value.sleep
-          },
-          {
-            label: "Organ & Blood Pressure Gain",
-            tooltip: "Blood pressure reduction and liver fat reversal",
-            value: value.bloodPressure
-          },
-          {
-            label: "Long Term Risk Reduction",
-            tooltip: "Long-term chronic disease risk reduction",
-            value: value.longTerm
-          },
-          {
-            label: "Overall Physiological Recovery",
-            tooltip: "Composite recovery score across sleep, organ health, and long-term risk reduction",
-            value: value.overall
-          }
-        ]}
-      />
-    ))
-    .with({ value: { type: StatsType.Cannabis } }, ({ value }) => (
-      <HealthBars
-        items={[
-          {
-            label: "THC Clearance",
-            tooltip: "THC metabolites clearing from adipose tissue and bloodstream",
-            value: value.thc
-          },
-          {
-            label: "Sleep Architecture",
-            tooltip: "REM sleep architecture and natural dream cycles stabilizing",
-            value: value.sleep
-          },
-          {
-            label: "Cognitive Focus",
-            tooltip: "CB1 receptor density, memory, and daily focus normalizing",
-            value: value.focus
-          },
-          {
-            label: "Overall Recovery",
-            tooltip: "Combined neurological and metabolic recovery index",
-            value: value.overall
-          }
-        ]}
-      />
-    ))
-    .with({ value: { type: StatsType.Opioids } }, ({ value }) => (
-      <HealthBars
-        items={[
-          {
-            label: "Physical Stabilization",
-            tooltip: "Acute physical withdrawal symptoms subsiding and vitals stabilizing",
-            value: value.physical
-          },
-          {
-            label: "Sleep Regulation",
-            tooltip: "Circadian rhythm and autonomic nervous system regulation",
-            value: value.sleep
-          },
-          {
-            label: "Mood & Endorphins",
-            tooltip: "Natural endorphin production and emotional baseline restoring",
-            value: value.mood
-          },
-          {
-            label: "Overall Recovery",
-            tooltip: "Combined physical and neurochemical recovery index",
-            value: value.overall
-          }
-        ]}
-      />
-    ))
-    .with({ value: { type: StatsType.Sedatives } }, ({ value }) => (
-      <HealthBars
-        items={[
-          {
-            label: "Withdrawal Stabilization",
-            tooltip: "Central nervous system hyperexcitability subsiding",
-            value: value.withdrawal
-          },
-          {
-            label: "Sleep Restoration",
-            tooltip: "Deep restorative sleep cycles returning without sedation",
-            value: value.sleep
-          },
-          {
-            label: "Anxiety & GABA Balance",
-            tooltip: "GABA receptor sensitivity and calm baseline re-establishing",
-            value: value.anxiety
-          },
-          {
-            label: "Overall Recovery",
-            tooltip: "Combined neurological and sleep recovery index",
-            value: value.overall
-          }
-        ]}
-      />
-    ))
-    .with({ value: { type: StatsType.Smoking } }, ({ value }) => (
-      <HealthBars
-        items={[
-          {
-            label: "Oxygenation & Circulation",
-            tooltip: "Carbon monoxide clearance, nicotine detox, and taste/smell repair",
-            value: value.oxygenation
-          },
-          {
-            label: "Lung & Cilia Function",
-            tooltip: "Bronchial relaxation, lung cilia regrowth, and reduced coughing",
-            value: value.lungFunction
-          },
-          {
-            label: "Heart & Vascular Risk Reduction",
-            tooltip: "Long-term coronary heart disease and stroke risk reduction",
-            value: value.longTerm
-          },
-          {
-            label: "Overall Respiratory Recovery",
-            tooltip: "Composite recovery score across oxygenation, lung cilia, and cardiovascular risk",
-            value: value.overall
-          }
-        ]}
-      />
-    ))
-    .with({ value: { type: StatsType.Stimulants } }, ({ value }) => (
-      <HealthBars
-        items={[
-          {
-            label: "Cardiovascular Relief",
-            tooltip: "Resting heart rate, blood pressure, and cardiac strain easing",
-            value: value.cardiovascular
-          },
-          {
-            label: "Sleep & Energy",
-            tooltip: "Natural energy cycles and sleep debt normalizing",
-            value: value.sleep
-          },
-          {
-            label: "Dopamine Recovery",
-            tooltip: "Dopamine transporter density and motivation pathways healing",
-            value: value.dopamine
-          },
-          {
-            label: "Overall Recovery",
-            tooltip: "Combined cardiovascular and neurochemical recovery index",
-            value: value.overall
-          }
-        ]}
-      />
-    ))
+    .with({ value: P.array(P.any) }, ({ value }) => <HealthBars items={value} />)
     .with({ value: P.optional(undefined) }, () => <Text fs="italic">Your recovery begins today…</Text>)
     .exhaustive()
 
-  const isHealthBars = typeof stat.value === "object" // not undefined | number
+  const isHealthBars = Array.isArray(stat.value)
 
   return (
     <Paper h="100%">

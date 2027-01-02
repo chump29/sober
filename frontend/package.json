@@ -45,7 +45,7 @@
     "lint:ts": "bun check",
     "prepare": "cd .. && lefthook install || :",
     "prepare:commit": "cd .. && lefthook run pre-commit",
-    "preview": "vite preview",
+    "preview": "bun run build && vite preview",
     "pwa:assets": "bun add --dev @vite-pwa/assets-generator && rm --force public/sober-banner.svg && pwa-assets-generator && bun remove @vite-pwa/assets-generator",
     "scan": "bun scan:audit && bun scan:cve && bun scan:dupe",
     "scan:audit": "bun audit --production",

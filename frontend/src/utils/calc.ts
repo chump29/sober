@@ -68,10 +68,11 @@ interface CalculateSavings {
   now: Dayjs
 }
 
-const calculateSavings = ({ date, cost, costType, now = dayjs() }: CalculateSavings): Savings => {
+const calculateSavings = ({ date, cost, costType, now }: CalculateSavings): Savings => {
   const c = nonNegative(cost)
 
-  const dailyCost = match<CostType, number>(costType)
+  const dailyCost = match(costType)
+    .returnType<number>()
     .with(CostType.Day, () => c)
     .with(CostType.Week, () => c / TIME.DAYS_PER_WEEK)
     .with(CostType.Month, () => c / TIME.DAYS_PER_MONTH)

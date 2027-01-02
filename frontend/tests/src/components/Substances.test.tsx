@@ -32,7 +32,8 @@ const fetchMock = mock(async (endpoint: string | URL | Request): Promise<Respons
 
   await Promise.resolve()
 
-  return match<string, Response>(new URL(endpoint, origin).pathname)
+  return match(new URL(endpoint, origin).pathname)
+    .returnType<Response>()
     .with(P.string.endsWith(Endpoint.AddSubstance), P.string.includes(Endpoint.UpdateSubstance), () =>
       Response.json(substance)
     )

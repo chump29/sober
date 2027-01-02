@@ -7,3 +7,4 @@ coverage/
 db/
 dist/
 node_modules/
+TODO.md

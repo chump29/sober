@@ -64,7 +64,8 @@ const fetchMock = mock(async (endpoint: string | URL | Request, config?: Request
 
   await Promise.resolve()
 
-  return match<string, Response>(url.pathname)
+  return match(url.pathname)
+    .returnType<Response>()
     .with(P.string.includes(Endpoint.UpdateSubstance), () =>
       fetchResponse === null ? new Response(null, { status: HttpStatus.NOT_FOUND }) : Response.json(fetchResponse)
     )

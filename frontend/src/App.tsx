@@ -5,7 +5,6 @@ import { useDisclosure, useDocumentVisibility, useLocalStorage, useWindowEvent }
 
 import { type Optional } from "@postfmly/types"
 
-import { validateStrict } from "compare-versions"
 import { match } from "ts-pattern"
 
 import { version } from "../package.json" with { type: "json" }
@@ -25,6 +24,7 @@ import { useAuthSession } from "./hooks/useAuthSession.tsx"
 import { Home } from "./pages/Home.tsx"
 import { type SharedProps } from "./types/shared.ts"
 import { isDefined } from "./utils/helpers.ts"
+import { VersionSchema, validate } from "./utils/schemas.ts"
 
 const Stats = lazy(async () => import("./pages/Stats.tsx").then((m) => ({ default: m.Stats })))
 const Milestones = lazy(async () => import("./pages/Milestones.tsx").then((m) => ({ default: m.Milestones })))
@@ -32,7 +32,8 @@ const Settings = lazy(async () => import("./pages/Settings.tsx").then((m) => ({ 
 const Craving = lazy(async () => import("./components/Craving.tsx").then((m) => ({ default: m.Craving })))
 
 const getPageFromHash = (): Page =>
-  match<string, Page>(globalThis.location.hash.slice(1).toLowerCase())
+  match(globalThis.location.hash.slice(1).toLowerCase())
+    .returnType<Page>()
     .with(Page.Home, Page.Stats, Page.Milestones, Page.Settings, (p: Page) => p)
     .otherwise(() => Page.Home)
 
@@ -121,21 +122,17 @@ const App = (): JSX.Element => {
     setPage: navigateToPage
   })
 
-  const hasSubstances = allSubstances !== undefined && allSubstances.length > 0
+  const hasSubstances = isDefined(allSubstances)
 
   const isValidToken = isDefined(validToken)
 
   const renderPage = (): JSX.Element => {
-    if (!isValidToken) {
-      return <StatePanel description="Please log in to continue." title="Not Logged In" />
-    }
-
     const sharedProps = {
       allSubstances,
       selectedSubstance,
       setSelectedSubstance,
       substances,
-      user: validToken
+      user: validToken ?? null
     } satisfies SharedProps
 
     const activePage =
@@ -143,46 +140,37 @@ const App = (): JSX.Element => {
         ? Page.Home
         : page
 
-    switch (activePage) {
-      case Page.Home: {
-        if (isLoading && !isDefined(allSubstances)) {
-          return loading
-        }
-
-        if (isDefined(allSubstances)) {
-          return <Home {...sharedProps} />
-        }
-
-        return (
-          <Paper>
-            <Stack>
-              <Substances {...sharedProps} isHome={true} />
-              <StatePanel description="Please add a substance to continue." title="No Substances Found" />
-            </Stack>
-          </Paper>
-        )
-      }
-      case Page.Stats:
-        return (
-          <Suspense fallback={loading}>
-            <Stats {...sharedProps} />
-          </Suspense>
-        )
-      case Page.Milestones:
-        return (
-          <Suspense fallback={loading}>
-            <Milestones {...sharedProps} />
-          </Suspense>
-        )
-      case Page.Settings:
-        return (
-          <Suspense fallback={loading}>
-            <Settings {...sharedProps} />
-          </Suspense>
-        )
-      default:
-        return <StatePanel description={`Page (${page}) not defined.`} title="Unknown Page" />
-    }
+    return match({ isValidToken, activePage, isLoading, isValidating, hasSubstances })
+      .returnType<JSX.Element>()
+      .with({ isValidToken: false }, () => (
+        <StatePanel description="Please log in to continue." title="Not Logged In" />
+      ))
+      .with({ isLoading: true }, { hasSubstances: false, isValidating: true }, () => loading)
+      .with({ activePage: Page.Settings }, () => (
+        <Suspense fallback={loading}>
+          <Settings {...sharedProps} />
+        </Suspense>
+      ))
+      .with({ hasSubstances: false }, () => (
+        <Paper>
+          <Stack>
+            <Substances {...sharedProps} isHome={true} />
+            <StatePanel description="Please add a substance to continue." title="No Substances Found" />
+          </Stack>
+        </Paper>
+      ))
+      .with({ activePage: Page.Home }, () => <Home {...sharedProps} />)
+      .with({ activePage: Page.Stats }, () => (
+        <Suspense fallback={loading}>
+          <Stats {...sharedProps} />
+        </Suspense>
+      ))
+      .with({ activePage: Page.Milestones }, () => (
+        <Suspense fallback={loading}>
+          <Milestones {...sharedProps} />
+        </Suspense>
+      ))
+      .exhaustive()
   }
 
   const visibility = useDocumentVisibility()
@@ -198,7 +186,7 @@ const App = (): JSX.Element => {
         return EMPTY // not set
       }
 
-      const isValid = validateStrict(data)
+      const isValid = validate(data, VersionSchema)
 
       if (!isValid) {
         localStorage.removeItem(CHANGELOG_KEY) // invalid
@@ -251,7 +239,7 @@ const App = (): JSX.Element => {
         }}
         padding={0}>
         <AppNavbar
-          hasSubstances={allSubstances !== undefined && allSubstances.length > 0}
+          hasSubstances={hasSubstances}
           isLoggedIn={isValidToken}
           onSelectPage={(nextPage: Page): void => {
             navigateToPage(nextPage)

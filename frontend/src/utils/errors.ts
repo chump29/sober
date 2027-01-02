@@ -23,8 +23,10 @@ class FetchError extends Error {
  * @param e The error object
  */
 const handleError = (e: unknown): void => {
-  match<unknown, void>(e)
+  match(e)
+    .returnType<void>()
     .with(P.intersection(P.instanceOf(DOMException), { name: "TimeoutError" }), () => error("Request timed out"))
+    .with(P.intersection(P.instanceOf(DOMException), { name: "AbortError" }), () => error("Request aborted"))
     .with(P.when(isValiError), (v) => error(summarize(v.issues)))
     .otherwise(() => error(e))
 }

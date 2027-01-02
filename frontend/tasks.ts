@@ -295,26 +295,36 @@ const changes = defineCommand({
 
 // #region Main
 
+const HELP = new Set(["--help", "-h"])
+
 const main = defineCommand({
   meta: { description: "Frontend tasks", name: Name.Tasks },
   subCommands: { build, changes, docs }
 })
 
-const rawArgs = argv.slice(2)
-
-const HELP = "--help"
-
 const valid = new Set(Object.keys(main.subCommands ?? {}))
+
+const rawArgs = argv.slice(2)
 
 const cmd: Optional<string> = rawArgs[0]
 
-if (cmd === undefined || (rawArgs.length === 1 && cmd === HELP)) {
-  console.clear()
-} else if (!valid.has(cmd)) {
-  console.error(`${bgRed.bold.white(" Error ")} ${white("Unexpected argument(s):")} ${yellow(rawArgs.join(" "))}`)
+const isHelp = cmd === undefined || HELP.has(cmd)
+
+const isCommand = cmd !== undefined && valid.has(cmd)
+
+const isEmpty = (s: string): boolean => s.trim().length === 0
+
+const hasEmptyArg = rawArgs.some(isEmpty)
+
+if (hasEmptyArg || !(isHelp || isCommand)) {
+  const args = rawArgs.map((arg: string): string => (isEmpty(arg) ? JSON.stringify(arg) : arg)).join(" ")
+
+  console.error(`${bgRed.bold.white(" Error ")} ${white("Unexpected argument(s):")} ${yellow(args)}`)
 
   exit(2)
-} else if (rawArgs.includes(HELP)) {
+}
+
+if (isHelp || rawArgs.some((arg: string): boolean => HELP.has(arg))) {
   console.clear()
 }
 
